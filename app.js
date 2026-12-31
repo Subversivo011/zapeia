@@ -261,7 +261,7 @@ function telaBuscar() {
 /* ---------- importar: a pessoa cola uma lista M3U e escolhe em que prateleira cada grupo entra ---------- */
 var achados = null, marcados = null, filtroMeus = -1, lugarMeus = null;   /* filtroMeus -2 = os que ficaram em dúvida */
 function refazerTelas() { ['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar'].forEach(function (k) { if (vistas[k]) { palco.removeChild(vistas[k]); delete vistas[k]; } }); }
-function mudouMeus() { meus.forEach(function (c) { delete c._t; delete c._b; }); recompor(); refazerTelas(); pintarMeus(); return gravarMeus().catch(function () { recado('O navegador não deixou guardar os canais'); }); }
+function mudouMeus() { meus.forEach(function (c) { delete c._t; delete c._b; }); recompor(); refazerTelas(); pintarNuvem(); pintarPonte(); pintarMeus(); return gravarMeus().catch(function () { recado('O navegador não deixou guardar os canais'); }); }
 function nomeLugar(o) { return o ? nomeIdioma(o[0]) : 'Brasil'; }
 function escolherGrupo(atualG, cb, auto) { escolher('Categoria', (auto ? [[-1, 'Automática']] : []).concat(GRUPOS.map(function (g, i) { return [i, g[1]]; })), atualG, cb); }
 function escolherLugar(atualO, cb, auto) { escolher('Mostrar em', (auto ? [['auto', 'Automático, cada um no seu idioma']] : []).concat([['', 'Brasil']]).concat(info.idiomas.filter(function (l) { return l[0] !== 'und'; }).map(function (l) { return [l[0], l[1]]; })), atualO ? atualO[0] : '', function (k) { cb(k ? [k] : undefined); }, function (k) { return k === 'auto' ? '' : k ? bandeira(bandeiraDoIdioma(k)) : bandeira('BR'); }); }
