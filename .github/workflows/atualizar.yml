@@ -38,8 +38,8 @@ jobs:
             dados
             brasil.m3u
             tudo.m3u
-          key: canais-${{ github.run_id }}
-          restore-keys: canais-
+          key: canais2-${{ github.run_id }}
+          restore-keys: canais2-
       - uses: actions/setup-python@v5
         if: github.event_name != 'push'
         with: { python-version: '3.12' }
@@ -56,7 +56,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ultima-atualizacao.txt
           git commit -qm "Canais atualizados" && git push || true
-      - run: mkdir _site && cp -r index.html app.css app.js sw.js hls.min.js manifest.webmanifest fontes icones dados logos brasil.m3u tudo.m3u _site/
+      - run: mkdir _site && cp -r index.html app.css app.js sw.js hls.min.js dash.min.js manifest.webmanifest fontes icones bandeiras dados logos brasil.m3u tudo.m3u _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }

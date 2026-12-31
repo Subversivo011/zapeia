@@ -1,7 +1,7 @@
 /* Deixa o app abrir na hora: a casca vem do aparelho e se atualiza por trás. O vídeo nunca passa por aqui. */
-var CASCA = 'zapeia-casca-2', LOGOS = 'zapeia-logos-2';
+var CASCA = 'zapeia-casca-3', LOGOS = 'zapeia-logos-3';
 var ARQUIVOS = ['./', 'app.css', 'app.js', 'hls.min.js', 'fontes/redhat.woff2', 'fontes/onest.woff2', 'icones/icone.svg', 'manifest.webmanifest'];
-self.addEventListener('install', function (e) { e.waitUntil(caches.open(CASCA).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); })); });
+self.addEventListener('install', function (e) { e.waitUntil(caches.open(CASCA).then(function (c) { return c.addAll(ARQUIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CASCA && k !== LOGOS; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
 });
@@ -9,7 +9,7 @@ function guardar(nome, req, res) { if (res && res.ok) { var copia = res.clone();
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (/\/logos\//.test(u.pathname)) return e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request).then(function (n) { return guardar(LOGOS, e.request, n); }); }));
+  if (/\/(logos|bandeiras)\//.test(u.pathname)) return e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request).then(function (n) { return guardar(LOGOS, e.request, n); }); }));
   if (/\.m3u$/.test(u.pathname)) return;
   /* lista de canais: tenta a nova; se a internet demorar, usa a guardada */
   if (/\/dados\//.test(u.pathname)) return e.respondWith(new Promise(function (ok, erro) {

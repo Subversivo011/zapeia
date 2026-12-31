@@ -12,7 +12,8 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 | --- | --- |
 | `index.html`, `app.css`, `app.js` | O app |
 | `sw.js`, `manifest.webmanifest` | Instalação na tela de início e abertura rápida |
-| `hls.min.js` | Biblioteca hls.js 1.7.5 (licença Apache 2.0), que toca as transmissões |
+| `hls.min.js`, `dash.min.js` | Bibliotecas hls.js (Apache 2.0) e dash.js (BSD), que tocam as transmissões |
+| `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |
 | `scripts/montar.py`, `scripts/logos.py` | Montam a lista e preparam os logos para o fundo preto |
 | `scripts/brasil.py` | Ordem da TV aberta, nomes com acento e canais deixados de fora |

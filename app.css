@@ -80,7 +80,7 @@ h2,h3{font-family:var(--titulo);font-weight:750;letter-spacing:-.015em;line-heig
 .canal{display:block;text-align:left;contain:layout style;position:relative}
 .canal .vidro{display:block;position:relative;width:100%;padding-top:56.25%;border-radius:16px;background:linear-gradient(165deg,var(--bloco1),var(--bloco2) 72%);box-shadow:inset 0 0 0 1px rgba(198,166,255,.09);transition:transform .16s ease-out,box-shadow .16s ease-out}
 .canal .vidro::after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;border-radius:16px;background:radial-gradient(80% 90% at 50% 110%,rgba(150,84,255,.62),rgba(150,84,255,0));opacity:0;transition:opacity .2s}
-.canal img{position:absolute;z-index:1;left:17%;top:19%;width:66%;height:62%;object-fit:contain;display:block}
+.canal .vidro img{position:absolute;z-index:1;left:17%;top:19%;width:66%;height:62%;object-fit:contain;display:block}
 .canal .placa img{left:24%;top:21%;width:52%;height:58%}
 .canal .vidro b{position:absolute;z-index:1;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;font:750 19px/1.12 var(--titulo);letter-spacing:-.015em;overflow:hidden;overflow-wrap:anywhere}
 .canal .nome{display:block;margin-top:10px;font-size:15px;font-weight:500;color:#e4dcf1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -95,18 +95,31 @@ h2,h3{font-family:var(--titulo);font-weight:750;letter-spacing:-.015em;line-heig
 .teclado .canal:focus .vidro::after{opacity:1}
 .teclado .canal:focus{z-index:1}
 .teclado .canal:focus .nome{color:#fff}
-.teclado button:focus:not(.canal),.teclado input:focus{box-shadow:0 0 0 3px #000,0 0 0 6px var(--lilas)}
+.teclado button:focus:not(.canal),.teclado a.botao:focus,.teclado input:focus{box-shadow:0 0 0 3px #000,0 0 0 6px var(--lilas)}
 
-/* idiomas: uma letra que tem a cara daquela língua, enorme, em tons de roxo */
-.lingua .vidro{overflow:hidden;background:linear-gradient(150deg,#4a1c9e,#1c0a42 78%)}
-.lingua .vidro i{position:absolute;z-index:0;right:5%;top:50%;font:800 122px/1 var(--titulo);font-style:normal;height:1em;margin-top:-.56em;color:rgba(222,201,255,.34)}
-.lingua .vidro b{align-items:flex-end;justify-content:flex-start;text-align:left;padding:0 14px 12px;font-size:20px}
+/* idiomas: a bandeira do país da língua acende dentro do roxo; as outras vêm em fila */
+.band{display:inline-block;width:20px;height:15px;border-radius:3px;object-fit:cover;vertical-align:-2px;margin-right:7px}
+.lingua .vidro{overflow:hidden;background:#1c0a42}
+.lingua .vidro>.band{left:auto;right:0;top:0;width:78%;height:100%;border-radius:0;margin:0;object-fit:cover;z-index:0}
+.lingua .tom{position:absolute;z-index:0;left:0;right:0;top:0;bottom:0;background:linear-gradient(0deg,rgba(16,4,42,.78),rgba(16,4,42,0) 58%),linear-gradient(90deg,#230c55 24%,rgba(49,17,118,.9) 44%,rgba(74,28,168,.42) 72%,rgba(74,28,168,.12))}
+.lingua .vidro b{align-items:flex-end;justify-content:flex-start;text-align:left;padding:0 14px 12px;font-size:21px;text-shadow:0 1px 10px rgba(10,0,30,.8)}
 .lingua .vidro b.longa{font-size:16px}
-.t1 .vidro{background:linear-gradient(210deg,#6a2fd6,#250d57 74%)}
-.t2 .vidro{background:linear-gradient(120deg,#2a1070,#120630 80%)}
-.t3 .vidro{background:linear-gradient(330deg,#7a35ee,#2d1069 76%)}
-.t4 .vidro{background:linear-gradient(190deg,#3b1788,#14072f 82%)}
-.t5 .vidro{background:linear-gradient(60deg,#5a25bd,#1f0b4b 80%)}
+.paises{display:flex;align-items:center}
+.paises .band{object-fit:cover;width:28px;height:28px;border-radius:50%;margin:0 -7px 0 0;box-shadow:0 0 0 2px #230c55;flex:none}
+.paises em{font-style:normal;font-size:13px;font-weight:650;color:#e2d3ff;margin-left:14px}
+.lingua .vidro .paises{position:absolute;z-index:1;left:14px;top:13px}
+.lingua .vidro .paises .band{position:static;object-fit:cover;width:26px;height:26px}
+.cabeca .paises{margin:16px 0 2px}
+.cabeca .paises .band{width:34px;height:34px;box-shadow:0 0 0 3px #0d0419}
+.cabeca .paises em{font-size:15px}
+.ficha .band{margin-left:-4px}
+.opcoes .band{width:28px;height:21px;border-radius:4px;margin-right:14px;flex:none;vertical-align:0}
+
+/* partes da lista: o que toca, o que talvez, o que abre fora, o que caiu */
+.divisa{grid-column:1/-1;padding:26px 0 2px;border-top:1px solid rgba(198,166,255,.14);margin-top:12px}
+.divisa h2{font-size:23px}
+.divisa h2 span{color:var(--apoio);font-weight:550;margin-left:6px}
+.divisa p{color:#bdb2d1;font-size:15px;margin-top:5px;max-width:70ch}
 
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--bloco),1fr));grid-gap:28px var(--vao);gap:28px var(--vao);align-items:start;padding:16px var(--margem) 0}
 .cabeca{position:relative;padding:calc(44px + var(--topo)) var(--margem) 16px}
@@ -175,7 +188,8 @@ h2,h3{font-family:var(--titulo);font-weight:750;letter-spacing:-.015em;line-heig
 .semsinal #sintonia .barras{display:block;order:-1;width:320px;max-width:66%;height:180px;max-height:28%;border-radius:12%/20%;background:var(--barras);box-shadow:0 0 90px -10px rgba(139,69,255,.8)}
 #sintonia .acoes{margin-top:24px}
 #sintonia .acoes:empty{display:none}
-#sintonia .acoes .botao{margin:6px}
+#sintonia .acoes .botao{margin:6px;text-decoration:none;color:#fff}
+.fora #sintonia .barras{height:120px;max-height:18%;width:210px}
 
 #guia{position:absolute;z-index:2;right:0;top:0;bottom:0;width:390px;max-width:88vw;background:rgba(5,2,10,.985);box-shadow:inset 1px 0 0 rgba(198,166,255,.12);transform:translateX(102%);visibility:hidden;transition:transform .24s cubic-bezier(.2,.8,.3,1),visibility 0s .24s;display:flex;flex-direction:column;padding-top:var(--topo)}
 .guiado #guia{transform:none;visibility:visible;transition:transform .24s cubic-bezier(.2,.8,.3,1)}
@@ -232,7 +246,7 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
   .botao{height:70px;border-radius:35px;font-size:22px;padding:0 36px 0 27px}.botao svg{width:32px;height:32px}
   .prateleira h2{font-size:30px}.prateleira{min-height:250px;margin-bottom:32px}
   .canal .nome{font-size:19px;margin-top:14px}.canal .nota{font-size:16px}.canal .vidro,.canal .vidro::after{border-radius:20px}.canal .vidro b{font-size:24px}
-  .lingua .vidro i{font-size:158px}.lingua .vidro b{font-size:26px;padding:0 19px 16px}.lingua .vidro b.longa{font-size:21px}
+  .lingua .vidro b{font-size:27px;padding:0 19px 16px}.lingua .vidro .paises{left:19px;top:18px}.lingua .vidro .paises .band{width:34px;height:34px}.paises em{font-size:16px}.cabeca .paises .band{width:46px;height:46px}.cabeca .paises em{font-size:20px}.band{width:26px;height:20px}.divisa h2{font-size:30px}.divisa p{font-size:19px}.lingua .vidro b.longa{font-size:21px}
   .ficha{height:56px;border-radius:28px;font-size:19px;padding:0 26px}
   #controles button{width:70px;height:70px}#controles button.grande{width:86px;height:86px}#controles svg{width:34px;height:34px}#controles h2{font-size:36px}
   #guia{width:510px}#guia h3{font-size:29px}.linha .nome{font-size:21px}.linha{height:80px}.linha .vidro{width:106px;height:60px}
@@ -240,7 +254,7 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
   .busca{height:78px;border-radius:39px;max-width:940px}.busca input{font-size:25px}
   .folha{width:560px}.opcoes button{min-height:66px;font-size:22px}.folha h3{font-size:30px}
 }
-.natv #volume,.natv [data-faz=pip],.natv [data-faz=telacheia]{display:none}
+.natv #volume,.natv #controles [data-faz=pip],.natv #controles [data-faz=telacheia]{display:none}
 
 /* ---------- celular ---------- */
 @media(max-width:760px){
@@ -265,10 +279,10 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
   .botao{height:52px;font-size:16px;margin-right:10px;padding:0 23px 0 17px}
   .prateleira{margin-bottom:14px;min-height:150px}.prateleira h2{font-size:21px}
   .canal .nome{font-size:14px;margin-top:8px}.canal .vidro,.canal .vidro::after{border-radius:14px}.canal .vidro b{font-size:15px;padding:8px}
-  .lingua .vidro i{font-size:86px}.lingua .vidro b{font-size:17px;padding:0 11px 9px}.lingua .vidro b.longa{font-size:14px}
+  .lingua .vidro b{font-size:17px;padding:0 11px 9px}.lingua .vidro .paises{left:11px;top:9px}.lingua .vidro .paises .band{width:20px;height:20px}.lingua .paises em{font-size:12px}.band{width:16px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}.divisa h2{font-size:20px}.lingua .vidro b.longa{font-size:14px}
   .grade{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));grid-gap:20px 11px;gap:20px 11px}
   .grade.larga{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
-  .larga .lingua .vidro i{font-size:104px}.larga .lingua .vidro b{font-size:20px}.larga .lingua .vidro b.longa{font-size:16px}
+  .larga .lingua .vidro b{font-size:20px}.larga .lingua .vidro .paises .band{width:24px;height:24px}.larga .lingua .vidro b.longa{font-size:16px}
   .cabeca{padding-top:calc(30px + var(--topo))}.cabeca h1{font-size:46px}
   .cabeca::before{left:-160px;top:-260px;width:640px;height:520px}
   #controles header,#controles footer{padding-left:8px;padding-right:8px}
@@ -294,6 +308,8 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
   #player:not(.mini) #sintonia .acoes{margin-top:8px}
   #player:not(.mini) #sintonia .acoes .botao{height:44px;font-size:15px;margin:3px}
   .semsinal:not(.mini) #sintonia .barras{width:92px!important;height:52px!important;max-height:none!important;margin:18px 0 0!important}
+  .fora:not(.mini) #sintonia{padding-top:52px}
+  .fora #sintonia .barras,.fora #sintonia .acoes [data-faz=proximo]{display:none!important}
   #player:not(.mini) #guia{left:0;width:100%;max-width:none;top:calc(56.25vw + var(--topo));padding-top:0;background:linear-gradient(rgba(0,0,0,0),#000 38%);box-shadow:none;transform:none;visibility:visible;transition:none}
   #controles [data-faz=lista],.semsinal #controles footer{display:none}
 }

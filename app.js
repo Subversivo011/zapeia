@@ -13,9 +13,8 @@ if (naTV) corpo.classList.add('natv');
 
 var GRUPOS = [['aberta', 'TV aberta'], ['noticias', 'Notícias'], ['esportes', 'Esportes'], ['filmes', 'Filmes e séries'], ['infantil', 'Infantil'], ['musica', 'Música'],
   ['entretenimento', 'Entretenimento'], ['cultura', 'Cultura e educação'], ['agro', 'Agro e natureza'], ['religiosos', 'Religiosos'], ['publicos', 'Canais públicos'], ['variedades', 'Regionais e variedades']];
-/* a letra que melhor representa cada idioma vira a arte do bloco; os outros usam a primeira letra do próprio nome */
-var LETRA = { eng: '&', spa: 'ñ', fra: 'Ç', deu: 'ß', por: 'ã', ita: 'è', tur: 'ğ', pol: 'ł', ron: 'ț', nld: 'ij', dan: 'ø', swe: 'å', nor: 'æ', fin: 'ä', hun: 'ő', ces: 'ř', slk: 'ľ', vie: 'ệ', sqi: 'ë', hrv: 'đ', cat: 'ŀ', isl: 'þ', lit: 'ė', lav: 'ķ', est: 'õ', slv: 'č', eus: 'x',
-  rus: 'Я', ukr: 'Ї', srp: 'Ђ', bul: 'Щ', mkd: 'Ѓ', ell: 'Ω', heb: 'א', ara: 'ع', fas: 'پ', urd: 'ٹ', hin: 'अ', mar: 'म', nep: 'न', ben: 'অ', tam: 'அ', tel: 'అ', mal: 'അ', kan: 'ಕ', pan: 'ਪ', guj: 'ગ', tha: 'ก', khm: 'ក', mya: 'မ', lao: 'ລ', sin: 'ශ', jpn: 'あ', zho: '文', cmn: '文', yue: '粵', kor: '한', kat: 'ქ', hye: 'Հ', amh: 'አ', mon: 'Ө', kaz: 'Қ' };
+function bandeira(p, grande) { p = p === 'UK' ? 'GB' : p; return /^[A-Z]{2}$/.test(p || '') ? '<img class="band" src="bandeiras/' + (grande ? 'g/' : 'p/') + p.toLowerCase() + '.webp" alt="" decoding="async">' : ''; }
+function bandeiras(ps, n) { return ps.length ? '<span class="paises">' + ps.slice(0, n).map(function (p) { return bandeira(p); }).join('') + (ps.length > n ? '<em>+' + (ps.length - n) + '</em>' : '') + '</span>' : ''; }
 
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 function limpo(s) { s = String(s).toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s; }
@@ -39,7 +38,19 @@ function carregarMundo() {
 }
 function nomeIdioma(k) { for (var i = 0; i < info.idiomas.length; i++) if (info.idiomas[i][0] === k) return info.idiomas[i][1]; return k; }
 /* canais que falharam neste aparelho vão para o fim da lista */
-function arrumar(l) { var bons = [], ruins = []; l.forEach(function (c) { (falhouHaPouco(c.i) ? ruins : bons).push(c); }); return bons.concat(ruins); }
+function tocouAqui(c) { var s = guardado.sabe[c.i]; return !!s && !!s[1]; }
+/* e: 1 so no player do aparelho | 2 recusou | 3 demorou | 4 sem conexão segura | 5 não respondeu */
+function secao(c) { return tocouAqui(c) ? 0 : falhouHaPouco(c.i) ? 1 : c.e === 5 ? 3 : c.e === 4 ? 2 : c.e > 1 && !(!c.o && c.g[0] === 0) ? 1 : 0; }
+function arrumar(l) { var p = [[], [], [], []]; l.forEach(function (c) { var s = secao(c); p[s === 1 && !falhouHaPouco(c.i) ? 0 : s].push(c); }); return p[0].concat(p[1], p[2], p[3]); }
+var AVISOS = [null, ['Podem não abrir', 'Não responderam ao último teste, que é feito de fora do Brasil. Alguns só abrem no país deles.'],
+  ['Abrem fora do Zapeia', 'Transmitem sem conexão segura, e o navegador não deixa tocar aqui dentro.'], ['Fora do ar', 'O endereço não funcionou no último teste. Se o canal voltar, ele sobe sozinho.']];
+/* devolve a lista em ordem e, para a tela, a mesma lista com os títulos de cada parte */
+function separar(l) {
+  var p = [[], [], [], []], canais = [], tela = []; l.forEach(function (c) { p[secao(c)].push(c); });
+  p.forEach(function (x, i) { if (!x.length) return; if (i) tela.push({ divisa: AVISOS[i], n: x.length }); canais = canais.concat(x); tela = tela.concat(x); });
+  return { canais: canais, tela: tela };
+}
+function vivos(l) { return l.filter(function (c) { return c.e !== 5 || tocouAqui(c); }); }
 function doGrupo(l, g) { return g < 0 ? l : l.filter(function (c) { return c.g.indexOf(g) >= 0; }); }
 
 /* ---------- desenho dos canais ---------- */
@@ -47,14 +58,15 @@ function marca(c) { return c.l ? '<img src="logos/' + c.l + '.webp" alt="" decod
 var ESTRELA = '<i class="estrela"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg></i>';
 function nota(c) { return c.p !== undefined ? (info.paises[c.p] || '') : ''; }
 function htmlCanal(c, comNota) {
-  return '<button class="canal' + (guardado.fav.indexOf(c.i) >= 0 ? ' fav' : '') + (falhouHaPouco(c.i) ? ' falhou' : '') + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' +
+  if (c.divisa) return '<div class="divisa"><h2>' + c.divisa[0] + ' <span>' + c.n.toLocaleString('pt-BR') + '</span></h2><p>' + c.divisa[1] + '</p></div>';
+  return '<button class="canal' + (guardado.fav.indexOf(c.i) >= 0 ? ' fav' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' +
     '<span class="vidro' + (c.f ? ' placa' : '') + '">' + marca(c) + ESTRELA + '</span>' +
-    '<span class="nome">' + esc(c.n) + '</span>' + (comNota && nota(c) ? '<span class="nota">' + esc(nota(c)) + '</span>' : '') + '</button>';
+    '<span class="nome">' + esc(c.n) + '</span>' + (comNota && nota(c) ? '<span class="nota">' + bandeira(c.p) + esc(nota(c)) + '</span>' : '') + '</button>';
 }
-function htmlLingua(l, i) {
-  var proprio = l[3] || l[1];
-  return '<button class="canal lingua t' + i % 6 + '" data-l="' + esc(l[0]) + '"><span class="vidro"><i aria-hidden="true" lang="' + esc(l[0]) + '">' + esc(LETRA[l[0]] || proprio.charAt(0)) + '</i><b' + (proprio.length > 11 ? ' class="longa"' : '') + ' lang="' + esc(l[0]) + '">' + esc(proprio) + '</b></span>' +
-    '<span class="nome">' + esc(l[1]) + '</span><span class="nota">' + conta(l[2], 'canal', 'canais') + '</span></button>';
+function htmlLingua(l) {
+  var proprio = l[3] || l[1], ps = l[5] || [];
+  return '<button class="canal lingua" data-l="' + esc(l[0]) + '" aria-label="' + esc(l[1]) + ', ' + conta(l[2], 'canal', 'canais') + '"><span class="vidro">' + bandeira(ps[0], true) + '<i class="tom"></i>' + bandeiras(ps.slice(1), 4) +
+    '<b' + (proprio.length > 11 ? ' class="longa"' : '') + ' lang="' + esc(l[0]) + '">' + esc(proprio) + '</b></span><span class="nome">' + esc(l[1]) + '</span><span class="nota">' + conta(l[2], 'canal', 'canais') + '</span></button>';
 }
 
 /* ---------- telas ---------- */
@@ -97,7 +109,7 @@ function rolar(el, eixo, ate) { var o = { behavior: 'smooth' }; o[eixo] = ate; t
 function telaInicio() {
   pararPrevia(); var v = vistas.inicio || criarVista('inicio'), topo = v.scrollTop; v.innerHTML = '';
   var rec = guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
-  var aberta = arrumar(doGrupo(brasil, 0)), c = rec[0] || aberta.filter(function (x) { return !x.e; })[0] || brasil[0];
+  var aberta = arrumar(vivos(doGrupo(brasil, 0))), c = rec[0] || aberta.filter(function (x) { return !x.e; })[0] || brasil[0];
   if (c) {
     var capa = document.createElement('section'); capa.className = 'capa';
     capa.dataset.lista = guardarLista(rec[0] ? 'Vistos há pouco' : 'TV aberta', rec[0] ? rec.concat(aberta.filter(function (x) { return rec.indexOf(x) < 0; })) : aberta);
@@ -110,7 +122,7 @@ function telaInicio() {
   if (rec.length > 1) prateleira(v, 'Vistos há pouco', rec);
   if (fav.length) prateleira(v, 'Favoritos', fav);
   GRUPOS.forEach(function (g, i) {
-    var l = arrumar(doGrupo(brasil, i)); if (l.length) prateleira(v, g[1], l).classList.toggle('maior', !i);
+    var l = arrumar(vivos(doGrupo(brasil, i))); if (l.length) prateleira(v, g[1], l).classList.toggle('maior', !i);
     if (!i && info.idiomas.length) prateleira(v, 'Canais em outros idiomas', info.idiomas.filter(function (x) { return x[0] !== 'und'; }).slice(0, 24), htmlLingua, '<button class="canal lingua" data-vai="idiomas"><span class="vidro"><b>Ver todos</b></span><span class="nome">Todos os idiomas</span></button>');
   });
   var p = document.createElement('p'); p.className = 'credito';
@@ -124,24 +136,24 @@ function fichas(l, atual) {
   return h;
 }
 /* tela de lista com filtros: serve para o Brasil e para cada idioma */
-function telaLista(nome, titulo, sub, canais, volta) {
+function telaLista(nome, titulo, sub, canais, volta, ps) {
   var v = vistas[nome] || criarVista(nome), grupo = -1, pais = '';
   v.innerHTML = '<div class="cabeca">' + (volta ? '<button class="volta" data-vai="idiomas"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg>Idiomas</button>' : '') +
-    '<h1>' + esc(titulo) + '</h1><p>' + esc(sub) + '</p></div><div class="filtros"></div><div class="grade"></div>';
+    '<h1>' + esc(titulo) + '</h1>' + bandeiras(ps || [], window.innerWidth < 760 ? 9 : 14) + '<p>' + esc(sub) + '</p></div><div class="filtros"></div><div class="grade"></div>';
   var paises = {}; canais.forEach(function (c) { if (c.p) paises[c.p] = (paises[c.p] || 0) + 1; });
   var chaves = Object.keys(paises).sort(function (a, b) { return paises[b] - paises[a]; });
   function pintar() {
     var base = pais ? canais.filter(function (c) { return c.p === pais; }) : canais;
     var f = $('.filtros', v), foco = f.contains(document.activeElement) ? document.activeElement.dataset.g || 'p' : null, x = f.scrollLeft;
-    f.innerHTML = (volta && chaves.length > 1 ? '<button class="ficha pais" data-pais="1">País: ' + esc(pais ? info.paises[pais] || pais : 'todos') + '</button>' : '') + fichas(base, grupo);
+    f.innerHTML = (volta && chaves.length > 1 ? '<button class="ficha pais" data-pais="1">' + bandeira(pais) + 'País: ' + esc(pais ? info.paises[pais] || pais : 'todos') + '</button>' : '') + fichas(base, grupo);
     f.scrollLeft = x;
     if (foco) { var b = $(foco === 'p' ? '.pais' : '[data-g="' + foco + '"]', f); if (b) b.focus(); }
-    var l = arrumar(doGrupo(base, grupo)), gr = $('.grade', v);
-    gr.dataset.lista = guardarLista(grupo < 0 ? titulo : GRUPOS[grupo][1], l);
-    encherGrade(gr, l, function (c) { return htmlCanal(c, volta); }, v);
+    var l = separar(doGrupo(base, grupo)), gr = $('.grade', v);
+    gr.dataset.lista = guardarLista(grupo < 0 ? titulo : GRUPOS[grupo][1], l.canais);
+    encherGrade(gr, l.tela, function (c) { return htmlCanal(c, volta); }, v);
   }
   v._filtrar = function (b) {
-    if (b.dataset.pais) return escolher('País', [['', 'Todos', canais.length]].concat(chaves.map(function (k) { return [k, info.paises[k] || k, paises[k]]; })), pais, function (k) { pais = k; grupo = -1; pintar(); v.scrollTop = 0; });
+    if (b.dataset.pais) return escolher('País', [['', 'Todos', canais.length]].concat(chaves.map(function (k) { return [k, info.paises[k] || k, paises[k]]; })), pais, function (k) { pais = k; grupo = -1; pintar(); v.scrollTop = 0; }, bandeira);
     grupo = +b.dataset.g; pintar();
     var c = $('.cabeca', v).offsetHeight; if (v.scrollTop > c) v.scrollTop = c;
   };
@@ -161,7 +173,7 @@ function telaIdioma(k) {
   v._k = k; v.innerHTML = '<div class="cabeca"><h1>' + esc(l[1]) + '</h1><p>Carregando os canais</p></div>';
   carregarMundo().then(function () {
     if (v !== vistas.idioma) return;
-    telaLista('idioma', l[1], conta(l[2], 'canal', 'canais') + (k === 'por' ? ' de Portugal, Angola e outros países. Os brasileiros ficam na aba Brasil.' : '') , mundo.filter(function (c) { return c.o.indexOf(k) >= 0; }), true);
+    telaLista('idioma', l[1], conta(l[2], 'canal', 'canais') + (l[4] !== undefined ? ', ' + l[4].toLocaleString('pt-BR') + ' no ar no último teste.' : '.') + (k === 'por' ? ' Os brasileiros ficam na aba Brasil.' : ''), mundo.filter(function (c) { return c.o.indexOf(k) >= 0; }), true, l[5]);
     if (corpo.classList.contains('teclado')) focar($('.grade .canal', v));
   }).catch(function () { v.innerHTML = '<div class="cabeca"><h1>' + esc(l[1]) + '</h1></div><div class="vazio"><strong>A lista não carregou.</strong>Confira a internet e tente de novo.<br><button class="botao leve" data-vai="idioma/' + esc(k) + '">Tentar de novo</button></div>'; });
 }
@@ -180,8 +192,8 @@ function telaBuscar() {
   campo.onkeydown = function (e) { if (e.key === 'Enter') { campo.blur(); if (corpo.classList.contains('teclado')) focar($('.canal', caixa)); } };
   function procurar() {
     var q = limpo(campo.value).trim();
-    if (!q) { caixa.innerHTML = ''; prateleira(caixa, 'Mais procurados', arrumar(doGrupo(brasil, 0))); return; }
-    var ps = q.split(/\s+/), nota1 = function (c) { var n = c.b || (c.b = limpo(c.n)); return n === q ? 0 : n.indexOf(q) === 0 ? 1 : (' ' + n).indexOf(' ' + q) >= 0 ? 2 : 3; };
+    if (!q) { caixa.innerHTML = ''; prateleira(caixa, 'Mais procurados', arrumar(vivos(doGrupo(brasil, 0)))); return; }
+    var ps = q.split(/\s+/), nota1 = function (c) { var n = c.b || (c.b = limpo(c.n)); return (n === q ? 0 : n.indexOf(q) === 0 ? 1 : (' ' + n).indexOf(' ' + q) >= 0 ? 2 : 3) + (secao(c) > 1 ? 1.5 : 0); };
     var achar = function (l) {
       return l.filter(function (c) {
         var tudo = c.t || (c.t = limpo(c.n + ' ' + (c.o ? (info.paises[c.p] || '') + ' ' + c.o.map(nomeIdioma).join(' ') : 'brasil') + ' ' + c.g.map(function (g) { return GRUPOS[g][1]; }).join(' ')));
@@ -207,7 +219,7 @@ function rota() {
     var id = h.slice(4);
     if (!vistas.inicio) mostrar('inicio');
     if (atual && atual.i === id) return modo('cheio');
-    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil }); else { recado('Esse canal saiu da lista.'); location.replace('#inicio'); } };
+    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil).canais }); else { recado('Esse canal saiu da lista.'); location.replace('#inicio'); } };
     if (porId[id]) achou(); else carregarMundo().then(achou, achou);
     return;
   }
@@ -218,7 +230,7 @@ function rota() {
 function mostrar(nome, extra) {
   if (['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar'].indexOf(nome) < 0) nome = 'inicio';
   if (nome === 'inicio' && (!vistas.inicio || (sujo && (viva !== vistas.inicio || (viva.scrollTop < 10 && !corpo.classList.contains('teclado')))))) { telaInicio(); sujo = false; }
-  if (nome === 'brasil' && !vistas.brasil) telaLista('brasil', 'Brasil', conta(brasil.length, 'canal', 'canais') + ' brasileiros.', brasil);
+  if (nome === 'brasil' && !vistas.brasil) telaLista('brasil', 'Brasil', conta(brasil.length, 'canal', 'canais') + (info.brasil_no_ar ? ', ' + info.brasil_no_ar.toLocaleString('pt-BR') + ' no ar no último teste.' : ' brasileiros.'), brasil, false, ['BR']);
   if (nome === 'idiomas' && !vistas.idiomas) telaIdiomas();
   if (nome === 'idioma' && (!vistas.idioma || vistas.idioma._k !== extra)) telaIdioma(extra);
   if (nome === 'favoritos') telaFavoritos();
@@ -232,7 +244,7 @@ function mostrar(nome, extra) {
 }
 
 /* ---------- player ---------- */
-var player = $('#player'), video = $('#video'), atual = null, contexto = null, hls = null, vez = 0, relogio = 0, tentativa = null;
+var player = $('#player'), video = $('#video'), atual = null, contexto = null, hls = null, dash = null, esperaDash = null, vez = 0, relogio = 0, tentativa = null;
 var Hls = null, esperaHls = null;
 var nativoHls = !!video.canPlayType('application/vnd.apple.mpegurl') || !!video.canPlayType('application/x-mpegURL');
 function carregarHls() {
@@ -254,7 +266,7 @@ function sintonizar(c, lista) {
   contexto = lista; atual = c; vez++; limpar();
   var s = $('#sintonia'); $('.logo', s).innerHTML = marca(c); $('.logo', s).classList.toggle('placa', !!c.f); $('.aviso', s).textContent = 'Sintonizando'; $('.acoes', s).innerHTML = '';
   $('#controles h2').textContent = c.n; $('#mini .nome').textContent = c.n;
-  player.classList.remove('semsinal', 'parado'); player.classList.add('sintonizando'); player.classList.toggle('favorito', guardado.fav.indexOf(c.i) >= 0);
+  player.classList.remove('semsinal', 'parado', 'fora'); player.classList.add('sintonizando'); player.classList.toggle('favorito', guardado.fav.indexOf(c.i) >= 0);
   modo('cheio'); document.title = c.n + ' no Zapeia';
   if ('mediaSession' in navigator && window.MediaMetadata) {
     try { navigator.mediaSession.metadata = new MediaMetadata({ title: c.n, artist: 'Zapeia', artwork: c.l ? [{ src: new URL('logos/' + c.l + '.webp', location.href).href }] : [] });
@@ -270,6 +282,8 @@ function roteiro(c) {
   var s = guardado.sabe[c.i], us = c.u.slice(), r = [], temHls = Hls && Hls.isSupported();
   if (s && s[1] && us.indexOf(s[2]) > 0) { us.splice(us.indexOf(s[2]), 1); us.unshift(s[2]); }
   us.forEach(function (u) {
+    if (location.protocol === 'https:' && u.slice(0, 5) === 'http:') { if (naTV) r.push([u, 'n']); return; }
+    if (/\.mpd(\?|$)/.test(u)) { if (window.MediaSource || window.ManagedMediaSource) r.push([u, 'd']); return; }
     var ms = []; if (temHls) ms.push('h'); if (nativoHls || !temHls) ms.push('n');
     if (ms.length > 1 && (apple || naTV || c.e === 1)) ms.reverse();
     if (s && s[1] && s[2] === u && ms.indexOf(s[3]) > 0) ms.reverse();
@@ -280,6 +294,7 @@ function roteiro(c) {
 function limpar() {
   clearTimeout(relogio); clearInterval(limpar._vigia); tentativa = null;
   if (hls) { hls.destroy(); hls = null; }
+  if (dash) { try { dash.reset(); } catch (e) {} dash = null; }
   video.onplaying = video.onerror = video.ontimeupdate = null;
   if (video.getAttribute('src')) { video.removeAttribute('src'); video.load(); }
 }
@@ -315,6 +330,14 @@ function tentar(lista, k, minha) {
       proxima((d.response && d.response.code >= 400) || /TimeOut/.test(d.details));
     });
     hls.loadSource(url); hls.attachMedia(video);
+  } else if (motor === 'd') {
+    if (!esperaDash) esperaDash = new Promise(function (ok, erro) { var s = document.createElement('script'); s.src = 'dash.min.js'; s.onload = ok; s.onerror = function () { esperaDash = null; erro(); }; document.head.appendChild(s); });
+    esperaDash.then(function () {
+      if (minha !== vez || acabou) return;
+      dash = window.dashjs.MediaPlayer().create(); dash.updateSettings({ debug: { logLevel: 0 } });
+      dash.on('error', function () { if (tocou) { tocou = false; acabou = false; player.classList.add('sintonizando'); } proxima(true); });
+      dash.initialize(video, url, false); tocar();
+    }, function () { proxima(true); });
   } else {
     video.onerror = function () { if (tocou) { tocou = false; acabou = false; player.classList.add('sintonizando'); } proxima(); };
     video.src = url; tocar();
@@ -335,6 +358,8 @@ function vigiar(cair) {
   }, 2000);
 }
 function semSinal() {
+  var solto = atual.u.filter(function (u) { return u.slice(0, 5) === 'http:'; })[0];
+  if (solto && location.protocol === 'https:') return abrirFora(solto);
   guardado.sabe[atual.i] = [Date.now(), 0]; sujo = true; salvar();
   $$('.canal[data-i="' + atual.i.replace(/["\\]/g, '\\$&') + '"]').forEach(function (b) { b.classList.add('falhou'); });
   player.classList.remove('sintonizando'); player.classList.add('semsinal');
@@ -342,9 +367,17 @@ function semSinal() {
   $('#sintonia .acoes').innerHTML = '<button class="botao forte" data-faz="proximo"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM17.500 6v12"/></svg>Próximo canal</button><button class="botao leve" data-faz="denovo">Tentar de novo</button>';
   mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes button'), true);
 }
+/* canais sem conexão segura: o navegador não toca dentro de um site seguro, então o link abre direto no aparelho */
+function abrirFora(u) {
+  var href = /Android/.test(UA) && !naTV ? 'intent:' + u.slice(5) + '#Intent;scheme=http;action=android.intent.action.VIEW;type=application/x-mpegURL;S.browser_fallback_url=' + encodeURIComponent(u) + ';end' : u;
+  player.classList.remove('sintonizando'); player.classList.add('semsinal', 'fora');
+  $('#sintonia .aviso').textContent = naTV ? atual.n + ' transmite sem conexão segura, e o navegador da TV não toca.' : (atual.e === 5 ? 'Não respondeu no último teste, mas você pode tentar fora do Zapeia.' : 'Este canal só abre fora do Zapeia, porque transmite sem conexão segura.') + ' Se baixar um arquivo, abra com o VLC.';
+  $('#sintonia .acoes').innerHTML = (naTV ? '' : '<a class="botao forte" target="_blank" rel="noreferrer noopener" href="' + esc(href) + '"><svg viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8.500 8.500M10 6H5v13h13v-5" fill="none"/></svg>Abrir fora</a><button class="botao leve" data-copia="' + esc(u) + '">Copiar link</button>') + '<button class="botao leve" data-faz="proximo">Próximo canal</button>';
+  mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes .botao'), true);
+}
 function zapear(d) {
   if (!contexto || !atual) return; var l = contexto.canais, i = l.indexOf(atual), n = l.length;
-  for (var k = 1; k <= n; k++) { var c = l[(i + d * k + n * k) % n]; if (!falhouHaPouco(c.i) || k === n) break; }
+  for (var k = 1; k <= n; k++) { var c = l[(i + d * k + n * k) % n]; if ((!falhouHaPouco(c.i) && (!(c.e > 3) || tocouAqui(c))) || k === n) break; }
   var mini = player.classList.contains('mini'); sintonizar(c, contexto);
   if (mini) modo('mini'); else history.replaceState(null, '', '#ver/' + encodeURIComponent(c.i));
 }
@@ -401,7 +434,7 @@ function pintarGuia() {
   if (chave === desenhado) return; desenhado = chave;
   var foco = trilho.contains(document.activeElement) ? document.activeElement.dataset.n : null, h = '';
   for (var i = a; i < b; i++) { var c = contexto.canais[i];
-    h += '<button class="linha' + (c === atual ? ' agora' : '') + (falhouHaPouco(c.i) ? ' falhou' : '') + '" data-n="' + i + '" style="top:' + i * alturaLinha + 'px"><span class="vidro' + (c.f ? ' placa' : '') + '">' + (c.l ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="nome">' + esc(c.n) + '</span></button>'; }
+    h += '<button class="linha' + (c === atual ? ' agora' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-n="' + i + '" style="top:' + i * alturaLinha + 'px"><span class="vidro' + (c.f ? ' placa' : '') + '">' + (c.l ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="nome">' + esc(c.n) + '</span></button>'; }
   trilho.innerHTML = h; if (foco !== null) { var f = $('[data-n="' + foco + '"]', trilho); if (f) f.focus(); }
 }
 rolo.addEventListener('scroll', function () { requestAnimationFrame(pintarGuia); }, { passive: true });
@@ -417,10 +450,10 @@ function focarLinha(i) {
 
 /* ---------- escolhas e recados ---------- */
 var folha = $('#escolha'), aoEscolher = null, focoAntes = null;
-function escolher(titulo, opcoes, atualK, cb) {
+function escolher(titulo, opcoes, atualK, cb, icone) {
   focoAntes = document.activeElement; aoEscolher = function (i) { cb(opcoes[i][0]); };
   $('h3', folha).textContent = titulo;
-  $('.opcoes', folha).innerHTML = opcoes.map(function (o, i) { return '<button data-op="' + i + '"' + (o[0] === atualK ? ' class="sim"' : '') + '>' + esc(o[1]) + (o[2] ? '<i>' + esc(typeof o[2] === 'number' ? o[2].toLocaleString('pt-BR') : o[2]) + '</i>' : '') + '</button>'; }).join('');
+  $('.opcoes', folha).innerHTML = opcoes.map(function (o, i) { return '<button data-op="' + i + '"' + (o[0] === atualK ? ' class="sim"' : '') + '>' + (icone ? icone(o[0]) || '<span class="band"></span>' : '') + esc(o[1]) + (o[2] ? '<i>' + esc(typeof o[2] === 'number' ? o[2].toLocaleString('pt-BR') : o[2]) + '</i>' : '') + '</button>'; }).join('');
   if (cheia()) player.appendChild(folha); else corpo.appendChild(folha);
   folha.hidden = false; if (corpo.classList.contains('teclado')) focar($('.sim', folha) || $('.opcoes button', folha), true);
 }
@@ -474,6 +507,7 @@ document.addEventListener('click', function (e) {
     if (e.target.closest('#tela')) { if (player.classList.contains('guiado')) return guia(false); if ('ontouchstart' in window && player.classList.contains('mostra') && !emPe()) return esconderControles(); if (!('ontouchstart' in window) && e.target === video) { clearTimeout(telaCheia._t); telaCheia._t = setTimeout(pausar, 230); } mostrarControles(); }
     return;
   }
+  if (d.copia) { var ok = function () { recado('Link copiado'); }, nao = function () { recado('Não deu para copiar'); }; if (navigator.clipboard) navigator.clipboard.writeText(d.copia).then(ok, nao); else nao(); return; }
   if (d.n) { var c = contexto.canais[+d.n]; if (c !== atual) { sintonizar(c, contexto); history.replaceState(null, '', '#ver/' + encodeURIComponent(c.i)); } if (!emPe() && !naTV) guia(false); else if (naTV) guia(false); return; }
   if (d.i) { if (viva) viva._foco = b; var l = b.closest('[data-lista]'); return abrir(porId[d.i], l && listas[l.dataset.lista]); }
   if (d.l) { if (viva) viva._foco = b; return ir('idioma/' + d.l); }
@@ -506,7 +540,7 @@ function focar(el, semRolar) {
   var v = el.closest('.vista'); if (v && !el.closest('.filtros')) { var r = el.getBoundingClientRect(), rv = v.getBoundingClientRect(); vai(v, 'top', el.closest('.capa') ? 0 : v.scrollTop + r.top - rv.top - rv.height / 2 + r.height / 2); }
   var o = el.closest('.opcoes'); if (o) o.scrollTop = el.offsetTop - o.clientHeight / 2;
 }
-function visiveis(raiz) { return $$('button:not(.seta),input', raiz).filter(function (b) { return b.offsetParent !== null && !b.disabled && b.tabIndex >= 0; }); }
+function visiveis(raiz) { return $$('button:not(.seta),input,a.botao', raiz).filter(function (b) { return b.offsetParent !== null && !b.disabled && b.tabIndex >= 0; }); }
 function vizinho(de, dir, itens) {
   var r = de.getBoundingClientRect(), cx = (r.left + r.right) / 2, melhor = null, nota = 1e9;
   itens.forEach(function (b) {
@@ -591,5 +625,9 @@ Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json')]).then(functio
   quieto(function () { carregarHls(); carregarMundo().then(function () { if (guardado.rec.concat(guardado.fav).some(function (i) { return porId[i] && porId[i].o; }) && viva === vistas.inicio && viva.scrollTop < 10 && !atual) telaInicio(); }).catch(function () {}); });
 }).catch(function () { palco.innerHTML = '<div class="vista viva"><div class="cabeca"><h1>Zapeia</h1></div><div class="vazio"><strong>A lista de canais não carregou.</strong>Confira a internet e abra de novo.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div></div>'; });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  var jaTinha = !!navigator.serviceWorker.controller, recarregou = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (jaTinha && !atual && !recarregou) { recarregou = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
 })();

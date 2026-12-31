@@ -34,3 +34,10 @@ NOMES = {'TVGloboSaoPaulo.br': 'Globo São Paulo', 'TVGloboBrasilia.br': 'Globo 
 
 # Quando há vários endereços, este vai primeiro (o da própria emissora ou o que abre mais rápido)
 PREFERIR = {'TVCultura.br': 'uol.com.br', 'TVBrasil.br': 'ebc.com.br', 'RecordNews.br': 'otteravision', 'SBTNacional.br': 'jmvstream'}
+
+# Países que vêm primeiro nas bandeiras de cada idioma
+BERCO = {k: v.split() for k, v in dict(eng='US GB CA AU IE NZ', spa='ES MX AR CO CL PE', fra='FR BE CA CH', por='PT AO MZ BR', deu='DE AT CH', ita='IT CH', rus='RU', ara='SA EG AE MA', zho='CN TW HK SG', cmn='CN TW', yue='HK',
+    hin='IN', nld='NL BE', tur='TR CY', ron='RO MD', swe='SE FI', dan='DK', nor='NO', fin='FI', ell='GR CY', kor='KR KP', jpn='JP', vie='VN', tha='TH', ind='ID', msa='MY BN', fas='IR', prd='AF', pus='AF', urd='PK IN', ben='BD IN', tam='IN LK SG',
+    tel='IN', mal='IN', kan='IN', mar='IN', guj='IN', pan='IN PK', ori='IN', asm='IN', bho='IN', nep='NP', sin='LK', srp='RS BA', hrv='HR BA', bos='BA', slv='SI', slk='SK', ces='CZ', pol='PL', hun='HU', bul='BG', mkd='MK', sqi='AL XK', ukr='UA', bel='BY',
+    lit='LT', lav='LV', est='EE', heb='IL', kur='IQ TR', ckb='IQ', kmr='TR IQ', aze='AZ', kat='GE', hye='AM', kaz='KZ', uzb='UZ', kir='KG', tgk='TJ', mon='MN', khm='KH', mya='MM', lao='LA', cat='ES AD', eus='ES', glg='ES', gle='IE', gla='GB', cym='GB',
+    isl='IS', mlt='MT', ltz='LU', swa='TZ KE', som='SO', amh='ET', hau='NG NE', yor='NG', ibo='NG', zul='ZA', xho='ZA', afr='ZA NA', kin='RW', lin='CD CG', hat='HT', grn='PY', que='PE BO', tgl='PH', fil='PH', hbs='RS HR BA', bod='CN', uig='CN', tat='RU', bak='RU').items()}

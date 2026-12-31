@@ -30,8 +30,10 @@ async def testar(s, url):
         if st in (401, 403, 451, 429): return 'bloq'
         if st >= 500: return 'lento'
         if st != 200: return 'morto'
-        if '#EXTM3U' not in txt[:400]: return 'morto'
         aberto = cors in ('*', ORIGEM)
+        if '.mpd' in url:                                        # formato DASH: só serve o que não tem proteção
+            return 'morto' if '<MPD' not in txt or 'ContentProtection' in txt else 'ok' if aberto else 'nativo'
+        if '#EXTM3U' not in txt[:400]: return 'morto'
         v = variante(txt, final)
         if v:
             st, cors2, t2, _ = await pegar(s, v)
