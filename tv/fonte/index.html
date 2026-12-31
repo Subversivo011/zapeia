@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<base href="https://subversivo011.github.io/zapeia/">
+<title>Zapeia</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="TV ao vivo no celular, na TV e no computador, com os canais abertos do projeto iptv-org.">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zapeia">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<nav id="menu" aria-label="Principal">
+  <a class="marca" href="#inicio" tabindex="-1" aria-hidden="true"><img src="icones/icone.svg" alt="" width="44" height="44"></a>
+  <button data-vai="inicio"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20h-5.4v-5.6H9.4V20H4z"/></svg><span>Início</span></button>
+  <button data-vai="brasil"><svg viewBox="0 0 24 24"><path d="M12 4.2 21.6 12 12 19.8 2.4 12z"/><circle cx="12" cy="12" r="3.3"/></svg><span>Brasil</span></button>
+  <button data-vai="idiomas"><svg viewBox="0 0 24 24"><path d="M4 5h16v11.4h-8.6L7 20.2v-3.8H4z"/><path d="M8 9.2h8M8 12.4h5"/></svg><span>Idiomas</span></button>
+  <button data-vai="favoritos"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg><span>Favoritos</span></button>
+  <button data-vai="importar"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10.500l4 4 4-4M4.500 15.500V20h15v-4.500"/></svg><span>Importar</span></button>
+  <button data-vai="buscar"><svg viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="6"/><path d="m15.2 15.2 5 5"/></svg><span>Buscar</span></button>
+</nav>
+
+<main id="palco"></main>
+
+<section id="player" aria-label="Player" hidden>
+  <div id="tela">
+    <video id="video" playsinline webkit-playsinline x-webkit-airplay="allow"></video>
+    <div id="sintonia" aria-live="polite">
+      <div class="logo"></div>
+      <p class="aviso"></p>
+      <i class="barras"></i>
+      <div class="acoes"></div>
+    </div>
+    <div id="controles">
+      <header>
+        <button data-faz="fechar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+        <h2></h2>
+        <button data-faz="favoritar" aria-label="Favoritar"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg></button>
+      </header>
+      <footer>
+        <button data-faz="anterior" aria-label="Canal anterior"><svg viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6.5 6v12"/></svg></button>
+        <button data-faz="pausar" class="grande" aria-label="Pausar"><svg viewBox="0 0 24 24" class="pausa"><path d="M8.5 6v12M15.5 6v12"/></svg><svg viewBox="0 0 24 24" class="toca"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+        <button data-faz="proximo" aria-label="Próximo canal"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM17.5 6v12"/></svg></button>
+        <button data-faz="mudo" aria-label="Som"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.6L12 18.2V5.8L7.6 9.5z"/><path class="onda" d="M15.4 9.2a4 4 0 0 1 0 5.6M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="xis" d="m15.8 9.8 4.4 4.4M20.2 9.8l-4.4 4.4"/></svg></button>
+        <input id="volume" type="range" min="0" max="1" step="0.02" aria-label="Volume">
+        <span class="mola"></span>
+        <button data-faz="qualidade" aria-label="Qualidade da imagem"><svg viewBox="0 0 24 24"><path d="M4 8h9M17.5 8H20M4 16h2.5M11 16h9"/><circle cx="15.2" cy="8" r="2.2"/><circle cx="8.8" cy="16" r="2.2"/></svg></button>
+        <button data-faz="airplay" aria-label="Enviar para a TV"><svg viewBox="0 0 24 24"><path d="M7 17H4V5.5h16V17h-3"/><path d="m12 14 5 6H7z"/></svg></button>
+        <button data-faz="pip" aria-label="Janela flutuante"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v13H4z"/><path d="M12.5 12.5H17V16h-4.5z"/></svg></button>
+        <button data-faz="lista" aria-label="Lista de canais"><svg viewBox="0 0 24 24"><path d="M4 6.5h3M10 6.5h10M4 12h3M10 12h10M4 17.5h3M10 17.5h10"/></svg></button>
+        <button data-faz="telacheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4.5h4.5M15.500 4.500H20V9M20 15v4.500h-4.500M8.500 19.500H4V15"/></svg></button>
+      </footer>
+    </div>
+  </div>
+  <div id="mini">
+    <button data-faz="abrir" class="nome"></button>
+    <button data-faz="pausar" aria-label="Pausar"><svg viewBox="0 0 24 24" class="pausa"><path d="M8.5 6v12M15.5 6v12"/></svg><svg viewBox="0 0 24 24" class="toca"><path d="M8 5.5v13l11-6.500z"/></svg></button>
+    <button data-faz="desligar" aria-label="Desligar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>
+  <aside id="guia"><h3></h3><div class="rolo"><div class="trilho"></div></div></aside>
+</section>
+
+<div id="escolha" hidden><div class="folha"><h3></h3><div class="opcoes"></div></div></div>
+<div id="recado" role="status"></div>
+
+<noscript>O Zapeia precisa de JavaScript para tocar os canais.</noscript>
+<div id="semrede" style="display:none;position:fixed;z-index:99;left:0;top:0;right:0;bottom:0;background:#000;color:#fff;font:28px sans-serif;text-align:center;padding-top:42vh">O Zapeia não carregou. Confira a internet da TV e abra de novo.</div>
+<script src="m3u.js"></script>
+<script src="app.js" onerror="document.getElementById('semrede').style.display='block'"></script>
+</body>
+</html>

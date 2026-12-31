@@ -10,6 +10,10 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 Na aba **Importar**, cole uma lista M3U, o link de uma lista ou links soltos, um por linha. Canal que já existe (mesmo link, mesmo código ou mesmo nome) é pulado. Os importados ficam guardados só no aparelho, não vão para este repositório.
 
+## Instalar na TV Samsung
+
+`tv/zapeia.wgt` é o app para TVs Samsung de 2017 em diante, ainda sem assinatura. O [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) assina e instala pela rede Wi-Fi. A casca fica na TV e o conteúdo vem do site, então ele se atualiza sozinho. O código está em `tv/fonte`.
+
 ## O que é cada arquivo
 
 | Arquivo | Para quê |

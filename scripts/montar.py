@@ -95,12 +95,21 @@ def main():
         g = grupos.setdefault(chave, dict(c=c, titulo=titulo, idiomas=idiomas, br=br, feed=f, links=[]))
         g['links'].append(s)
 
-    seguros = sorted({s['url'] for g in grupos.values() for s in g['links']})
+    # muito link http também atende em https: testa os dois e fica com o seguro, que toca em qualquer navegador
+    def com_cadeado(u):
+        m = re.match(r'http://([^/:]*[a-z][^/:]*)(:80)?(/.*)$', u, re.I); return f'https://{m[1]}{m[3]}' if m else None
+    seguros = sorted({s['url'] for g in grupos.values() for s in g['links']} | {com_cadeado(s['url']) for g in grupos.values() for s in g['links']} - {None})
     if a.testes: teste = json.load(open(a.testes))
     else:
         print('Testando', len(seguros), 'links'); teste = asyncio.run(testar_todos(seguros))
     print('  ', dict(Counter(teste.get(u, '?') for u in seguros)))
 
+    trocados = 0
+    for g in grupos.values():
+        for s in g['links']:
+            v = com_cadeado(s['url'])
+            if v and teste.get(v) in ('ok', 'nativo'): s['url'] = v; trocados += 1
+    print('  ', trocados, 'links http trocados pela versão segura')
     # do melhor para o pior; todo canal entra, e o que não respondeu fica marcado e no fim da lista
     peso = dict(ok=0, nativo=1, inseguro=2, bloq=3, lento=4, morto=5)
     def estado(s):

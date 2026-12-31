@@ -306,7 +306,7 @@ function pintarAchados() {
   var p = a.pulados.length, detalhe = p ? '<details><summary>' + conta(p, 'canal que já existe foi pulado', 'canais que já existem foram pulados') + '</summary><p>' + esc(a.pulados.slice(0, 400).join(', ')) + (p > 400 ? ' e mais ' + (p - 400) : '') + '.</p></details>' : '';
   if (!a.total) { cx.innerHTML = '<h2>Nada novo para importar</h2><p>' + (p === 1 ? 'Esse canal já existe' : 'Todos os ' + p.toLocaleString('pt-BR') + ' canais já existem') + ' em ' + esc(nomeLugar(a.o)) + '.</p>' + detalhe + '<div class="botoes"><button class="botao leve" data-imp="lugar">Mostrar em outro lugar</button><button class="botao leve" data-imp="cancelar">Fechar</button></div>'; return; }
   cx.innerHTML = '<h2>' + conta(a.total, 'canal novo', 'canais novos') + '</h2>' + detalhe + '<p>Confira onde cada ' + (a.soltos ? 'um' : 'grupo') + ' vai entrar.</p>' +
-    (fora ? '<p class="alerta">' + (fora === n ? (n === 1 ? 'Este link não tem' : 'Estes links não têm') : conta(fora, 'link não tem', 'links não têm')) + ' conexão segura (http). O navegador só abre fora do Zapeia, em outra aba ou no VLC.</p>' : '') +
+    (fora ? '<div class="alerta"><p>' + (fora === n ? (n === 1 ? 'Este link não tem' : 'Estes links não têm') : conta(fora, 'link não tem', 'links não têm')) + ' conexão segura (http). ' + (podeLiberar() ? 'Para tocarem aqui dentro, libere uma vez no navegador.' : 'O navegador do celular não toca esse tipo aqui dentro. O Zapeia tenta a versão segura e, se não houver, abre fora. No computador dá para liberar.') + '</p>' + (podeLiberar() ? '<button class="botao leve" data-imp="liberar">Como liberar</button>' : '') + '</div>' : '') +
     '<div class="tabela"><div class="lin topo"><span class="q">Mostrar em</span><button class="ficha" data-imp="lugar">' + bandeira(a.o ? bandeiraDoIdioma(a.o[0]) : 'BR') + esc(nomeLugar(a.o)) + '</button></div>' +
     a.grupos.map(function (g, i) { return '<div class="lin' + (g.sim ? '' : ' nao') + '"><button class="caixa' + (g.sim ? ' sim' : '') + '" data-imp="marcar" data-k="' + i + '" aria-pressed="' + g.sim + '" aria-label="Incluir ' + esc(g.nome) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button><span class="q">' + esc(g.nome) + (a.soltos ? '' : ' <small>' + conta(g.canais.length, 'canal', 'canais') + '</small>') + '</span><button class="ficha" data-imp="grupo" data-k="' + i + '">' + GRUPOS[g.g][1] + '</button></div>'; }).join('') +
     '</div><div class="botoes"><button class="botao forte" data-imp="salvar"' + (n ? '' : ' disabled') + '>Importar ' + conta(n, 'canal', 'canais') + '</button><button class="botao leve" data-imp="cancelar">Cancelar</button></div>';
@@ -343,6 +343,7 @@ function acaoImportar(a, d, b) {
   if (a === 'ler') return lerCola();
   if (a === 'arquivo') return $('#arquivo', v).click();
   if (a === 'fechar') return fecharEscolha();
+  if (a === 'liberar') return comoLiberar();
   if (a === 'cancelar') { achados = null; return pintarAchados(); }
   if (a === 'marcar') { achados.grupos[k].sim = !achados.grupos[k].sim; pintarAchados(); return refocar('.achou [data-imp=marcar][data-k="' + k + '"]'); }
   if (a === 'grupo') return escolherGrupo(achados.grupos[k].g, function (g) { achados.grupos[k].g = g; pintarAchados(); refocar('.achou [data-imp=grupo][data-k="' + k + '"]'); });
@@ -373,6 +374,8 @@ function refocar(s) { if (corpo.classList.contains('teclado')) focar($(s, vistas
 
 /* ---------- caminhos: cada tela tem endereço, então o botão voltar funciona ---------- */
 var antesDoPlayer = 'inicio', sujo = false;
+/* no app instalado na TV o endereço base é outro, então monta o caminho completo */
+function enderecar(h, novo) { try { history[novo ? 'pushState' : 'replaceState'](null, '', location.href.split('#')[0] + h); } catch (e) { location.hash = h; } }
 function ir(d) { if (location.hash.slice(1) === d) rota(); else location.hash = d; }
 function rota() {
   var h = decodeURIComponent(location.hash.slice(1)) || 'inicio', p = h.split('/');
@@ -380,7 +383,7 @@ function rota() {
     var id = h.slice(4);
     if (!vistas.inicio) mostrar('inicio');
     if (atual && atual.i === id) return modo('cheio');
-    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil).canais }); else { recado('Esse canal saiu da lista.'); location.replace('#inicio'); } };
+    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil).canais }); else { recado('Esse canal saiu da lista.'); ir('inicio'); } };
     if (porId[id]) achou(); else carregarMundo().then(achou, achou);
     return;
   }
@@ -422,8 +425,8 @@ function modo(m) {
 }
 function abrir(c, lista) {
   contexto = lista && lista.canais.indexOf(c) >= 0 ? lista : { titulo: 'Brasil', canais: brasil };
-  if (location.hash.slice(0, 5) === '#ver/') { history.replaceState(null, '', '#ver/' + encodeURIComponent(c.i)); sintonizar(c, contexto); }
-  else { player._veio = true; sintonizar(c, contexto); history.pushState(null, '', '#ver/' + encodeURIComponent(c.i)); }
+  if (location.hash.slice(0, 5) === '#ver/') { enderecar('#ver/' + encodeURIComponent(c.i), false); sintonizar(c, contexto); }
+  else { player._veio = true; sintonizar(c, contexto); enderecar('#ver/' + encodeURIComponent(c.i), true); }
 }
 function sintonizar(c, lista) {
   pararPrevia();
@@ -453,7 +456,12 @@ function roteiro(c) {
   var s = guardado.sabe[c.i], us = c.u.slice(), r = [], temHls = Hls && Hls.isSupported();
   if (s && s[1] && us.indexOf(s[2]) > 0) { us.splice(us.indexOf(s[2]), 1); us.unshift(s[2]); }
   us.forEach(function (u) {
-    if (semCadeado(u) && !guardado.misto) { if (naTV) r.push([u, 'n']); return; }
+    if (semCadeado(u)) {
+      /* muitos servidores também atendem com cadeado: tenta o mesmo endereço em https primeiro */
+      if (naTV) r.push([u, 'n']);
+      if (/^http:\/\/[^\/:]*[a-z][^\/:]*(:80)?\//i.test(u)) { var seguro = 'https:' + u.slice(5).replace(/^(\/\/[^\/:]+):80\//, '$1/'); if (temHls) r.push([seguro, 'h', 8000]); if (nativoHls || !temHls) r.push([seguro, 'n', 6000]); }
+      if (!guardado.misto) return;
+    }
     var fim = (u.split(/[?#]/)[0].match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '', mse = !!(window.MediaSource || window.ManagedMediaSource);
     if (/^(mp4|m4v|webm|mov|mp3|aac|m4a|ogg)$/i.test(fim)) { r.push([u, 'n']); return; }
     if (/^(ts|flv|mpegts)$/i.test(fim)) { if (mse) r.push([u, 't']); r.push([u, 'n']); return; }
@@ -489,7 +497,7 @@ function tentar(lista, k, minha) {
     vigiar(function () { if (minha === vez) { tentar(lista, k, minha); player.classList.add('sintonizando'); $('#sintonia .aviso').textContent = 'O sinal caiu. Reconectando'; } });
   }
   tentativa = { url: url, motor: motor };
-  relogio = setTimeout(function () { if (!tocou) proxima(); }, k ? 7000 : 10000);
+  relogio = setTimeout(function () { if (!tocou) proxima(); }, lista[k][2] || (k ? 7000 : 10000));
   video.onplaying = function () { if (video.videoWidth || video.currentTime > 0) deuCerto(); };
   video.ontimeupdate = function () { if (video.currentTime > .05 && !video.paused) deuCerto(); };
   video.volume = guardado.vol; video.muted = guardado.mudo;
@@ -551,19 +559,23 @@ function semSinal() {
   $('#sintonia .acoes').innerHTML = '<button class="botao forte" data-faz="proximo"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM17.500 6v12"/></svg>Próximo canal</button><button class="botao leve" data-faz="denovo">Tentar de novo</button>';
   mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes button'), true);
 }
+/* só Chrome, Edge e parecidos no computador têm a opção de liberar */
+function podeLiberar() { return location.protocol === 'https:' && !naTV && !!window.chrome && !/Android|Mobile/.test(UA); }
 /* canais sem conexão segura: o navegador não toca dentro de um site seguro, então o link abre direto no aparelho */
 function abrirFora(u) {
   var href = /Android/.test(UA) && !naTV ? 'intent:' + u.slice(5) + '#Intent;scheme=http;action=android.intent.action.VIEW;type=application/x-mpegURL;S.browser_fallback_url=' + encodeURIComponent(u) + ';end' : u;
   player.classList.remove('sintonizando'); player.classList.add('semsinal', 'fora');
-  $('#sintonia .aviso').textContent = naTV ? atual.n + ' transmite sem conexão segura, e o navegador da TV não toca.' : (atual.e === 5 ? 'Não respondeu no último teste, mas você pode tentar fora do Zapeia.' : 'Este canal só abre fora do Zapeia, porque transmite sem conexão segura.') + ' Se baixar um arquivo, abra com o VLC.';
-  $('#sintonia .acoes').innerHTML = (naTV ? '' : '<a class="botao forte" target="_blank" rel="noreferrer noopener" href="' + esc(href) + '"><svg viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8.500 8.500M10 6H5v13h13v-5" fill="none"/></svg>Abrir fora</a><button class="botao leve" data-copia="' + esc(u) + '">Copiar link</button>' + (window.chrome && !/Android|Mobile/.test(UA) ? '<button class="botao leve" data-faz="liberar">Tocar aqui</button>' : '')) + '<button class="botao leve" data-faz="proximo">Próximo canal</button>';
+  $('#sintonia .aviso').textContent = naTV ? atual.n + ' transmite sem conexão segura, e o navegador da TV não toca.' : podeLiberar() ? 'Este canal transmite sem conexão segura. Para tocar aqui, libere uma vez no navegador e pronto: vale para todos.' :
+    (atual.e === 5 ? 'Não respondeu no último teste, mas você pode tentar fora do Zapeia.' : 'O navegador do celular não toca este canal aqui, porque ele transmite sem conexão segura.') + ' Se baixar um arquivo, abra com o VLC.';
+  var pc = podeLiberar();
+  $('#sintonia .acoes').innerHTML = (pc ? '<button class="botao forte" data-faz="liberar"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>Tocar aqui</button>' : '') + (naTV ? '' : '<a class="botao ' + (pc ? 'leve' : 'forte') + '" target="_blank" rel="noreferrer noopener" href="' + esc(href) + '"><svg viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8.500 8.500M10 6H5v13h13v-5" fill="none"/></svg>Abrir fora</a><button class="botao leve" data-copia="' + esc(u) + '">Copiar link</button>') + '<button class="botao leve" data-faz="proximo">Próximo canal</button>';
   mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes .botao'), true);
 }
 function zapear(d) {
   if (!contexto || !atual) return; var l = contexto.canais, i = l.indexOf(atual), n = l.length;
   for (var k = 1; k <= n; k++) { var c = l[(i + d * k + n * k) % n]; if (secao(c) < 2 && !falhouHaPouco(c.i) || k === n) break; }
   var mini = player.classList.contains('mini'); sintonizar(c, contexto);
-  if (mini) modo('mini'); else history.replaceState(null, '', '#ver/' + encodeURIComponent(c.i));
+  if (mini) modo('mini'); else enderecar('#ver/' + encodeURIComponent(c.i), false);
 }
 function surpresa() { var l = brasil.filter(function (c) { return !c.e && !falhouHaPouco(c.i) && c !== atual; }); abrir(l[Math.floor(Math.random() * l.length)], { titulo: 'Brasil', canais: l }); }
 function fechar() { if (player._veio) { player._veio = false; history.back(); } else ir(antesDoPlayer); }
@@ -680,12 +692,13 @@ var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: des
   favoritar: function () { favoritar(atual.i); }, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
   airplay: function () { video.webkitShowPlaybackTargetPicker(); }, liberar: comoLiberar };
-function abrirDoMini() { player._veio = true; modo('cheio'); history.pushState(null, '', '#ver/' + encodeURIComponent(atual.i)); }
+function abrirDoMini() { player._veio = true; modo('cheio'); enderecar('#ver/' + encodeURIComponent(atual.i), true); }
 var segurou = false;
 document.addEventListener('click', function (e) {
   if (segurou) { segurou = false; e.preventDefault(); return; }
   var b = e.target.closest('button,a'), d = b && b.dataset;
   if (!folha.hidden) { if (d && d.op) { var f = aoEscolher; fecharEscolha(); f(+d.op); } else if (!e.target.closest('.folha')) fecharEscolha(); return; }
+  if (b && b.classList.contains('marca')) { e.preventDefault(); return ir('inicio'); }
   if (!b) {
     if (player.classList.contains('mini') && e.target.closest('#tela')) return abrirDoMini();
     if (e.target.closest('#tela')) { if (player.classList.contains('guiado')) return guia(false); if ('ontouchstart' in window && player.classList.contains('mostra') && !emPe()) return esconderControles(); if (!('ontouchstart' in window) && e.target === video) { clearTimeout(telaCheia._t); telaCheia._t = setTimeout(pausar, 230); } mostrarControles(); }
@@ -693,7 +706,7 @@ document.addEventListener('click', function (e) {
   }
   if (d.copia) { var ok = function () { recado('Link copiado'); }, nao = function () { recado('Não deu para copiar'); }; if (navigator.clipboard) navigator.clipboard.writeText(d.copia).then(ok, nao); else nao(); return; }
   if (d.imp) return acaoImportar(d.imp, d, b);
-  if (d.n) { var c = contexto.canais[+d.n]; if (c !== atual) { sintonizar(c, contexto); history.replaceState(null, '', '#ver/' + encodeURIComponent(c.i)); } if (!emPe() && !naTV) guia(false); else if (naTV) guia(false); return; }
+  if (d.n) { var c = contexto.canais[+d.n]; if (c !== atual) { sintonizar(c, contexto); enderecar('#ver/' + encodeURIComponent(c.i), false); } if (!emPe() && !naTV) guia(false); else if (naTV) guia(false); return; }
   if (d.i) { if (viva) viva._foco = b; var l = b.closest('[data-lista]'); return abrir(porId[d.i], l && listas[l.dataset.lista]); }
   if (d.l) { if (viva) viva._foco = b; return ir('idioma/' + d.l); }
   if (d.g || d.pais) return viva._filtrar(b);
@@ -782,7 +795,7 @@ document.addEventListener('keydown', function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (dir) { if (noTexto && e.target.value && (dir === 'esquerda' || dir === 'direita' || (e.target.tagName === 'TEXTAREA' && !(dir === 'baixo' && e.target.selectionStart >= e.target.value.length)))) return; e.preventDefault(); corpo.classList.add('teclado'); focar._repete = e.repeat; return mover(dir); }
   if (c === 13) { if (e.repeat && e.target.dataset && e.target.dataset.i) { e.preventDefault(); if (!okDesde) { okDesde = 1; segurou = true; favoritar(e.target.dataset.i); } return; } if (aberto && folha.hidden && (e.target === corpo || e.target === video)) { mostrarControles(); focar($('#controles .grande'), true); e.preventDefault(); } corpo.classList.add('teclado'); return; }
-  if (c === 10009 || c === 461 || k === 'Escape' || (k === 'Backspace' && !noTexto)) { if (voltar()) e.preventDefault(); else if (k === 'Backspace' || c === 10009) { e.preventDefault(); if (viva !== vistas.inicio) history.back(); } return; }
+  if (c === 10009 || c === 461 || k === 'Escape' || (k === 'Backspace' && !noTexto)) { if (voltar()) e.preventDefault(); else if (k === 'Backspace' || c === 10009) { e.preventDefault(); if (viva !== vistas.inicio) history.back(); else if (window.tizen) escolher('Sair do Zapeia?', [[1, 'Sair'], [0, 'Ficar']], 0, function (sim) { if (sim) try { window.tizen.application.getCurrentApplication().exit(); } catch (x) {} }); } return; }
   if (noTexto) return;
   if (c === 427 || k === 'PageUp' || k === 'ChannelUp') { if (aberto) { e.preventDefault(); zapear(1); } return; }
   if (c === 428 || k === 'PageDown' || k === 'ChannelDown') { if (aberto) { e.preventDefault(); zapear(-1); } return; }
@@ -793,6 +806,12 @@ document.addEventListener('keydown', function (e) {
   mostrarControles();
 });
 document.addEventListener('keyup', function (e) { if (e.keyCode === 13) { setTimeout(function () { okDesde = 0; segurou = false; }, 0); } });
+
+/* ---------- app instalado na TV Samsung ---------- */
+if (window.tizen) {
+  ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'ChannelUp', 'ChannelDown'].forEach(function (k) { try { window.tizen.tvinputdevice.registerKey(k); } catch (e) {} });
+  try { window.webapis.appcommon.setScreenSaver(window.webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF); } catch (e) {}
+}
 
 /* ---------- partida ---------- */
 if (!document.pictureInPictureEnabled && !(video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture'))) $('[data-faz=pip]').hidden = true;
