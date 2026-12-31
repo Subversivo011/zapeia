@@ -1,0 +1,64 @@
+name: Zapeia
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: zapeia
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir o pacote enviado
+        run: |
+          shopt -s nullglob
+          pacotes=(*.zip)
+          [ ${#pacotes[@]} -eq 0 ] && exit 0
+          for p in "${pacotes[@]}"; do unzip -qo "$p"; rm "$p"; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Arquivos do Zapeia"
+          git push
+      - uses: actions/cache@v4
+        with:
+          path: |
+            logos
+            dados
+            brasil.m3u
+            tudo.m3u
+          key: canais-${{ github.run_id }}
+          restore-keys: canais-
+      - uses: actions/setup-python@v5
+        if: github.event_name != 'push'
+        with: { python-version: '3.12' }
+      - name: Atualizar os canais
+        if: github.event_name != 'push'
+        run: |
+          pip install -q aiohttp pillow cairosvg numpy scipy
+          python3 scripts/montar.py || echo "Falhou hoje. O site segue com a lista anterior."
+      - name: Marcar a data
+        if: github.event_name == 'schedule'
+        run: |
+          date -u +%F > ultima-atualizacao.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ultima-atualizacao.txt
+          git commit -qm "Canais atualizados" && git push || true
+      - run: mkdir _site && cp -r index.html app.css app.js sw.js hls.min.js manifest.webmanifest fontes icones dados logos brasil.m3u tudo.m3u _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: site
+        uses: actions/deploy-pages@v4
