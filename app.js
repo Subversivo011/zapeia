@@ -52,9 +52,24 @@ function banco(fazer) {
   });
 }
 var antes = null;   /* onde cada canal estava antes da última organização, para poder desfazer */
-function lerMeus() { return banco(function (o) { return o.get('meus'); }).then(function (l) { meus = l || []; return meus.length ? banco(function (o) { return o.get('antes'); }).then(function (a) { antes = a || null; }, function () {}) : 0; }, function () { try { meus = JSON.parse(localStorage.getItem('zapeia-meus') || '[]'); } catch (e) { meus = []; } }); }
+/* cada canal leva a hora da última mudança (q) e o que foi apagado deixa a hora, para juntar as coleções de vários navegadores sem perder nada */
+var apagados = {}, fotos = {};
+function foto(c) { return JSON.stringify([c.n, c.g, c.o || 0, c.u, c.x || 0, c.d || 0]); }
+function fotografar() { fotos = {}; meus.forEach(function (c) { fotos[c.i] = [foto(c), c.q || 0]; }); }
+function carimbar() {
+  var tem = {}, mudou = false, t = Date.now();
+  meus.forEach(function (c) { tem[c.i] = 1; var f = foto(c), a = fotos[c.i]; if (a && a[0] === f) return; c.q = Math.max(t, (c.q || 0) + 1, (apagados[c.i] || 0) + 1); delete apagados[c.i]; fotos[c.i] = [f, c.q]; mudou = true; });
+  Object.keys(fotos).forEach(function (k) { if (!tem[k]) { apagados[k] = Math.max(t, fotos[k][1] + 1); delete fotos[k]; mudou = true; } });
+  return mudou;
+}
+function lerMeus() {
+  return banco(function (o) { return o.get('meus'); }).then(function (l) {
+    meus = l || []; return Promise.all([banco(function (o) { return o.get('antes'); }), banco(function (o) { return o.get('apagados'); })]).then(function (r) { antes = meus.length && r[0] || null; apagados = r[1] || {}; }, function () {});
+  }, function () { try { meus = JSON.parse(localStorage.getItem('zapeia-meus') || '[]'); } catch (e) { meus = []; } }).then(fotografar);
+}
 function gravarMeus() {
-  return banco(function (o) { return o.put(meus, 'meus'); }).catch(function () { localStorage.setItem('zapeia-meus', JSON.stringify(meus)); });
+  if (carimbar()) agendarNuvem();
+  return banco(function (o) { o.put(apagados, 'apagados'); return o.put(meus, 'meus'); }).catch(function () { localStorage.setItem('zapeia-meus', JSON.stringify(meus)); });
 }
 function nomeIdioma(k) { for (var i = 0; i < info.idiomas.length; i++) if (info.idiomas[i][0] === k) return info.idiomas[i][1]; return k; }
 /* canais que falharam neste aparelho vão para o fim da lista */
@@ -282,19 +297,89 @@ function trocarMeus() {
   var p = antesDoPlayer.split('/'), noImportar = viva && viva === vistas.importar; if (!noImportar) pararPrevia();
   mudouMeus(); if (!noImportar) mostrar(p[0], p[1]);
 }
+/* ---------- a mesma coleção em todos os navegadores: fica na conta do GitHub do dono do site, trancada com um código (nuvem.js) ---------- */
+var DONO = (location.hostname.match(/^([\w-]+)\.github\.io$/i) || [0, 'Subversivo011'])[1], indo = null, faltou = false, tNuvem = 0, erroNuvem = '';
+var CHAVE_NOVA = 'https://github.com/settings/personal-access-tokens/new?name=Zapeia&description=Guarda+os+canais+importados+no+Zapeia&expires_in=none&gists=write';
+var ERROS_NUVEM = { rede: 'Sem conexão agora. O Zapeia tenta de novo quando a internet voltar.', cheio: 'O GitHub limitou os acessos desta rede. Tente de novo em alguns minutos.', chave: 'A chave do GitHub venceu ou foi apagada. As mudanças novas estão só neste navegador.', permissao: 'A chave do GitHub não tem permissão para guardar. Crie outra pelo botão.', sumiu: 'A coleção não está mais no GitHub. Seus canais continuam neste navegador.', codigo: 'Nenhuma coleção abre com esse código.', velho: 'Este navegador é antigo demais para abrir a coleção.', github: 'O GitHub não respondeu direito. Tente de novo em alguns minutos.' };
+function falaErro(e) { return e.tipo === 'outra' ? 'Essa chave é da conta ' + e.message + '. Entre no GitHub como ' + DONO + ' e crie outra.' : ERROS_NUVEM[e.tipo] || ERROS_NUVEM.github; }
+function carregarNuvem() { return biblioteca('nuvem.js').catch(function () { var e = new Error('rede'); e.tipo = 'rede'; throw e; }).then(function () { return window.Nuvem; }); }
+function pacote(n) {
+  return { v: 1, org: guardado.org || 0, t: n.t, tq: n.tq || 0, x: apagados, c: meus.map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_') o[k] = c[k]; }); return o; }) };
+}
+function agendarNuvem() { if (!guardado.nuvem) return; if (indo) { faltou = true; return; } clearTimeout(tNuvem); tNuvem = setTimeout(sincronizar, 2000); }
+/* traz o que mudou nos outros navegadores e manda o que mudou aqui */
+function sincronizar() {
+  var n = guardado.nuvem; if (!n) return Promise.resolve(); if (indo) { faltou = true; return indo; } clearTimeout(tNuvem);
+  indo = carregarNuvem().then(function (N) {
+    return N.ler(n, DONO).catch(function (e) { if (e.tipo !== 'sumiu' && e.tipo !== 'codigo') throw e; return N.achar(n.cod, DONO).then(function (a) { n.id = a.id; return a.dados; }, function (x) { throw x.tipo === 'codigo' ? e : x; }); }).then(function (r) { if (guardado.nuvem === n) return misturar(N, n, r); });
+  }).then(function () { erroNuvem = ''; }, function (e) { erroNuvem = e.tipo || 'github'; }).then(function () { indo = null; salvar(); pintarNuvem(); if (faltou) { faltou = false; agendarNuvem(); } });
+  pintarNuvem(); return indo;
+}
+function misturar(N, n, r) {
+  var aqui = { c: meus, x: apagados }, j = N.juntar(aqui, r); if ((r.tq || 0) > (n.tq || 0)) { n.t = r.t; n.tq = r.tq; } if (r.org) guardado.org = 1;
+  if (!N.igual(aqui, j)) { meus = j.c; apagados = j.x; fotografar(); trocarMeus(); }
+  n.em = Date.now(); if (N.igual(j, r) && (r.tq || 0) >= (n.tq || 0) && (r.org || !guardado.org)) return;
+  if (!n.t) { var e = new Error('chave'); e.tipo = 'chave'; throw e; }
+  return N.gravar(n, pacote(n), r.sal).then(function () { n.em = Date.now(); });
+}
+function ativarNuvem(tok, botao) {
+  tok = tok.replace(/\s+/g, ''); if (!/^(github_pat_|gh[a-z]_)\w{20,}$/.test(tok)) return recado('Cole a chave inteira. Ela começa com github_pat_', 4000);
+  var velha = guardado.nuvem; botao.disabled = true; botao.textContent = 'Guardando';
+  carregarNuvem().then(function (N) {
+    var n = velha || { cod: N.novoCodigo() }, k = { cod: n.cod, id: n.id, t: tok, tq: Date.now() };
+    /* chave trocada: a coleção que já existe continua, com o mesmo código */
+    if (velha && erroNuvem !== 'sumiu') { n.t = tok; n.tq = k.tq; return sincronizar().then(function () { if (erroNuvem) { var e = new Error(erroNuvem); e.tipo = erroNuvem; throw e; } }); }
+    return N.criar(tok, k.cod, pacote(k), DONO).then(function (id) { k.id = id; k.em = Date.now(); guardado.nuvem = k; erroNuvem = ''; });
+  }).then(function () { salvar(); fecharEscolha(); pintarNuvem(); recado(conta(meus.length, 'canal guardado', 'canais guardados') + ' no site', 4000); rolar(vistas.importar, 'top', $('.nuvem', vistas.importar).offsetTop - 20); }, function (e) { botao.disabled = false; botao.textContent = 'Ativar'; recado(e.tipo === 'chave' ? 'O GitHub não aceitou essa chave. Copie de novo ou crie outra' : falaErro(e), 6000); });
+}
+function entrarNuvem(cod, id) {
+  recado('Buscando seus canais', 20000);
+  return carregarNuvem().then(function (N) { return N.achar(cod, DONO, id).then(function (a) { var n = guardado.nuvem = { cod: cod, id: a.id, t: a.dados.t, tq: a.dados.tq }; erroNuvem = ''; salvar(); return misturar(N, n, a.dados); }); })
+    .then(function () { recado(conta(meus.length, 'canal', 'canais') + ' neste navegador', 5000); }, function (e) { if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
+}
+/* quem entra passa a guardar os próprios canais na mesma coleção, por isso pergunta antes */
+function convidar(t, id) {
+  carregarNuvem().then(function (N) {
+    var cod = N.lerCodigo(t); if (!cod) return recado('O código tem 12 letras e números', 4000);
+    if (guardado.nuvem && guardado.nuvem.cod === cod) { recado('Este navegador já está conectado'); return sincronizar(); }
+    if (!meus.length) return escolher('Trazer seus canais para este navegador?', [[1, 'Trazer canais'], [0, 'Agora não']], null, function (s) { if (s) entrarNuvem(cod, id); });
+    escolher('Juntar os ' + conta(meus.length, 'canal', 'canais') + ' daqui com a coleção do código?', [[1, 'Juntar'], [0, 'Agora não']], null, function (s) { if (s) entrarNuvem(cod, id); });
+  }, function (e) { recado(falaErro(e), 5000); });
+}
+function linkNuvem() { var n = guardado.nuvem; return document.baseURI.split('#')[0].replace(/index\.html$/, '') + '#entrar/' + n.cod + '/' + n.id; }
+function hora(t) { var d = new Date(t), h = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return d.toDateString() === new Date().toDateString() ? 'hoje às ' + h : 'em ' + d.getDate() + '/' + (d.getMonth() + 1) + ' às ' + h; }
+function pintarNuvem() {
+  var v = vistas.importar; if (!v) return; var cx = $('.nuvem', v), n = guardado.nuvem, f = document.activeElement, eu = cx.contains(f) && f.dataset.imp;
+  $('.ondefica', v).textContent = n ? 'Os canais ficam guardados no site e aparecem em todos os navegadores com o seu código.' : 'Os canais ficam guardados só neste navegador, a não ser que você ative a opção abaixo.';
+  cx.innerHTML = !n ? '<h2>Em todos os seus navegadores</h2><p>Guarde os canais no site, trancados com um código. Todo navegador que tiver o código mostra a mesma coleção.</p><div class="botoes">' + (meus.length ? '<button class="botao forte" data-imp="ativar">Ativar</button>' : '') + '<button class="botao leve" data-imp="entrar">Tenho um código</button></div>'
+    : '<h2>Guardado no site</h2><p>' + (indo ? 'Sincronizando agora.' : erroNuvem ? esc(ERROS_NUVEM[erroNuvem] || ERROS_NUVEM.github) : 'Sincronizado ' + hora(n.em) + '. O que você mudar aqui muda nos outros navegadores.') + '</p><p class="codigo">' + n.cod.replace(/(.{4})(?=.)/g, '$1-') + '</p><p>Em outro navegador, abra o link. Na TV, toque em Importar e digite o código. Quem tiver o código vê e muda os seus canais.</p><div class="botoes">' +
+      (!indo && /^(chave|permissao|sumiu)$/.test(erroNuvem) ? '<button class="botao forte" data-imp="ativar">Criar outra chave</button>' : '<button class="botao forte" data-imp="link">Copiar link</button>') + '<button class="botao leve" data-imp="codigo">Copiar código</button><button class="botao leve" data-imp="sinc">Sincronizar</button><button class="botao leve" data-imp="desligar">Desligar aqui</button></div>';
+  if (eu) refocar('.nuvem [data-imp="' + eu + '"]');
+}
+function folhaChave() {
+  focoAntes = document.activeElement; aoEscolher = null; $('h3', folha).textContent = 'Guardar no site';
+  $('.opcoes', folha).innerHTML = '<div class="texto"><ol><li>Abra o GitHub pelo botão abaixo. A página já vem preenchida.</li><li>No fim dela, toque em <b>Generate token</b> e confirme.</li><li>Copie a chave que aparecer, volte aqui e cole.</li></ol><a class="botao leve" href="' + esc(CHAVE_NOVA) + '" target="_blank" rel="noopener">Abrir o GitHub</a></div>' +
+    '<form><input id="resposta" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_" aria-label="Chave do GitHub"><div class="botoes"><button type="submit" class="botao forte">Ativar</button><button type="button" class="botao leve" data-imp="fechar">Cancelar</button></div></form><div class="texto"><p>Essa chave só cria e muda textos avulsos (gists) na sua conta. Ela não alcança o site nem seus outros projetos.</p></div>';
+  corpo.appendChild(folha); folha.hidden = false; focar($('.botao', folha), true);
+  $('form', folha).onsubmit = function (e) { e.preventDefault(); ativarNuvem($('#resposta').value, $('[type=submit]', folha)); };
+}
+function copiar(t, ok) { var nao = function () { recado('Não deu para copiar'); }; if (!navigator.clipboard) return nao(); navigator.clipboard.writeText(t).then(function () { recado(ok, 3500); }, nao); }
+document.addEventListener('visibilitychange', function () { var n = guardado.nuvem; if (!document.hidden && n && Date.now() - (n.em || 0) > 12e4) sincronizar(); });
+window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem(); });
+
 function telaImportar() {
   if (!vistas.importar) {
     var v = criarVista('importar');
-    v.innerHTML = '<div class="cabeca"><h1>Importar canais</h1><p>Cole uma lista M3U inteira, o link de uma lista ou links soltos, um por linha. Os canais ficam guardados só neste aparelho.</p></div>' +
+    v.innerHTML = '<div class="cabeca"><h1>Importar canais</h1><p>Cole uma lista M3U inteira, o link de uma lista ou links soltos, um por linha. <span class="ondefica"></span></p></div>' +
       '<div class="colar"><textarea id="cola" rows="6" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Lista M3U ou links" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Filmes&quot;,Meu canal&#10;https://exemplo.com/canal.m3u8"></textarea>' +
-      '<div class="botoes"><button class="botao forte" data-imp="ler">Ler lista</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="meus"></div>';
+      '<div class="botoes"><button class="botao forte" data-imp="ler">Ler lista</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="nuvem"></div><div class="meus"></div>';
     $('#arquivo', v).onchange = function () {
       var f = this.files[0]; this.value = ''; if (!f) return; if (f.size > 40e6) return recado('Arquivo grande demais');
       var l = new FileReader(); l.onload = function () { achar(l.result, f.name); }; l.onerror = function () { recado('O arquivo não abriu'); }; l.readAsText(f);
     };
     v.addEventListener('paste', function (e) { if (e.target.id === 'cola') setTimeout(function () { acaoImportar('ler', {}); }, 60); });
   }
-  pintarMeus();
+  pintarNuvem(); pintarMeus();
 }
 function avisar(t, detalhe) { $('.achou', vistas.importar).innerHTML = '<div class="vazio"><strong>' + esc(t) + '</strong>' + esc(detalhe || '') + '</div>'; }
 function lerCola() {
@@ -403,6 +488,12 @@ function acaoImportar(a, d, b) {
   }
   if (a === 'filtro') { filtroMeus = +k; pintarMeus(); return refocar('.meus [data-imp=filtro][data-k="' + k + '"]'); }
   if (a === 'onde') { lugarMeus = d.k === '*' ? null : d.k; pintarMeus(); return refocar('.meus [data-imp=onde][data-k="' + d.k + '"]'); }
+  if (a === 'ativar') return folhaChave();
+  if (a === 'entrar') return perguntar('Código da sua coleção', '', function (x) { convidar(x); });
+  if (a === 'link') return copiar(linkNuvem(), 'Link copiado. Abra no outro navegador');
+  if (a === 'codigo') return copiar(guardado.nuvem.cod.replace(/(.{4})(?=.)/g, '$1-'), 'Código copiado');
+  if (a === 'sinc') return sincronizar().then(function () { recado(erroNuvem ? ERROS_NUVEM[erroNuvem] || ERROS_NUVEM.github : 'Tudo igual nos dois lados', erroNuvem ? 5000 : 0); });
+  if (a === 'desligar') return escolher('Parar de sincronizar neste navegador?', [[1, 'Desligar'], [0, 'Manter']], null, function (s) { if (!s) return; delete guardado.nuvem; erroNuvem = ''; faltou = false; clearTimeout(tNuvem); salvar(); pintarNuvem(); recado('Desligado. Os canais continuam aqui', 4000); });
   if (a === 'organizar') return organizarMeus();
   if (a === 'desfazer') return desfazer();
   if (a === 'manter') { esquecerAntes(); pintarMeus(); return refocar('.meus .ficha'); }
@@ -433,6 +524,8 @@ function enderecar(h, novo) { try { history[novo ? 'pushState' : 'replaceState']
 function ir(d) { if (location.hash.slice(1) === d) rota(); else location.hash = d; }
 function rota() {
   var h = decodeURIComponent(location.hash.slice(1)) || 'inicio', p = h.split('/');
+  /* link que traz a coleção para um navegador novo; o código sai do endereço na hora */
+  if (p[0] === 'entrar') { enderecar('#importar'); h = 'importar'; convidar(p[1], /^[0-9a-f]{20,40}$/.test(p[2] || '') ? p[2] : ''); p = ['importar']; }
   if (p[0] === 'ver') {
     var id = h.slice(4);
     if (!vistas.inicio) mostrar('inicio');
@@ -888,7 +981,7 @@ window.addEventListener('online', function () { if (atual && player.classList.co
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus()]).then(function (r) {
   base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); rota();
   if (naTV) focar($('.capa .botao'));
-  if (meus.length && !guardado.org) organizarMeus(true);
+  if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();
   var quieto = window.requestIdleCallback || function (f) { return setTimeout(f, 1200); };
   quieto(function () { carregarHls(); carregarMundo().then(function () { if (guardado.rec.concat(guardado.fav).some(function (i) { return porId[i] && porId[i].o; }) && viva === vistas.inicio && viva.scrollTop < 10 && !atual) telaInicio(); }).catch(function () {}); });
 }).catch(function () { palco.innerHTML = '<div class="vista viva"><div class="cabeca"><h1>Zapeia</h1></div><div class="vazio"><strong>A lista de canais não carregou.</strong>Confira a internet e abra de novo.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div></div>'; });
