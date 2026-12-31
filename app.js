@@ -62,11 +62,14 @@ function tocouAqui(c) { var s = guardado.sabe[c.i]; return !!s && !!s[1]; }
    e: 1 so no player do aparelho | 2 recusou | 3 demorou | 4 sem conexão segura | 5 não respondeu */
 /* link http numa página https: só toca aqui se a pessoa liberou no navegador */
 function semCadeado(u) { return location.protocol === 'https:' && u.slice(0, 5) === 'http:'; }
+/* a Pluto TV só libera seus canais fora do site dela para quem toca direto no aparelho (iPhone, TV); no Chrome, abre o site oficial, que é grátis */
+function idPluto(c) { var m = /jmp2\.uk\/plu-([0-9a-f]{24})/.exec(c.u.join(' ')); return m ? m[1] : ''; }
+function soPluto(c) { return guardado.pluto === 0 && c.u.every(function (u) { return /jmp2\.uk\/plu-/.test(u); }); }
 function soFora(c) { return !guardado.misto && !naTV && c.u.every(semCadeado); }
-function secao(c) { return tocouAqui(c) ? 0 : c.m ? (falhouHaPouco(c.i) ? 1 : soFora(c) ? 2 : 0) : c.e === 4 && guardado.misto ? 0 : falhouHaPouco(c.i) ? 1 : c.e === 5 ? 3 : c.e === 4 ? 2 : c.e === 3 && !(!c.o && c.g[0] === 0) || c.e === 2 && c.o ? 1 : 0; }
+function secao(c) { return tocouAqui(c) ? 0 : soPluto(c) ? 2 : c.m ? (falhouHaPouco(c.i) ? 1 : soFora(c) ? 2 : 0) : c.e === 4 && guardado.misto ? 0 : falhouHaPouco(c.i) ? 1 : c.e === 5 ? 3 : c.e === 4 ? 2 : c.e === 3 && !(!c.o && c.g[0] === 0) || c.e === 2 && c.o ? 1 : 0; }
 function arrumar(l) { var p = [[], [], [], []]; l.forEach(function (c) { var s = secao(c); p[s === 1 && !falhouHaPouco(c.i) ? 0 : s].push(c); }); return p[0].concat(p[1], p[2], p[3]); }
 var AVISOS = [null, ['Podem não abrir', 'Não responderam ao último teste, que é feito de fora do Brasil. Alguns só abrem no país deles.'],
-  ['Abrem fora do Zapeia', 'Transmitem sem conexão segura, e o navegador não deixa tocar aqui dentro.'], ['Fora do ar', 'O endereço não funcionou no último teste. Se o canal voltar, ele sobe sozinho.']];
+  ['Abrem fora do Zapeia', 'Este navegador não toca estes canais aqui dentro. Um toque abre no lugar certo.'], ['Fora do ar', 'O endereço não funcionou no último teste. Se o canal voltar, ele sobe sozinho.']];
 /* devolve a lista em ordem e, para a tela, a mesma lista com os títulos de cada parte */
 function separar(l) {
   var p = [[], [], [], []], canais = [], tela = []; l.forEach(function (c) { p[secao(c)].push(c); });
@@ -453,6 +456,7 @@ function conferirMisto(c) {
 }
 /* em que ordem tentar: endereço que já funcionou, depois os demais; motor próprio ou o do aparelho */
 function roteiro(c) {
+  if (soPluto(c)) return [];
   var s = guardado.sabe[c.i], us = c.u.slice(), r = [], temHls = Hls && Hls.isSupported();
   if (s && s[1] && us.indexOf(s[2]) > 0) { us.splice(us.indexOf(s[2]), 1); us.unshift(s[2]); }
   us.forEach(function (u) {
@@ -485,7 +489,7 @@ function limpar() {
 function tentar(lista, k, minha) {
   if (minha !== vez) return;
   limpar(); if (!k) tentar._desde = Date.now();
-  if (k >= lista.length) return semSinal();
+  if (k >= lista.length) { if (idPluto(atual) && !apple && !naTV) guardado.pluto = 0; return semSinal(); }
   var url = lista[k][0], motor = lista[k][1], tocou = false, acabou = false;
   if (k && url !== lista[k - 1][0]) $('#sintonia .aviso').textContent = 'Procurando outro sinal de ' + atual.n;
   /* pular: o servidor recusou ou não respondeu, então trocar de motor no mesmo endereço não adianta */
@@ -493,6 +497,7 @@ function tentar(lista, k, minha) {
   function deuCerto() {
     if (tocou || minha !== vez) return; tocou = true; clearTimeout(relogio);
     player.classList.remove('sintonizando', 'semsinal'); mostrarControles();
+    if (/jmp2\.uk\/plu-/.test(url)) guardado.pluto = 1;
     guardado.sabe[atual.i] = [Date.now(), 1, url, motor]; guardado.rec = [atual.i].concat(guardado.rec.filter(function (i) { return i !== atual.i; })).slice(0, 16); sujo = true; salvar();
     vigiar(function () { if (minha === vez) { tentar(lista, k, minha); player.classList.add('sintonizando'); $('#sintonia .aviso').textContent = 'O sinal caiu. Reconectando'; } });
   }
@@ -550,6 +555,7 @@ function vigiar(cair) {
   }, 2000);
 }
 function semSinal() {
+  if (idPluto(atual) && !naTV) return abrirPluto();
   var solto = atual.u.filter(function (u) { return u.slice(0, 5) === 'http:'; })[0];
   if (solto && location.protocol === 'https:' && !guardado.misto) return abrirFora(solto);
   guardado.sabe[atual.i] = [Date.now(), 0]; sujo = true; salvar();
@@ -562,6 +568,12 @@ function semSinal() {
 /* só Chrome, Edge e parecidos no computador têm a opção de liberar */
 function podeLiberar() { return location.protocol === 'https:' && !naTV && !!window.chrome && !/Android|Mobile/.test(UA); }
 /* canais sem conexão segura: o navegador não toca dentro de um site seguro, então o link abre direto no aparelho */
+function abrirPluto() {
+  player.classList.remove('sintonizando'); player.classList.add('semsinal', 'fora'); salvar(); sujo = true;
+  $('#sintonia .aviso').textContent = atual.n + ' é da Pluto TV, que não deixa este navegador tocar aqui dentro. No site dela é de graça e sem cadastro.';
+  $('#sintonia .acoes').innerHTML = '<a class="botao forte" target="_blank" rel="noopener" href="https://pluto.tv/' + (/~BR$/.test(atual.i) || atual.m ? 'br/' : '') + 'live-tv/' + idPluto(atual) + '"><svg viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8.500 8.500M10 6H5v13h13v-5" fill="none"/></svg>Abrir na Pluto TV</a><button class="botao leve" data-faz="proximo">Próximo canal</button>';
+  mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes .botao'), true);
+}
 function abrirFora(u) {
   var href = /Android/.test(UA) && !naTV ? 'intent:' + u.slice(5) + '#Intent;scheme=http;action=android.intent.action.VIEW;type=application/x-mpegURL;S.browser_fallback_url=' + encodeURIComponent(u) + ';end' : u;
   player.classList.remove('sintonizando'); player.classList.add('semsinal', 'fora');
