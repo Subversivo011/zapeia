@@ -6,13 +6,18 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 Às 5h17 (Brasília) a rotina em `.github/workflows` baixa a lista nova do iptv-org, testa cada link, tira os que morreram e publica de novo. Se algo falhar, o site continua com a última lista boa. Para rodar na hora: aba **Actions**, **Zapeia**, **Run workflow**.
 
+## Importar canais
+
+Na aba **Importar**, cole uma lista M3U, o link de uma lista ou links soltos, um por linha. Canal que já existe (mesmo link, mesmo código ou mesmo nome) é pulado. Os importados ficam guardados só no aparelho, não vão para este repositório.
+
 ## O que é cada arquivo
 
 | Arquivo | Para quê |
 | --- | --- |
 | `index.html`, `app.css`, `app.js` | O app |
 | `sw.js`, `manifest.webmanifest` | Instalação na tela de início e abertura rápida |
-| `hls.min.js`, `dash.min.js` | Bibliotecas hls.js (Apache 2.0) e dash.js (BSD), que tocam as transmissões |
+| `m3u.js` | Lê as listas importadas |
+| `hls.min.js`, `dash.min.js`, `mpegts.min.js` | Bibliotecas hls.js e mpegts.js (Apache 2.0) e dash.js (BSD), que tocam as transmissões |
 | `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |
 | `scripts/montar.py`, `scripts/logos.py` | Montam a lista e preparam os logos para o fundo preto |

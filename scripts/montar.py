@@ -76,6 +76,9 @@ def main():
         if k not in logo_de or nota > logo_de[k][0]: logo_de[k] = (nota, l['url'])
     def logo(c, f): return (logo_de.get((c, f)) or logo_de.get((c, None)) or next((v for k, v in logo_de.items() if k[0] == c), (0, None)))[1] if c else None
 
+    # a lista oficial do Brasil no iptv-org: inclui canais de fora feitos para cá, como os da Pluto TV
+    lista_br = open(f'{a.api}/br.m3u').read() if a.api else baixar('https://iptv-org.github.io/iptv/countries/br.m3u').decode()
+    do_brasil = set(re.findall(r'tvg-id="([^"@]+@[^"]+)"', lista_br))
     # junta as cópias do mesmo canal no mesmo idioma
     grupos = OrderedDict(); fora = dict(adulto=set(), pago=set())
     for s in links:
@@ -84,11 +87,11 @@ def main():
         titulo = c['name'] if c else (s['title'] or '').strip()
         if not titulo: continue
         if re.search(r'\bxxx\b|porn', titulo, re.I): fora['adulto'].add(titulo); continue
-        if not LIVRE.search(titulo + ' ' + url) and ((c and c['id'] in PAGOS) or PAGOS_MARCA.search(titulo) or (SO_IP.match(url) and PAGOS_IP.search(titulo))): fora['pago'].add(c['id'] if c else titulo); continue
+        if not LIVRE.search(titulo + ' ' + url) and ((c and c['id'] in PAGOS) or PAGOS_MARCA.search(titulo) or ((SEM_DONO.match(url) or f'{s["channel"]}@{s["feed"]}' in do_brasil) and PAGOS_IP.search(titulo))): fora['pago'].add(c['id'] if c else titulo); continue
         f = (feeds.get((s['channel'], s['feed'])) or principal.get(s['channel'])) if c else None
         idiomas = tuple(f['languages']) if f and f['languages'] else ('und',)
-        br = bool(c and c['country'] == 'BR')
-        chave = (s['channel'] or 't:' + titulo, () if br else idiomas)
+        br = bool(c and (c['country'] == 'BR' or f"{s['channel']}@{s['feed']}" in do_brasil))
+        chave = (s['channel'] or 't:' + titulo, 'BR' if br else idiomas)
         g = grupos.setdefault(chave, dict(c=c, titulo=titulo, idiomas=idiomas, br=br, feed=f, links=[]))
         g['links'].append(s)
 
@@ -117,6 +120,7 @@ def main():
         if not gr: gr = sorted({DE_PARA[x] for x in (c['categories'] if c else []) if x in DE_PARA}) or [GRUPOS.index('variedades')]
         if cid in ABERTA: gr = [0] + [x for x in gr if x not in (0, 11)]
         g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']))
+        if g['br'] and c['country'] != 'BR': g['id'] += '~BR'
         if variantes[cid] > 1 and not g['br']: g['id'] += '~' + '-'.join(g['idiomas'][:2])
         lista.append(g)
 
@@ -193,9 +197,9 @@ def main():
     print('Brasil:', len(br), '| Mundo:', len(mundo), '| Idiomas:', len(cont), '| Logos:', sum(bool(r) for r in indice.values()))
 
 PAGOS_MARCA = re.compile(r'\b(HBO|ESPN\d?|Telecine|Cinemax|Showtime|Starz|SporTV|Premiere FC|Combate|Sky (Sports?|Cinema|Uno|Atlantic)|beIN|DAZN|TNT Sports|Fox Sports|Eurosport|Star Sports|Movistar|Disney|Nickelodeon|Nick Jr|Cartoon Network|Win Sports|TyC Sports|SuperSport)\b', re.I)
-# marcas de TV paga vindas de um servidor sem nome, só com o número: nunca é a emissora
-SO_IP = re.compile(r'https?://\d+\.\d+\.\d+\.\d+')
-PAGOS_IP = re.compile(r'\b(AXN|TNT|TBS|Warner|Sony (Channel|Movies|Entertainment)|Cine Sony|Discovery|History( 2)?|Animal Planet|Nat Geo\w*|National Geographic|FXX?|Studio Universal|Universal (TV|Cinema|Premiere|Reality|Channel)|Syfy|Paramount|MTV|VH1|Comedy Central|Nick\w*|Cartoonito|Boomerang|AMC|Lifetime|HGTV|TLC|Food Network|Star (Channel|Action|Crime|Life|World)|Canal\+|NBA TV|NFL Network|Golf Channel|Investigation|Cinecanal|FILMBOX|Film & Arts|Viasat|Polsat (Sport|Viasat)|Prima Sport|Max Sport|Arena Sport|Setanta|Ten Sports|Claro (Sports|Cinema)|Premier Sports)\b|^(Fox|Space|A&E.*|E!.*)$|^FOX Central', re.I)
+# marcas de TV paga vindas de servidor só com o número, ou de provedor que retransmite: nunca é a emissora
+SEM_DONO = re.compile(r'https?://(\d+\.\d+\.\d+\.\d+|[\w.-]*(nxplay\.com\.br|netplaygo\.com\.br|srvif\.com|zcast\.com\.br))')
+PAGOS_IP = re.compile(r'\b(TCM Latin|Cartoon Network|Disney|DreamWorks|Tooncast|A&E|AXN|TNT|TBS|Warner|Sony (Channel|Movies|Entertainment)|Cine Sony|Discovery|History( 2)?|Animal Planet|Nat Geo\w*|National Geographic|FXX?|Studio Universal|Universal (TV|Cinema|Premiere|Reality|Channel)|Syfy|Paramount|MTV|VH1|Comedy Central|Nick\w*|Cartoonito|Boomerang|AMC|Lifetime|HGTV|TLC|Food Network|Star (Channel|Action|Crime|Life|World)|Canal\+|NBA TV|NFL Network|Golf Channel|Investigation|Cinecanal|FILMBOX|Film & Arts|Viasat|Polsat (Sport|Viasat)|Prima Sport|Max Sport|Arena Sport|Setanta|Ten Sports|Claro (Sports|Cinema)|Premier Sports)\b|^(Fox|Space|A&E.*|E!.*)$|^FOX Central', re.I)
 # versões gratuitas que as próprias marcas põem no ar com anúncios: essas entram
 LIVRE = re.compile(r'pluto|jmp2\.uk/(plu|sam|stvp|rok|xum|tub)|amagi|wurl|samsung|frequency\.stream|\bXTRA\b|The Ocho|WBTV|DAZN (Combat|Ringside|Darts|Heldinnen)', re.I)
 if __name__ == '__main__': main()

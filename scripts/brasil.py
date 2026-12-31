@@ -25,7 +25,10 @@ ACENTOS = dict(Alianca='Aliança', Assembleia='Assembleia', Birigui='Birigui', C
     Familia='Família', Gideoes='Gideões', Guara='Guará', Jundiai='Jundiaí', Justica='Justiça', Macapa='Macapá', Maceio='Maceió', Marica='Maricá',
     Metropole='Metrópole', Milhao='Milhão', Noticias='Notícias', Para='Pará', Parana='Paraná', Petropolis='Petrópolis', Piaui='Piauí', Profissao='Profissão',
     Radio='Rádio', Ra='Rá', Rondonopolis='Rondonópolis', Sao='São', Saude='Saúde', Seculo='Século', Sertao='Sertão', Series='Séries', Vicosa='Viçosa',
-    Comunitaria='Comunitária', Brasilia='Brasília', Aguas='Águas', Padre='Padre', Cicero='Cícero', Tedio='Tédio')
+    Comunitaria='Comunitária', Brasilia='Brasília', Aguas='Águas', Padre='Padre', Cicero='Cícero', Tedio='Tédio',
+    Acao='Ação', Comedia='Comédia', Historia='História', Historias='Histórias', Ficcao='Ficção', Cientifica='Científica', Misterios='Mistérios', Negocio='Negócio', Inspiracao='Inspiração',
+    Romantica='Romântica', Classicos='Clássicos', Classico='Clássico', Medicos='Médicos', Caes='Cães', Monica='Mônica', Mana='Maná', Geracao='Geração', Calca='Calça', Colecao='Coleção',
+    Maes='Mães', Emergencia='Emergência', Investigacao='Investigação', De='de')
 
 NOMES = {'TVGloboSaoPaulo.br': 'Globo São Paulo', 'TVGloboBrasilia.br': 'Globo Brasília', 'RedeGlobo.br': 'Globo', 'SBTNacional.br': 'SBT', 'RedeTV.br': 'RedeTV!',
     'RedeTVMais.br': 'RedeTV! Mais', 'RecordTVSaoPaulo.br': 'Record São Paulo', 'RecordTVInteriorSP.br': 'Record Interior SP', 'TVACritica.br': 'TV A Crítica',
