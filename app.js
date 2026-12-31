@@ -81,8 +81,11 @@ function semCadeado(u) { return location.protocol === 'https:' && u.slice(0, 5) 
 /* a Pluto TV só libera seus canais fora do site dela para quem toca direto no aparelho (iPhone, TV); no Chrome, abre o site oficial, que é grátis */
 function idPluto(c) { var m = /jmp2\.uk\/plu-([0-9a-f]{24})/.exec(c.u.join(' ')); return m ? m[1] : ''; }
 function soPluto(c) { return guardado.pluto === 0 && c.u.every(function (u) { return /jmp2\.uk\/plu-/.test(u); }); }
-function soFora(c) { return !guardado.misto && !naTV && c.u.every(semCadeado); }
-function secao(c) { return tocouAqui(c) ? 0 : soPluto(c) ? 2 : c.m ? (falhouHaPouco(c.i) ? 1 : soFora(c) ? 2 : 0) : c.e === 4 && guardado.misto ? 0 : falhouHaPouco(c.i) ? 1 : c.e === 5 ? 3 : c.e === 4 ? 2 : c.e === 3 && !(!c.o && c.g[0] === 0) || c.e === 2 && c.o ? 1 : 0; }
+/* atalho: no iPhone, o link http entregue pelo player do sistema. 1 = funcionou neste aparelho, 0 = não funciona
+   ponte: um servidor da própria pessoa que busca em http e entrega em https (pasta ponte) */
+function tocaHttp() { return !!guardado.misto || !!guardado.ponte || guardado.atalho === 1; }
+function soFora(c) { return !tocaHttp() && !naTV && c.u.every(semCadeado); }
+function secao(c) { return tocouAqui(c) ? 0 : soPluto(c) ? 2 : c.m ? (falhouHaPouco(c.i) ? 1 : soFora(c) ? 2 : 0) : c.e === 4 && tocaHttp() ? 0 : falhouHaPouco(c.i) ? 1 : c.e === 5 ? 3 : c.e === 4 ? 2 : c.e === 3 && !(!c.o && c.g[0] === 0) || c.e === 2 && c.o ? 1 : 0; }
 function arrumar(l) { var p = [[], [], [], []]; l.forEach(function (c) { var s = secao(c); p[s === 1 && !falhouHaPouco(c.i) ? 0 : s].push(c); }); return p[0].concat(p[1], p[2], p[3]); }
 var AVISOS = [null, ['Podem não abrir', 'Não responderam ao último teste, que é feito de fora do Brasil. Alguns só abrem no país deles.'],
   ['Abrem fora do Zapeia', 'Este navegador não toca estes canais aqui dentro. Um toque abre no lugar certo.'], ['Fora do ar', 'O endereço não funcionou no último teste. Se o canal voltar, ele sobe sozinho.']];
@@ -304,7 +307,7 @@ var ERROS_NUVEM = { rede: 'Sem conexão agora. O Zapeia tenta de novo quando a i
 function falaErro(e) { return e.tipo === 'outra' ? 'Essa chave é da conta ' + e.message + '. Entre no GitHub como ' + DONO + ' e crie outra.' : ERROS_NUVEM[e.tipo] || ERROS_NUVEM.github; }
 function carregarNuvem() { return biblioteca('nuvem.js').catch(function () { var e = new Error('rede'); e.tipo = 'rede'; throw e; }).then(function () { return window.Nuvem; }); }
 function pacote(n) {
-  return { v: 1, org: guardado.org || 0, t: n.t, tq: n.tq || 0, x: apagados, c: meus.map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_') o[k] = c[k]; }); return o; }) };
+  return { v: 1, org: guardado.org || 0, t: n.t, tq: n.tq || 0, p: guardado.ponte || null, pq: guardado.pq || 0, x: apagados, c: meus.map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_') o[k] = c[k]; }); return o; }) };
 }
 function agendarNuvem() { if (!guardado.nuvem) return; if (indo) { faltou = true; return; } clearTimeout(tNuvem); tNuvem = setTimeout(sincronizar, 2000); }
 /* traz o que mudou nos outros navegadores e manda o que mudou aqui */
@@ -317,8 +320,9 @@ function sincronizar() {
 }
 function misturar(N, n, r) {
   var aqui = { c: meus, x: apagados }, j = N.juntar(aqui, r); if ((r.tq || 0) > (n.tq || 0)) { n.t = r.t; n.tq = r.tq; } if (r.org) guardado.org = 1;
+  if ((r.pq || 0) > (guardado.pq || 0)) { guardado.ponte = r.p; guardado.pq = r.pq; if (r.p) guardado.senhaPonte = r.p.s; mudouPonte(true); }
   if (!N.igual(aqui, j)) { meus = j.c; apagados = j.x; fotografar(); trocarMeus(); }
-  n.em = Date.now(); if (N.igual(j, r) && (r.tq || 0) >= (n.tq || 0) && (r.org || !guardado.org)) return;
+  n.em = Date.now(); if (N.igual(j, r) && (r.tq || 0) >= (n.tq || 0) && (r.pq || 0) >= (guardado.pq || 0) && (r.org || !guardado.org)) return;
   if (!n.t) { var e = new Error('chave'); e.tipo = 'chave'; throw e; }
   return N.gravar(n, pacote(n), r.sal).then(function () { n.em = Date.now(); });
 }
@@ -347,6 +351,35 @@ function convidar(t, id) {
   }, function (e) { recado(falaErro(e), 5000); });
 }
 function linkNuvem() { var n = guardado.nuvem; return document.baseURI.split('#')[0].replace(/index\.html$/, '') + '#entrar/' + n.cod + '/' + n.id; }
+/* ---------- ponte pessoal na Cloudflare ---------- */
+var CRIAR_PONTE = 'https://deploy.workers.cloudflare.com/?url=https://github.com/' + DONO + '/zapeia/tree/main/ponte';
+function sortear(n) { var l = 'abcdefghjkmnpqrstvwxyz23456789', r = '', b; while (r.length < n) { b = window.crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 240) r += l[b % 30]; } return r; }
+function folhaPonte() {
+  var senha = guardado.senhaPonte || (guardado.senhaPonte = sortear(20)); salvar(); focoAntes = document.activeElement; aoEscolher = null; $('h3', folha).textContent = 'Tocar tudo aqui dentro';
+  $('.opcoes', folha).innerHTML = '<div class="texto"><p>A ponte é um servidor só seu, no plano grátis da Cloudflare. Ela busca o canal em http e entrega com conexão segura. Você cria uma vez.</p><ol><li>Copie esta senha: <b class="senha">' + senha + '</b></li></ol><button class="botao leve" data-imp="senhaponte">Copiar senha</button><ol start="2"><li>Abra a Cloudflare, entre ou crie a conta e conecte o GitHub quando ela pedir.</li><li>No campo <b>SENHA</b>, cole a senha. Confirme a criação e espere terminar.</li></ol><a class="botao leve" href="' + esc(CRIAR_PONTE) + '" target="_blank" rel="noopener">Abrir a Cloudflare</a><ol start="4"><li>Copie o endereço da ponte, que termina em <b>workers.dev</b>, e cole aqui.</li></ol></div>' +
+    '<form><input id="resposta" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="zapeia-ponte.seunome.workers.dev" aria-label="Endereço da ponte"><div class="botoes"><button type="submit" class="botao forte">Ativar</button><button type="button" class="botao leve" data-imp="fechar">Cancelar</button></div></form><div class="texto"><p>O plano grátis tem limite diário de uso, e a Cloudflare pode limitar contas que passam vídeo demais. A ponte só atende com a sua senha.</p></div>';
+  if (cheia()) player.appendChild(folha); else corpo.appendChild(folha); folha.hidden = false; $('.opcoes', folha).scrollTop = 0; if (corpo.classList.contains('teclado')) focar($('.botao', folha), true);
+  $('form', folha).onsubmit = function (e) { e.preventDefault(); ligarPonte($('#resposta').value, $('[type=submit]', folha)); };
+}
+function testarPonte(p) {
+  return fetch(p.u + '/' + p.s + '/ok', { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.text().then(function (t) { return r.ok && /^zapeia-ponte/.test(t) ? '' : r.status === 403 && /Senha/.test(t) ? 'A ponte está no ar, mas a senha dela é outra. Troque o campo SENHA na Cloudflare' : r.status === 500 && /SENHA/.test(t) ? 'A ponte está no ar, mas sem senha. Preencha o campo SENHA na Cloudflare' : 'Esse endereço não é de uma ponte do Zapeia'; }); }, function () { return 'A ponte não respondeu. Confira o endereço ou espere um minuto'; });
+}
+function ligarPonte(t, botao) {
+  var m = String(t).trim().match(/^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d+)?)(?:\/.*)?$/i); if (!m || !/\.|localhost/.test(m[1])) return recado('Cole o endereço que termina em workers.dev', 4000);
+  var p = { u: 'https://' + m[1].toLowerCase(), s: guardado.senhaPonte }; botao.disabled = true; botao.textContent = 'Testando';
+  testarPonte(p).then(function (erro) {
+    botao.disabled = false; botao.textContent = 'Ativar'; if (erro) return recado(erro, 7000);
+    guardado.ponte = p; guardado.pq = Date.now(); salvar(); fecharEscolha(); mudouPonte(); recado('Ponte ligada. Os canais http agora tocam aqui', 5000); if (atual && player.classList.contains('semsinal')) FAZ.denovo();
+  });
+}
+function mudouPonte(veioDeFora) { sujo = true; if (guardado.nuvem && !veioDeFora) agendarNuvem(); refazerTelas(); if (viva !== vistas.importar) { var p = antesDoPlayer.split('/'); pararPrevia(); mostrar(p[0], p[1]); } pintarPonte(); pintarMeus(); }
+function pintarPonte() {
+  var v = vistas.importar; if (!v) return; var cx = $('.ponte', v), n = location.protocol === 'https:' && !naTV ? meus.filter(function (c) { return c.u.every(semCadeado); }).length : 0;
+  if (guardado.ponte) cx.innerHTML = '<h2>Ponte ligada</h2><p>Os canais com link http tocam aqui dentro, passando por ' + esc(guardado.ponte.u.replace('https://', '')) + '.</p><div class="botoes"><button class="botao leve" data-imp="testarponte">Testar</button><button class="botao leve" data-imp="tirarponte">Desligar</button></div>';
+  /* no iPhone, só oferece a ponte depois que o atalho do sistema falhar */
+  else if (!n || tocaHttp() || (apple && guardado.atalho === undefined && !guardado.atalhoF)) cx.innerHTML = '';
+  else cx.innerHTML = '<h2>Tocar tudo aqui dentro</h2><p>' + conta(n, 'canal seu usa', 'canais seus usam') + ' link http, que o navegador não toca dentro de um site seguro. Com uma ponte sua, grátis, eles tocam aqui.</p><div class="botoes"><button class="botao forte" data-imp="ponte">Criar a ponte</button>' + (podeLiberar() ? '<button class="botao leve" data-imp="liberar">Liberar neste navegador</button>' : '') + '</div>';
+}
 function hora(t) { var d = new Date(t), h = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return d.toDateString() === new Date().toDateString() ? 'hoje às ' + h : 'em ' + d.getDate() + '/' + (d.getMonth() + 1) + ' às ' + h; }
 function pintarNuvem() {
   var v = vistas.importar; if (!v) return; var cx = $('.nuvem', v), n = guardado.nuvem, f = document.activeElement, eu = cx.contains(f) && f.dataset.imp;
@@ -372,14 +405,14 @@ function telaImportar() {
     var v = criarVista('importar');
     v.innerHTML = '<div class="cabeca"><h1>Importar canais</h1><p>Cole uma lista M3U inteira, o link de uma lista ou links soltos, um por linha. <span class="ondefica"></span></p></div>' +
       '<div class="colar"><textarea id="cola" rows="6" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Lista M3U ou links" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Filmes&quot;,Meu canal&#10;https://exemplo.com/canal.m3u8"></textarea>' +
-      '<div class="botoes"><button class="botao forte" data-imp="ler">Ler lista</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="nuvem"></div><div class="meus"></div>';
+      '<div class="botoes"><button class="botao forte" data-imp="ler">Ler lista</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="nuvem"></div><div class="ponte"></div><div class="meus"></div>';
     $('#arquivo', v).onchange = function () {
       var f = this.files[0]; this.value = ''; if (!f) return; if (f.size > 40e6) return recado('Arquivo grande demais');
       var l = new FileReader(); l.onload = function () { achar(l.result, f.name); }; l.onerror = function () { recado('O arquivo não abriu'); }; l.readAsText(f);
     };
     v.addEventListener('paste', function (e) { if (e.target.id === 'cola') setTimeout(function () { acaoImportar('ler', {}); }, 60); });
   }
-  pintarNuvem(); pintarMeus();
+  pintarNuvem(); pintarPonte(); pintarMeus();
 }
 function avisar(t, detalhe) { $('.achou', vistas.importar).innerHTML = '<div class="vazio"><strong>' + esc(t) + '</strong>' + esc(detalhe || '') + '</div>'; }
 function lerCola() {
@@ -431,7 +464,7 @@ function pintarAchados() {
   var p = a.pulados.length, detalhe = p ? '<details><summary>' + conta(p, 'canal que já existe foi pulado', 'canais que já existem foram pulados') + '</summary><p>' + esc(a.pulados.slice(0, 400).join(', ')) + (p > 400 ? ' e mais ' + (p - 400) : '') + '.</p></details>' : '';
   if (!a.total) { cx.innerHTML = '<h2>Nada novo para importar</h2><p>' + (p === 1 ? 'Esse canal já existe' : 'Todos os ' + p.toLocaleString('pt-BR') + ' canais já existem') + (a.auto ? '' : ' em ' + esc(nomeLugar(a.o))) + '.</p>' + detalhe + '<div class="botoes"><button class="botao leve" data-imp="lugar">Mostrar em outro lugar</button><button class="botao leve" data-imp="cancelar">Fechar</button></div>'; return; }
   cx.innerHTML = '<h2>' + conta(a.total, 'canal novo', 'canais novos') + '</h2>' + detalhe + '<p>' + (org ? 'O Zapeia já escolheu ' + (a.auto ? 'a categoria e o idioma' : 'a categoria') + ' de cada canal. Mude o que quiser.' : 'Confira onde cada ' + (a.soltos ? 'um' : 'grupo') + ' vai entrar.') + '</p>' + (a.auto && a.total > 1 ? '<p class="destinos">' + a.lugares.slice(0, 6).map(function (l) { return '<span>' + bandeira(l[0] ? bandeiraDoIdioma(l[0]) : 'BR') + esc(nomeLugar(l[0] ? [l[0]] : 0)) + ' ' + l[1].toLocaleString('pt-BR') + '</span>'; }).join('') + (a.lugares.length > 6 ? '<span>e mais ' + (a.lugares.length - 6) + ' idiomas</span>' : '') + '</p>' : '') +
-    (fora ? '<div class="alerta"><p>' + (fora === n ? (n === 1 ? 'Este link não tem' : 'Estes links não têm') : conta(fora, 'link não tem', 'links não têm')) + ' conexão segura (http). ' + (podeLiberar() ? 'Para tocarem aqui dentro, libere uma vez no navegador.' : 'O navegador do celular não toca esse tipo aqui dentro. O Zapeia tenta a versão segura e, se não houver, abre fora. No computador dá para liberar.') + '</p>' + (podeLiberar() ? '<button class="botao leve" data-imp="liberar">Como liberar</button>' : '') + '</div>' : '') +
+    (fora ? '<div class="alerta"><p>' + (fora === n ? (n === 1 ? 'Este link não tem' : 'Estes links não têm') : conta(fora, 'link não tem', 'links não têm')) + ' conexão segura (http). ' + (podeLiberar() ? 'Para tocarem aqui dentro, libere uma vez no navegador.' : 'Se algum não tocar aqui dentro, o Zapeia mostra como criar a sua ponte.') + '</p>' + (podeLiberar() ? '<button class="botao leve" data-imp="liberar">Como liberar</button>' : '') + '</div>' : '') +
     '<div class="tabela"><div class="lin topo"><span class="q">Mostrar em</span><button class="ficha" data-imp="lugar">' + (a.auto ? 'Automático' : bandeira(a.o ? bandeiraDoIdioma(a.o[0]) : 'BR') + esc(nomeLugar(a.o))) + '</button></div>' +
     a.grupos.map(function (g, i) { return '<div class="lin' + (g.sim ? '' : ' nao') + '"><button class="caixa' + (g.sim ? ' sim' : '') + '" data-imp="marcar" data-k="' + i + '" aria-pressed="' + g.sim + '" aria-label="Incluir ' + esc(g.nome) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button><span class="q">' + esc(g.nome) + (a.soltos ? (a.auto ? ' <small>' + esc(nomeLugar(g.canais[0].o)) + '</small>' : '') : ' <small>' + conta(g.canais.length, 'canal', 'canais') + '</small>') + '</span><button class="ficha" data-imp="grupo" data-k="' + i + '">' + (g.g >= 0 ? GRUPOS[g.g][1] : a.soltos ? GRUPOS[g.canais[0].g[0]][1] : 'Automática') + '</button></div>'; }).join('') +
     '</div><div class="botoes"><button class="botao forte" data-imp="salvar"' + (n ? '' : ' disabled') + '>Importar ' + conta(n, 'canal', 'canais') + '</button><button class="botao leve" data-imp="cancelar">Cancelar</button></div>';
@@ -488,6 +521,10 @@ function acaoImportar(a, d, b) {
   }
   if (a === 'filtro') { filtroMeus = +k; pintarMeus(); return refocar('.meus [data-imp=filtro][data-k="' + k + '"]'); }
   if (a === 'onde') { lugarMeus = d.k === '*' ? null : d.k; pintarMeus(); return refocar('.meus [data-imp=onde][data-k="' + d.k + '"]'); }
+  if (a === 'ponte') return folhaPonte();
+  if (a === 'senhaponte') return copiar(guardado.senhaPonte, 'Senha copiada');
+  if (a === 'testarponte') return testarPonte(guardado.ponte).then(function (e) { recado(e || 'A ponte está funcionando', e ? 7000 : 0); });
+  if (a === 'tirarponte') return escolher('Desligar a ponte?', [[1, 'Desligar'], [0, 'Manter']], null, function (s) { if (!s) return; guardado.ponte = null; guardado.pq = Date.now(); salvar(); mudouPonte(); recado('Ponte desligada'); });
   if (a === 'ativar') return folhaChave();
   if (a === 'entrar') return perguntar('Código da sua coleção', '', function (x) { convidar(x); });
   if (a === 'link') return copiar(linkNuvem(), 'Link copiado. Abra no outro navegador');
@@ -599,17 +636,36 @@ function conferirMisto(c) {
     .then(function (sim) { if (corte) corte.abort(); if (sim !== !!antes) { guardado.misto = sim; salvar(); sujo = true; } });
 }
 /* em que ordem tentar: endereço que já funcionou, depois os demais; motor próprio ou o do aparelho */
+/* o iPhone não toca .ts solto; os servidores que dão "usuario/senha/123.ts" também dão a versão em lista */
+function emLista(u) { return u.replace(/^(https?:\/\/[^\/]+)\/(?:live\/)?([^\/?#]+)\/([^\/?#]+)\/(\d+)(?:\.ts)?$/i, '$1/live/$2/$3/$4.m3u8'); }
+function finalDo(u) { return ((u.split(/[?#]/)[0].match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '').toLowerCase(); }
+function embrulhar(u) { return 'data:application/vnd.apple.mpegurl;base64,' + btoa('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3000000\n' + encodeURI(decodificar(u)) + '\n'); }
+function decodificar(u) { try { return decodeURI(u); } catch (e) { return u; } }
+function pelaPonte(u) { var p = guardado.ponte; return p.u + '/' + p.s + '/' + btoa(unescape(encodeURIComponent(u))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '/' + ((u.split(/[?#]/)[0].split('/').pop() || '').replace(/[^\w.\-]/g, '').slice(-40) || 'canal'); }
+function rotasDaPonte(u, temHls) {
+  var fim = finalDo(u), mse = !!(window.MediaSource || window.ManagedMediaSource), p = pelaPonte(u), r = [];
+  if (/^(mp4|m4v|webm|mov|mp3|aac|m4a|ogg)$/.test(fim)) return [[p, 'n', 12000, u]];
+  if (/^(ts|flv|mpegts)$/.test(fim)) { if (mse) r.push([p, 't', 10000, u]); if (emLista(u) !== u) r.push([pelaPonte(emLista(u)), temHls ? 'h' : 'n', 10000, u]); return r; }
+  if (apple) r.push([p, 'n', 12000, u]); else { if (temHls) r.push([p, 'h', 12000, u]); if (nativoHls || !temHls) r.push([p, 'n', 8000, u]); }
+  if (!/^m3u8?$/.test(fim) && mse && !apple) r.push([p, 't', 8000, u]);
+  return r;
+}
 function roteiro(c) {
   if (soPluto(c)) return [];
   var s = guardado.sabe[c.i], us = c.u.slice(), r = [], temHls = Hls && Hls.isSupported();
   if (s && s[1] && us.indexOf(s[2]) > 0) { us.splice(us.indexOf(s[2]), 1); us.unshift(s[2]); }
   us.forEach(function (u) {
     if (semCadeado(u)) {
+      if (apple) u = emLista(u);
+      if (guardado.ponte && guardado.atalho !== 1) { r = r.concat(rotasDaPonte(u, temHls)); if (!guardado.misto) return; }
       /* muitos servidores também atendem com cadeado: tenta o mesmo endereço em https primeiro */
       if (naTV) r.push([u, 'n']);
       if (/^http:\/\/[^\/:]*[a-z][^\/:]*(:80)?\//i.test(u)) { var seguro = 'https:' + u.slice(5).replace(/^(\/\/[^\/:]+):80\//, '$1/'); if (temHls) r.push([seguro, 'h', 8000]); if (nativoHls || !temHls) r.push([seguro, 'n', 6000]); }
+      if (apple && guardado.atalho !== 0) { if (/^(m3u8?|)$/.test(finalDo(u))) r.push([embrulhar(u), 'n', 8000, u]); r.push([u, 'n', 3500]); }
+      if (guardado.ponte && !guardado.misto) r = r.concat(rotasDaPonte(u, temHls));
       if (!guardado.misto) return;
     }
+    if (apple && emLista(u) !== u) r.push([emLista(u), 'n', 8000, u]);
     var fim = (u.split(/[?#]/)[0].match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '', mse = !!(window.MediaSource || window.ManagedMediaSource);
     if (/^(mp4|m4v|webm|mov|mp3|aac|m4a|ogg)$/i.test(fim)) { r.push([u, 'n']); return; }
     if (/^(ts|flv|mpegts)$/i.test(fim)) { if (mse) r.push([u, 't']); r.push([u, 'n']); return; }
@@ -620,6 +676,10 @@ function roteiro(c) {
     if (!/^m3u8?$/i.test(fim) && mse) ms.push('t');
     ms.forEach(function (m) { r.push([u, m]); });
   });
+  /* importado em https que o servidor não deixa tocar em outro site: a ponte também resolve */
+  if (guardado.ponte && c.m && !apple) us.forEach(function (u) { if (u.slice(0, 6) === 'https:' && !/\.mpd$/.test(u)) r = r.concat(rotasDaPonte(u, temHls).slice(0, 1)); });
+  /* o que já deu certo neste aparelho vai na frente */
+  if (s && s[1]) for (var i = 1; i < r.length; i++) if (r[i][0] === s[2] && r[i][1] === s[3]) { r.unshift(r.splice(i, 1)[0]); break; }
   return r.slice(0, 10);
 }
 function limpar() {
@@ -630,18 +690,20 @@ function limpar() {
   video.onplaying = video.onerror = video.ontimeupdate = null;
   if (video.getAttribute('src')) { video.removeAttribute('src'); video.load(); }
 }
+var atalhoFalhou = false;
 function tentar(lista, k, minha) {
   if (minha !== vez) return;
-  limpar(); if (!k) tentar._desde = Date.now();
+  limpar(); if (!k) { tentar._desde = Date.now(); atalhoFalhou = false; }
   if (k >= lista.length) { if (idPluto(atual) && !apple && !naTV) guardado.pluto = 0; return semSinal(); }
   var url = lista[k][0], motor = lista[k][1], tocou = false, acabou = false;
   if (k && url !== lista[k - 1][0]) $('#sintonia .aviso').textContent = 'Procurando outro sinal de ' + atual.n;
   /* pular: o servidor recusou ou não respondeu, então trocar de motor no mesmo endereço não adianta */
-  function proxima(pular) { if (acabou || minha !== vez) return; acabou = true; var j = k + 1; while (pular === true && j < lista.length && lista[j][0] === url) j++; if (Date.now() - tentar._desde > 26000) j = lista.length; setTimeout(function () { tentar(lista, j, minha); }, 0); }
+  function proxima(pular) { if (acabou || minha !== vez) return; acabou = true; if (url.slice(0, 5) === 'data:' && !tocou) { atalhoFalhou = true; if (guardado.atalho === undefined && (guardado.atalhoF = (guardado.atalhoF || 0) + 1) >= 6) guardado.atalho = 0; salvar(); } var j = k + 1; while (pular === true && j < lista.length && lista[j][0] === url) j++; if (Date.now() - tentar._desde > 26000) j = lista.length; setTimeout(function () { tentar(lista, j, minha); }, 0); }
   function deuCerto() {
     if (tocou || minha !== vez) return; tocou = true; clearTimeout(relogio);
     player.classList.remove('sintonizando', 'semsinal'); mostrarControles();
     if (/jmp2\.uk\/plu-/.test(url)) guardado.pluto = 1;
+    if (apple && url.slice(0, 5) === 'data:') guardado.atalho = 1; else if (apple && atalhoFalhou && guardado.atalho !== 1 && guardado.ponte && url.indexOf(guardado.ponte.u) === 0) guardado.atalho = 0;
     guardado.sabe[atual.i] = [Date.now(), 1, url, motor]; guardado.rec = [atual.i].concat(guardado.rec.filter(function (i) { return i !== atual.i; })).slice(0, 16); sujo = true; salvar();
     vigiar(function () { if (minha === vez) { tentar(lista, k, minha); player.classList.add('sintonizando'); $('#sintonia .aviso').textContent = 'O sinal caiu. Reconectando'; } });
   }
@@ -701,7 +763,7 @@ function vigiar(cair) {
 function semSinal() {
   if (idPluto(atual) && !naTV) return abrirPluto();
   var solto = atual.u.filter(function (u) { return u.slice(0, 5) === 'http:'; })[0];
-  if (solto && location.protocol === 'https:' && !guardado.misto) return abrirFora(solto);
+  if (solto && location.protocol === 'https:' && !guardado.misto && guardado.atalho !== 1) return abrirFora(solto);
   guardado.sabe[atual.i] = [Date.now(), 0]; sujo = true; salvar();
   $$('.canal[data-i="' + atual.i.replace(/["\\]/g, '\\$&') + '"]').forEach(function (b) { b.classList.add('falhou'); });
   player.classList.remove('sintonizando'); player.classList.add('semsinal');
@@ -721,10 +783,11 @@ function abrirPluto() {
 function abrirFora(u) {
   var href = /Android/.test(UA) && !naTV ? 'intent:' + u.slice(5) + '#Intent;scheme=http;action=android.intent.action.VIEW;type=application/x-mpegURL;S.browser_fallback_url=' + encodeURIComponent(u) + ';end' : u;
   player.classList.remove('sintonizando'); player.classList.add('semsinal', 'fora');
-  $('#sintonia .aviso').textContent = naTV ? atual.n + ' transmite sem conexão segura, e o navegador da TV não toca.' : podeLiberar() ? 'Este canal transmite sem conexão segura. Para tocar aqui, libere uma vez no navegador e pronto: vale para todos.' :
-    (atual.e === 5 ? 'Não respondeu no último teste, mas você pode tentar fora do Zapeia.' : 'O navegador do celular não toca este canal aqui, porque ele transmite sem conexão segura.') + ' Se baixar um arquivo, abra com o VLC.';
-  var pc = podeLiberar();
-  $('#sintonia .acoes').innerHTML = (pc ? '<button class="botao forte" data-faz="liberar"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>Tocar aqui</button>' : '') + (naTV ? '' : '<a class="botao ' + (pc ? 'leve' : 'forte') + '" target="_blank" rel="noreferrer noopener" href="' + esc(href) + '"><svg viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8.500 8.500M10 6H5v13h13v-5" fill="none"/></svg>Abrir fora</a><button class="botao leve" data-copia="' + esc(u) + '">Copiar link</button>') + '<button class="botao leve" data-faz="proximo">Próximo canal</button>';
+  $('#sintonia .aviso').textContent = naTV ? atual.n + ' transmite sem conexão segura, e o navegador da TV não toca.' : podeLiberar() && !guardado.ponte ? 'Este canal transmite sem conexão segura. Para tocar aqui, libere uma vez no navegador e pronto: vale para todos.' :
+    (guardado.ponte ? atual.n + ' não respondeu nem pela ponte. O servidor pode estar fora do ar ou recusar a ponte.' : 'Este link é http, e o navegador do celular não toca http aqui dentro. Com uma ponte sua, toca.');
+  var pc = podeLiberar() && !guardado.ponte, semPonte = !pc && !naTV && !guardado.ponte;
+  if (guardado.ponte) { guardado.sabe[atual.i] = [Date.now(), 0]; sujo = true; salvar(); }
+  $('#sintonia .acoes').innerHTML = (semPonte ? '<button class="botao forte" data-faz="ponte"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>Tocar aqui</button>' : '') + (pc ? '<button class="botao forte" data-faz="liberar"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>Tocar aqui</button>' : '') + (naTV ? '' : '<a class="botao ' + (pc || semPonte ? 'leve' : 'forte') + '" target="_blank" rel="noreferrer noopener" href="' + esc(href) + '"><svg viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8.500 8.500M10 6H5v13h13v-5" fill="none"/></svg>Abrir fora</a>' + (semPonte ? '' : '<button class="botao leve" data-copia="' + esc(u) + '">Copiar link</button>')) + (semPonte ? '' : '<button class="botao leve" data-faz="proximo">Próximo canal</button>');
   mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes .botao'), true);
 }
 function zapear(d) {
@@ -847,13 +910,13 @@ var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: des
   anterior: function () { zapear(-1); }, proximo: function () { zapear(1); }, denovo: function () { delete guardado.sabe[atual.i]; sintonizar(atual, contexto); }, mudo: function () { volume(guardado.vol || 1, !guardado.mudo); },
   favoritar: function () { favoritar(atual.i); }, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
-  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, liberar: comoLiberar };
+  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, liberar: comoLiberar, ponte: folhaPonte };
 function abrirDoMini() { player._veio = true; modo('cheio'); enderecar('#ver/' + encodeURIComponent(atual.i), true); }
 var segurou = false;
 document.addEventListener('click', function (e) {
   if (segurou) { segurou = false; e.preventDefault(); return; }
   var b = e.target.closest('button,a'), d = b && b.dataset;
-  if (!folha.hidden) { if (d && d.op) { var f = aoEscolher; fecharEscolha(); f(+d.op); } else if (!e.target.closest('.folha')) fecharEscolha(); return; }
+  if (!folha.hidden) { if (d && d.op) { var f = aoEscolher; fecharEscolha(); f(+d.op); } else if (d && d.imp) acaoImportar(d.imp, d, b); else if (!e.target.closest('.folha')) fecharEscolha(); return; }
   if (b && b.classList.contains('marca')) { e.preventDefault(); return ir('inicio'); }
   if (!b) {
     if (player.classList.contains('mini') && e.target.closest('#tela')) return abrirDoMini();
