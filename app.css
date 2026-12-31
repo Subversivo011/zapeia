@@ -160,9 +160,10 @@ textarea:focus{box-shadow:inset 0 0 0 2px var(--roxo),0 0 44px -10px rgba(139,69
 .achou h2,.meus h2{font-size:27px}
 .meus h2 span{color:var(--apoio);font-weight:550;margin-left:6px}
 .achou p,.meus p{color:#bdb2d1;margin-top:6px;max-width:66ch}
-.achou .alerta{background:#241533;color:#f0dcff;border-radius:18px;padding:15px 18px;margin-top:14px}
-.achou .alerta p{color:inherit;margin:0;max-width:none}
-.achou .alerta .botao{height:46px;margin:12px 0 0;padding:0 20px;font-size:15px}
+.achou .alerta,.meus .alerta{background:#241533;color:#f0dcff;border-radius:18px;padding:15px 18px;margin-top:14px}
+.achou .alerta p,.meus .alerta p{color:inherit;margin:0;max-width:none}
+.achou .alerta .botao,.meus .alerta .botao{height:46px;margin:12px 10px 0 0;padding:0 20px;font-size:15px}
+.achou .destinos span{display:inline-flex;align-items:center;margin:4px 18px 4px 0;color:var(--texto)}
 .achou details{margin-top:8px;color:#bdb2d1}
 .achou summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;color:var(--lilas);font-weight:550;border-radius:12px}
 .achou summary::after{content:"";width:7px;height:7px;border:solid var(--lilas);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 0 0 10px}

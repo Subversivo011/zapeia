@@ -51,7 +51,8 @@ function banco(fazer) {
     p.onsuccess = function () { var d = p.result, t = d.transaction('dados', 'readwrite'), q = fazer(t.objectStore('dados')); t.oncomplete = function () { d.close(); ok(q.result); }; t.onerror = t.onabort = function () { d.close(); erro(t.error); }; };
   });
 }
-function lerMeus() { return banco(function (o) { return o.get('meus'); }).then(function (l) { meus = l || []; }, function () { try { meus = JSON.parse(localStorage.getItem('zapeia-meus') || '[]'); } catch (e) { meus = []; } }); }
+var antes = null;   /* onde cada canal estava antes da última organização, para poder desfazer */
+function lerMeus() { return banco(function (o) { return o.get('meus'); }).then(function (l) { meus = l || []; return meus.length ? banco(function (o) { return o.get('antes'); }).then(function (a) { antes = a || null; }, function () {}) : 0; }, function () { try { meus = JSON.parse(localStorage.getItem('zapeia-meus') || '[]'); } catch (e) { meus = []; } }); }
 function gravarMeus() {
   return banco(function (o) { return o.put(meus, 'meus'); }).catch(function () { localStorage.setItem('zapeia-meus', JSON.stringify(meus)); });
 }
@@ -240,13 +241,47 @@ function telaBuscar() {
 }
 
 /* ---------- importar: a pessoa cola uma lista M3U e escolhe em que prateleira cada grupo entra ---------- */
-var achados = null, marcados = null, filtroMeus = -1;
+var achados = null, marcados = null, filtroMeus = -1, lugarMeus = null;   /* filtroMeus -2 = os que ficaram em dúvida */
 function refazerTelas() { ['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar'].forEach(function (k) { if (vistas[k]) { palco.removeChild(vistas[k]); delete vistas[k]; } }); }
 function mudouMeus() { meus.forEach(function (c) { delete c._t; delete c._b; }); recompor(); refazerTelas(); pintarMeus(); return gravarMeus().catch(function () { recado('O navegador não deixou guardar os canais'); }); }
 function nomeLugar(o) { return o ? nomeIdioma(o[0]) : 'Brasil'; }
-function escolherGrupo(atualG, cb) { escolher('Categoria', GRUPOS.map(function (g, i) { return [i, g[1]]; }), atualG, cb); }
-function escolherLugar(atualO, cb) { escolher('Mostrar em', [['', 'Brasil']].concat(info.idiomas.filter(function (l) { return l[0] !== 'und'; }).map(function (l) { return [l[0], l[1]]; })), atualO ? atualO[0] : '', function (k) { cb(k ? [k] : undefined); }, function (k) { return k ? bandeira(bandeiraDoIdioma(k)) : bandeira('BR'); }); }
+function escolherGrupo(atualG, cb, auto) { escolher('Categoria', (auto ? [[-1, 'Automática']] : []).concat(GRUPOS.map(function (g, i) { return [i, g[1]]; })), atualG, cb); }
+function escolherLugar(atualO, cb, auto) { escolher('Mostrar em', (auto ? [['auto', 'Automático, cada um no seu idioma']] : []).concat([['', 'Brasil']]).concat(info.idiomas.filter(function (l) { return l[0] !== 'und'; }).map(function (l) { return [l[0], l[1]]; })), atualO ? atualO[0] : '', function (k) { cb(k ? [k] : undefined); }, function (k) { return k === 'auto' ? '' : k ? bandeira(bandeiraDoIdioma(k)) : bandeira('BR'); }); }
 function bandeiraDoIdioma(k) { for (var i = 0; i < info.idiomas.length; i++) if (info.idiomas[i][0] === k) return (info.idiomas[i][5] || [])[0]; }
+/* ---------- organizar: descobre a categoria e o idioma de cada canal importado. Só muda de lugar, nunca apaga ---------- */
+var org = null, esperaOrg = null;
+function organizador() {
+  if (!esperaOrg) esperaOrg = Promise.all([biblioteca('organizador.js'), pegar('dados/referencia.json')]).then(function (r) {
+    var a = {}; base.idiomas.forEach(function (l) { if (l[0] !== 'und') a[l[0]] = l[2]; }); org = window.Organizador.criar(r[1], a); return org;
+  }).catch(function (e) { esperaOrg = null; throw e; });
+  return esperaOrg;
+}
+/* sem certeza do idioma, vale o que a pessoa já tinha escolhido */
+function destino(c, r) { return r.certo || !c.o ? r.o : c.o[0]; }
+function organizarMeus(sozinho) {
+  return organizador().then(function (o) {
+    var l = meus.filter(function (c) { return !c.x; }), rs = o.todos(l), mudou = 0, guarda = {};
+    l.forEach(function (c, i) {
+      var r = rs[i], para = destino(c, r), de = c.o ? c.o[0] : '';
+      guarda[c.i] = [c.g, c.o]; if (c.g[0] !== r.g || de !== para) mudou++;
+      c.g = [r.g]; if (para) c.o = [para]; else delete c.o; if (r.certo || r.vizinho || (c.o && de === para)) delete c.d; else c.d = 1;
+    });
+    guardado.org = 1; salvar();
+    if (!mudou) { if (!sozinho) recado('Já estava tudo no lugar'); pintarMeus(); gravarMeus().catch(function () {}); return; }
+    antes = { n: mudou, de: guarda }; filtroMeus = -1; lugarMeus = null; trocarMeus(); banco(function (b) { return b.put(antes, 'antes'); }).catch(function () {});
+    recado(sozinho ? 'Organizei ' + conta(mudou, 'canal importado', 'canais importados') + ' por categoria e idioma' : conta(mudou, 'canal mudou', 'canais mudaram') + ' de lugar', 6000);
+  }, function (e) { if (!sozinho) recado('Não deu para organizar agora. Confira a internet'); });
+}
+function esquecerAntes() { antes = null; banco(function (b) { return b.delete('antes'); }).catch(function () {}); }
+function desfazer() {
+  if (!antes) return; var d = antes.de; meus.forEach(function (c) { var a = d[c.i]; if (!a || c.x) return; c.g = a[0]; if (a[1]) c.o = a[1]; else delete c.o; delete c.d; });
+  esquecerAntes(); trocarMeus(); recado('Canais de volta ao lugar de antes');
+}
+/* troca as prateleiras sem tirar a pessoa da tela em que ela está */
+function trocarMeus() {
+  var p = antesDoPlayer.split('/'), noImportar = viva && viva === vistas.importar; if (!noImportar) pararPrevia();
+  mudouMeus(); if (!noImportar) mostrar(p[0], p[1]);
+}
 function telaImportar() {
   if (!vistas.importar) {
     var v = criarVista('importar');
@@ -276,53 +311,61 @@ function chaveNome(n) { var t = limpo(n).replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').r
 function achar(texto) {
   var l = M3U.ler(texto); if (!l.length) return avisar('Nenhum canal encontrado.', ' A lista precisa ter links que começam com http ou https.');
   avisar('Conferindo a lista');
-  carregarMundo().catch(function () {}).then(function () {
-    achados = { lista: l, ruins: l.ruins, o: undefined, grupos: [] }; organizar();
+  Promise.all([carregarMundo().catch(function () {}), organizador().catch(function () {})]).then(function () {
+    if (org) org.todos(l).forEach(function (r, i) { l[i].r = l[i].z ? { g: l[i].g[0], o: l[i].z === 'br' ? '' : l[i].z, certo: true } : r; });
+    achados = { lista: l, ruins: l.ruins, o: undefined, auto: !!org, grupos: [] }; organizar();
     rolar(vistas.importar, 'top', $('.achou', vistas.importar).offsetTop - 20);
   });
 }
 /* separa o que é novo do que já existe: mesmo link em qualquer lugar, ou mesmo canal no lugar escolhido */
 function organizar() {
-  var a = achados, o = a.o, links = {}, ids = {}, nomes = {}, logos = {}, antigos = {};
+  var a = achados, links = {}, ids = {}, nomes = {}, logos = {}, antigos = {};
   a.grupos.forEach(function (g) { antigos[g.nome] = g; });
   meus.concat(base.br, base.mundo).forEach(function (c) {
     c.u.forEach(function (u) { links[u] = 1; }); var k = chaveNome(c.n); if (c.l && !logos[k]) logos[k] = c;
-    if (o ? c.o && c.o.indexOf(o[0]) >= 0 : !c.o) { nomes[k] = 1; ids[c.m ? c.t : c.i.split('~')[0]] = 1; }
+    (c.o || ['']).forEach(function (o) { nomes[o + '|' + k] = 1; var t = c.m ? c.t : c.i.split('~')[0]; if (t) ids[o + '|' + t] = 1; });
   });
-  delete ids['']; delete ids.undefined; a.pulados = []; var novos = [], porChave = {};
+  a.pulados = []; var novos = [], porChave = {};
   a.lista.forEach(function (c) {
-    var k = chaveNome(c.n); if (links[c.u[0]] || (c.t && ids[c.t]) || nomes[k]) return a.pulados.push(c.n);
+    var o = a.auto ? c.r.o : a.o ? a.o[0] : '', nk = chaveNome(c.n), k = o + '|' + nk; if (links[c.u[0]] || (c.t && ids[o + '|' + c.t]) || nomes[k]) return a.pulados.push(c.n);
     /* o mesmo canal repetido na lista vira um só, com os outros links de reserva */
     if (porChave[k]) { if (porChave[k].u.length < 5) porChave[k].u.push(c.u[0]); a.juntos = 1; return; }
-    var x = porId[c.t] || porId[c.t + '~BR'] || logos[k], n = { i: c.i, n: c.n, u: c.u.slice(0, 1), lg: c.lg, t: c.t, g: c.g.slice(), gt: c.gt, m: 1 }; if (x && x.l) { n.l = x.l; if (x.f) n.f = 1; }
+    var x = porId[c.t] || porId[c.t + '~BR'] || logos[nk], n = { i: c.i, n: c.n, u: c.u.slice(0, 1), lg: c.lg, t: c.t, g: c.r ? [c.r.g] : c.g.slice(), gt: c.gt, m: 1 }; if (o) n.o = [o]; if (a.auto && !c.r.certo && !c.r.vizinho) n.d = 1; if (x && x.l) { n.l = x.l; if (x.f) n.f = 1; }
     porChave[k] = n; novos.push(n);
   });
   a.total = novos.length; a.soltos = novos.length <= 25; var gs = {}, ordem = [];
   novos.forEach(function (c) { var k = a.soltos ? c.n : c.gt || 'Sem grupo'; if (!gs[k]) { gs[k] = { nome: k, canais: [], sim: true }; ordem.push(gs[k]); } gs[k].canais.push(c); });
   /* a categoria do grupo é a mais comum entre os canais dele; o que a pessoa já escolheu fica */
-  ordem.forEach(function (g) { var n = {}; g.canais.forEach(function (c) { n[c.g[0]] = (n[c.g[0]] || 0) + 1; }); g.g = +Object.keys(n).sort(function (x, y) { return n[y] - n[x]; })[0]; if (antigos[g.nome]) { g.g = antigos[g.nome].g; g.sim = antigos[g.nome].sim; } });
+  ordem.forEach(function (g) { var n = {}; g.canais.forEach(function (c) { n[c.g[0]] = (n[c.g[0]] || 0) + 1; }); g.g = +Object.keys(n).sort(function (x, y) { return n[y] - n[x]; })[0]; if (org) g.g = -1; if (antigos[g.nome]) { g.g = antigos[g.nome].g; g.sim = antigos[g.nome].sim; } });
+  var ls = {}; novos.forEach(function (c) { var l = c.o ? c.o[0] : ''; ls[l] = (ls[l] || 0) + 1; }); a.lugares = Object.keys(ls).sort(function (x, y) { return ls[y] - ls[x]; }).map(function (l) { return [l, ls[l]]; });
   a.grupos = ordem; pintarAchados();
 }
 function pintarAchados() {
   var cx = $('.achou', vistas.importar), a = achados; if (!a) { cx.innerHTML = ''; return; }
   var n = a.grupos.reduce(function (s, g) { return s + (g.sim ? g.canais.length : 0); }, 0), fora = 0; a.grupos.forEach(function (g) { if (g.sim) g.canais.forEach(function (c) { if (soFora(c)) fora++; }); });
   var p = a.pulados.length, detalhe = p ? '<details><summary>' + conta(p, 'canal que já existe foi pulado', 'canais que já existem foram pulados') + '</summary><p>' + esc(a.pulados.slice(0, 400).join(', ')) + (p > 400 ? ' e mais ' + (p - 400) : '') + '.</p></details>' : '';
-  if (!a.total) { cx.innerHTML = '<h2>Nada novo para importar</h2><p>' + (p === 1 ? 'Esse canal já existe' : 'Todos os ' + p.toLocaleString('pt-BR') + ' canais já existem') + ' em ' + esc(nomeLugar(a.o)) + '.</p>' + detalhe + '<div class="botoes"><button class="botao leve" data-imp="lugar">Mostrar em outro lugar</button><button class="botao leve" data-imp="cancelar">Fechar</button></div>'; return; }
-  cx.innerHTML = '<h2>' + conta(a.total, 'canal novo', 'canais novos') + '</h2>' + detalhe + '<p>Confira onde cada ' + (a.soltos ? 'um' : 'grupo') + ' vai entrar.</p>' +
+  if (!a.total) { cx.innerHTML = '<h2>Nada novo para importar</h2><p>' + (p === 1 ? 'Esse canal já existe' : 'Todos os ' + p.toLocaleString('pt-BR') + ' canais já existem') + (a.auto ? '' : ' em ' + esc(nomeLugar(a.o))) + '.</p>' + detalhe + '<div class="botoes"><button class="botao leve" data-imp="lugar">Mostrar em outro lugar</button><button class="botao leve" data-imp="cancelar">Fechar</button></div>'; return; }
+  cx.innerHTML = '<h2>' + conta(a.total, 'canal novo', 'canais novos') + '</h2>' + detalhe + '<p>' + (org ? 'O Zapeia já escolheu ' + (a.auto ? 'a categoria e o idioma' : 'a categoria') + ' de cada canal. Mude o que quiser.' : 'Confira onde cada ' + (a.soltos ? 'um' : 'grupo') + ' vai entrar.') + '</p>' + (a.auto && a.total > 1 ? '<p class="destinos">' + a.lugares.slice(0, 6).map(function (l) { return '<span>' + bandeira(l[0] ? bandeiraDoIdioma(l[0]) : 'BR') + esc(nomeLugar(l[0] ? [l[0]] : 0)) + ' ' + l[1].toLocaleString('pt-BR') + '</span>'; }).join('') + (a.lugares.length > 6 ? '<span>e mais ' + (a.lugares.length - 6) + ' idiomas</span>' : '') + '</p>' : '') +
     (fora ? '<div class="alerta"><p>' + (fora === n ? (n === 1 ? 'Este link não tem' : 'Estes links não têm') : conta(fora, 'link não tem', 'links não têm')) + ' conexão segura (http). ' + (podeLiberar() ? 'Para tocarem aqui dentro, libere uma vez no navegador.' : 'O navegador do celular não toca esse tipo aqui dentro. O Zapeia tenta a versão segura e, se não houver, abre fora. No computador dá para liberar.') + '</p>' + (podeLiberar() ? '<button class="botao leve" data-imp="liberar">Como liberar</button>' : '') + '</div>' : '') +
-    '<div class="tabela"><div class="lin topo"><span class="q">Mostrar em</span><button class="ficha" data-imp="lugar">' + bandeira(a.o ? bandeiraDoIdioma(a.o[0]) : 'BR') + esc(nomeLugar(a.o)) + '</button></div>' +
-    a.grupos.map(function (g, i) { return '<div class="lin' + (g.sim ? '' : ' nao') + '"><button class="caixa' + (g.sim ? ' sim' : '') + '" data-imp="marcar" data-k="' + i + '" aria-pressed="' + g.sim + '" aria-label="Incluir ' + esc(g.nome) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button><span class="q">' + esc(g.nome) + (a.soltos ? '' : ' <small>' + conta(g.canais.length, 'canal', 'canais') + '</small>') + '</span><button class="ficha" data-imp="grupo" data-k="' + i + '">' + GRUPOS[g.g][1] + '</button></div>'; }).join('') +
+    '<div class="tabela"><div class="lin topo"><span class="q">Mostrar em</span><button class="ficha" data-imp="lugar">' + (a.auto ? 'Automático' : bandeira(a.o ? bandeiraDoIdioma(a.o[0]) : 'BR') + esc(nomeLugar(a.o))) + '</button></div>' +
+    a.grupos.map(function (g, i) { return '<div class="lin' + (g.sim ? '' : ' nao') + '"><button class="caixa' + (g.sim ? ' sim' : '') + '" data-imp="marcar" data-k="' + i + '" aria-pressed="' + g.sim + '" aria-label="Incluir ' + esc(g.nome) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button><span class="q">' + esc(g.nome) + (a.soltos ? (a.auto ? ' <small>' + esc(nomeLugar(g.canais[0].o)) + '</small>' : '') : ' <small>' + conta(g.canais.length, 'canal', 'canais') + '</small>') + '</span><button class="ficha" data-imp="grupo" data-k="' + i + '">' + (g.g >= 0 ? GRUPOS[g.g][1] : a.soltos ? GRUPOS[g.canais[0].g[0]][1] : 'Automática') + '</button></div>'; }).join('') +
     '</div><div class="botoes"><button class="botao forte" data-imp="salvar"' + (n ? '' : ' disabled') + '>Importar ' + conta(n, 'canal', 'canais') + '</button><button class="botao leve" data-imp="cancelar">Cancelar</button></div>';
 }
+function ondeFica(c) { return c.o ? c.o[0] : ''; }
+function visiveisMeus() { return meus.filter(function (c) { return (filtroMeus === -1 || (filtroMeus === -2 ? c.d : c.g[0] === filtroMeus)) && (lugarMeus === null || ondeFica(c) === lugarMeus); }); }
 function pintarMeus() {
-  var v = vistas.importar; if (!v) return; var cx = $('.meus', v), usados = {};
+  var v = vistas.importar; if (!v) return; var cx = $('.meus', v), usados = {}, onde = {}, duvidas = 0, fora = 0;
   if (!meus.length) { cx.innerHTML = ''; return; }
-  meus.forEach(function (c) { usados[c.g[0]] = (usados[c.g[0]] || 0) + 1; }); if (filtroMeus >= 0 && !usados[filtroMeus]) filtroMeus = -1;
-  var l = filtroMeus < 0 ? meus : meus.filter(function (c) { return c.g[0] === filtroMeus; }), qs = marcados ? Object.keys(marcados).length : 0;
-  cx.innerHTML = '<h2>Seus canais <span>' + meus.length.toLocaleString('pt-BR') + '</span></h2><p>Já aparecem nas categorias, na busca e em Início.</p><div class="filtros soltos">' +
-    '<button class="ficha' + (filtroMeus < 0 ? ' sim' : '') + '" data-imp="filtro" data-k="-1">Todos</button>' + GRUPOS.map(function (g, i) { return usados[i] ? '<button class="ficha' + (filtroMeus === i ? ' sim' : '') + '" data-imp="filtro" data-k="' + i + '">' + g[1] + ' ' + usados[i] + '</button>' : ''; }).join('') + '</div>' +
+  meus.forEach(function (c) { var o = ondeFica(c); onde[o] = (onde[o] || 0) + 1; if (o) fora++; if (c.d) duvidas++; }); if (lugarMeus !== null && !onde[lugarMeus]) lugarMeus = null;
+  meus.forEach(function (c) { if (lugarMeus === null || ondeFica(c) === lugarMeus) usados[c.g[0]] = (usados[c.g[0]] || 0) + 1; }); if ((filtroMeus >= 0 && !usados[filtroMeus]) || (filtroMeus === -2 && !duvidas)) filtroMeus = -1;
+  var l = visiveisMeus(), qs = marcados ? Object.keys(marcados).length : 0, ficha = function (sim, imp, k, t) { return '<button class="ficha' + (sim ? ' sim' : '') + '" data-imp="' + imp + '" data-k="' + k + '">' + t + '</button>'; }, lugares = Object.keys(onde).sort(function (x, y) { return onde[y] - onde[x]; });
+  cx.innerHTML = '<h2>Seus canais <span>' + meus.length.toLocaleString('pt-BR') + '</span></h2>' +
+    (antes ? '<div class="alerta"><p>' + conta(antes.n, 'canal mudou', 'canais mudaram') + ' de lugar. Agora são ' + (meus.length - fora).toLocaleString('pt-BR') + ' no Brasil e ' + fora.toLocaleString('pt-BR') + ' em outros idiomas. Nenhum foi apagado.</p><button class="botao leve" data-imp="manter">Está bom</button><button class="botao leve" data-imp="desfazer">Desfazer</button></div>' : '<p>Já aparecem nas categorias, na busca e em Início.</p>') +
+    (lugares.length > 1 ? '<div class="filtros soltos">' + ficha(lugarMeus === null, 'onde', '*', 'Todos os idiomas') + lugares.map(function (o) { return ficha(lugarMeus === o, 'onde', o, bandeira(o ? bandeiraDoIdioma(o) : 'BR') + esc(nomeLugar(o ? [o] : 0)) + ' ' + onde[o]); }).join('') + '</div>' : '') +
+    '<div class="filtros soltos">' + ficha(filtroMeus === -1, 'filtro', -1, 'Todas as categorias') + (duvidas ? ficha(filtroMeus === -2, 'filtro', -2, 'Conferir ' + duvidas) : '') + GRUPOS.map(function (g, i) { return usados[i] ? ficha(filtroMeus === i, 'filtro', i, g[1] + ' ' + usados[i]) : ''; }).join('') + '</div>' +
+    (filtroMeus === -2 ? '<p>O nome destes canais não deixa claro o idioma. Toque no lápis para corrigir algum.</p>' : '') +
     '<div class="botoes juntos">' + (marcados ? '<button class="botao leve" data-imp="todos">Marcar todos</button><button class="botao forte" data-imp="mover"' + (qs ? '' : ' disabled') + '>Mudar categoria</button><button class="botao leve" data-imp="levar"' + (qs ? '' : ' disabled') + '>Mudar lugar</button><button class="botao leve" data-imp="apagar"' + (qs ? '' : ' disabled') + '>Apagar ' + (qs || '') + '</button><button class="botao leve" data-imp="pronto">Pronto</button>'
-      : '<button class="botao leve" data-imp="selecionar">Selecionar vários</button><button class="botao leve" data-imp="copiar">Copiar lista</button>') + '</div><div class="tabela lista" data-lista="' + guardarLista('Seus canais', l) + '"></div>';
+      : (filtroMeus === -2 ? '<button class="botao forte" data-imp="certos">Estão certos</button>' : '<button class="botao leve" data-imp="organizar">Organizar</button>') + '<button class="botao leve" data-imp="selecionar">Selecionar vários</button><button class="botao leve" data-imp="copiar">Copiar lista</button>') + '</div><div class="tabela lista" data-lista="' + guardarLista('Seus canais', l) + '"></div>';
   encherGrade($('.lista', cx), l, function (c) {
     var m = marcados && marcados[c.i];
     return '<div class="lin">' + (marcados ? '<button class="caixa' + (m ? ' sim' : '') + '" data-imp="um" data-k="' + c.i + '" aria-pressed="' + !!m + '" aria-label="Marcar ' + esc(c.n) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button>' : '') +
@@ -349,30 +392,38 @@ function acaoImportar(a, d, b) {
   if (a === 'liberar') return comoLiberar();
   if (a === 'cancelar') { achados = null; return pintarAchados(); }
   if (a === 'marcar') { achados.grupos[k].sim = !achados.grupos[k].sim; pintarAchados(); return refocar('.achou [data-imp=marcar][data-k="' + k + '"]'); }
-  if (a === 'grupo') return escolherGrupo(achados.grupos[k].g, function (g) { achados.grupos[k].g = g; pintarAchados(); refocar('.achou [data-imp=grupo][data-k="' + k + '"]'); });
-  if (a === 'lugar') return escolherLugar(achados.o, function (o) { achados.o = o; organizar(); refocar('.achou [data-imp=lugar]'); });
+  if (a === 'grupo') return escolherGrupo(achados.grupos[k].g < 0 && achados.soltos ? achados.grupos[k].canais[0].g[0] : achados.grupos[k].g, function (g) { achados.grupos[k].g = g; pintarAchados(); refocar('.achou [data-imp=grupo][data-k="' + k + '"]'); }, org && !achados.soltos);
+  if (a === 'lugar') return escolherLugar(achados.auto ? ['auto'] : achados.o, function (o) { achados.auto = !!o && o[0] === 'auto'; achados.o = achados.auto ? undefined : o; organizar(); refocar('.achou [data-imp=lugar]'); }, !!org);
   if (a === 'salvar') {
-    var novos = []; achados.grupos.forEach(function (g) { if (g.sim) g.canais.forEach(function (c) { c.g = [g.g]; if (achados.o) c.o = achados.o; delete c.gt; novos.push(c); }); });
-    var n = novos.length; meus = novos.concat(meus); achados = null; filtroMeus = -1; marcados = null; $('#cola').value = ''; pintarAchados();
+    var novos = [], mao = !achados.auto; achados.grupos.forEach(function (g) { if (g.sim) g.canais.forEach(function (c) { if (g.g >= 0) c.g = [g.g]; if (org && (mao || g.g >= 0)) { c.x = 1; delete c.d; } if (!c.gt) delete c.gt; novos.push(c); }); });
+    if (org && !meus.length) { guardado.org = 1; salvar(); }
+    var n = novos.length; meus = novos.concat(meus); achados = null; filtroMeus = -1; lugarMeus = null; marcados = null; $('#cola').value = ''; pintarAchados();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     return mudouMeus().then(function () { recado(conta(n, 'canal importado', 'canais importados')); rolar(v, 'top', $('.meus', v).offsetTop - 20); });
   }
   if (a === 'filtro') { filtroMeus = +k; pintarMeus(); return refocar('.meus [data-imp=filtro][data-k="' + k + '"]'); }
+  if (a === 'onde') { lugarMeus = d.k === '*' ? null : d.k; pintarMeus(); return refocar('.meus [data-imp=onde][data-k="' + d.k + '"]'); }
+  if (a === 'organizar') return organizarMeus();
+  if (a === 'desfazer') return desfazer();
+  if (a === 'manter') { esquecerAntes(); pintarMeus(); return refocar('.meus .ficha'); }
+  if (a === 'certos') { visiveisMeus().forEach(acertado); filtroMeus = -1; mudouMeus(); return refocar('.meus .ficha'); }
   if (a === 'selecionar') { marcados = {}; return pintarMeus(); }
   if (a === 'pronto') { marcados = null; return pintarMeus(); }
   if (a === 'um') { if (marcados[k]) delete marcados[k]; else marcados[k] = 1; var cx = b.closest('.lin').querySelector('.caixa'); cx.classList.toggle('sim', !!marcados[k]); var q = Object.keys(marcados).length; $$('[data-imp=mover],[data-imp=levar],[data-imp=apagar]', v).forEach(function (x) { x.disabled = !q; if (x.dataset.imp === 'apagar') x.textContent = 'Apagar ' + (q || ''); }); return; }
-  if (a === 'todos') { meus.forEach(function (c) { if (filtroMeus < 0 || c.g[0] === filtroMeus) marcados[c.i] = 1; }); return pintarMeus(); }
+  if (a === 'todos') { visiveisMeus().forEach(function (c) { marcados[c.i] = 1; }); return pintarMeus(); }
   var alvo = marcados ? meus.filter(function (c) { return marcados[c.i]; }) : [porId[k]];
-  if (a === 'mover') return escolherGrupo(-1, function (g) { alvo.forEach(function (c) { c.g = [g]; }); marcados = null; mudouMeus(); recado(conta(alvo.length, 'canal movido', 'canais movidos') + ' para ' + GRUPOS[g][1]); });
-  if (a === 'levar') return escolherLugar(null, function (o) { alvo.forEach(function (c) { if (o) c.o = o; else delete c.o; }); marcados = null; mudouMeus(); recado(conta(alvo.length, 'canal agora aparece', 'canais agora aparecem') + ' em ' + nomeLugar(o)); });
+  if (a === 'mover') return escolherGrupo(-1, function (g) { alvo.forEach(function (c) { c.g = [g]; acertado(c); }); marcados = null; mudouMeus(); recado(conta(alvo.length, 'canal movido', 'canais movidos') + ' para ' + GRUPOS[g][1]); });
+  if (a === 'levar') return escolherLugar(null, function (o) { alvo.forEach(function (c) { if (o) c.o = o; else delete c.o; acertado(c); }); marcados = null; mudouMeus(); recado(conta(alvo.length, 'canal agora aparece', 'canais agora aparecem') + ' em ' + nomeLugar(o)); });
   if (a === 'apagar') return escolher('Apagar ' + conta(alvo.length, 'canal', 'canais') + '?', [[1, 'Apagar'], [0, 'Manter']], null, function (sim) { if (!sim) return; var fora = {}; alvo.forEach(function (c) { fora[c.i] = 1; }); meus = meus.filter(function (c) { return !fora[c.i]; }); marcados = null; guardado.fav = guardado.fav.filter(function (i) { return !fora[i]; }); guardado.rec = guardado.rec.filter(function (i) { return !fora[i]; }); salvar(); mudouMeus(); recado(conta(alvo.length, 'canal apagado', 'canais apagados')); });
   if (a === 'copiar') { var ok = function () { recado('Lista copiada. Cole em Importar no outro aparelho'); }; return navigator.clipboard ? navigator.clipboard.writeText(M3U.escrever(meus, GRUPOS)).then(ok, function () { recado('Não deu para copiar'); }) : recado('Este navegador não deixa copiar'); }
   if (a === 'editar') { var c = porId[k]; return escolher(c.n, [['n', 'Mudar nome'], ['g', 'Mudar categoria', GRUPOS[c.g[0]][1]], ['o', 'Mostrar em', nomeLugar(c.o)], ['x', 'Apagar']], null, function (o) {
     if (o === 'n') perguntar('Nome do canal', c.n, function (x) { c.n = x; mudouMeus(); });
-    if (o === 'g') escolherGrupo(c.g[0], function (g) { c.g = [g]; mudouMeus(); recado(c.n + ' foi para ' + GRUPOS[g][1]); });
-    if (o === 'o') escolherLugar(c.o, function (x) { if (x) c.o = x; else delete c.o; mudouMeus(); recado(c.n + ' agora aparece em ' + nomeLugar(x)); });
+    if (o === 'g') escolherGrupo(c.g[0], function (g) { c.g = [g]; acertado(c); mudouMeus(); recado(c.n + ' foi para ' + GRUPOS[g][1]); });
+    if (o === 'o') escolherLugar(c.o, function (x) { if (x) c.o = x; else delete c.o; acertado(c); mudouMeus(); recado(c.n + ' agora aparece em ' + nomeLugar(x)); });
     if (o === 'x') acaoImportar('apagar', { k: k }); }); }
 }
+/* o que a pessoa ajustou à mão não é mexido nas próximas organizações */
+function acertado(c) { c.x = 1; delete c.d; }
 function refocar(s) { if (corpo.classList.contains('teclado')) focar($(s, vistas.importar), true); }
 
 /* ---------- caminhos: cada tela tem endereço, então o botão voltar funciona ---------- */
@@ -666,7 +717,7 @@ function escolher(titulo, opcoes, atualK, cb, icone) {
   folha.hidden = false; if (corpo.classList.contains('teclado')) focar($('.sim', folha) || $('.opcoes button', folha), true);
 }
 function fecharEscolha() { folha.hidden = true; if (focoAntes && document.contains(focoAntes) && corpo.classList.contains('teclado')) focoAntes.focus(); }
-var tRecado; function recado(t) { var r = $('#recado'); (cheia() ? player : corpo).appendChild(r); r.textContent = t; clearTimeout(tRecado); setTimeout(function () { r.classList.add('sim'); }, 20); tRecado = setTimeout(function () { r.classList.remove('sim'); }, 2200); }
+var tRecado; function recado(t, tempo) { var r = $('#recado'); (cheia() ? player : corpo).appendChild(r); r.textContent = t; clearTimeout(tRecado); setTimeout(function () { r.classList.add('sim'); }, 20); tRecado = setTimeout(function () { r.classList.remove('sim'); }, tempo || 2200); }
 
 /* ---------- capa ao vivo: o canal passa sem som atrás do título ---------- */
 var hlsPrevia = null, tPrevia, vezPrevia = 0;
@@ -837,6 +888,7 @@ window.addEventListener('online', function () { if (atual && player.classList.co
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus()]).then(function (r) {
   base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); rota();
   if (naTV) focar($('.capa .botao'));
+  if (meus.length && !guardado.org) organizarMeus(true);
   var quieto = window.requestIdleCallback || function (f) { return setTimeout(f, 1200); };
   quieto(function () { carregarHls(); carregarMundo().then(function () { if (guardado.rec.concat(guardado.fav).some(function (i) { return porId[i] && porId[i].o; }) && viva === vistas.inicio && viva.scrollTop < 10 && !atual) telaInicio(); }).catch(function () {}); });
 }).catch(function () { palco.innerHTML = '<div class="vista viva"><div class="cabeca"><h1>Zapeia</h1></div><div class="vazio"><strong>A lista de canais não carregou.</strong>Confira a internet e abra de novo.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div></div>'; });

@@ -181,6 +181,20 @@ def main():
     def gravar(n, d): json.dump(d, open(f'{RAIZ}/dados/{n}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     cont = Counter(o for m in mundo for o in m['o']); vivo = lambda m: m.get('e', 0) < 2; no_ar = Counter(o for m in mundo if vivo(m) for o in m['o']); paises = {m['p'] for m in mundo}
     gravar('brasil', br); gravar('mundo', mundo)
+    # referência para organizar os canais que a pessoa importa: só nome, tema, país e língua, sem link nenhum
+    especifico = ['infantil', 'esportes', 'noticias', 'religiosos', 'musica', 'filmes', 'cultura', 'agro', 'publicos', 'entretenimento', 'variedades']
+    linguas = {}
+    for f in sorted(feeds.values(), key=lambda f: not f['is_main']):
+        l = linguas.setdefault(f['channel'], [])
+        for x in f['languages'] + (['BR'] if 'c/BR' in f['broadcast_area'] else []):
+            if x not in l: l.append(x)
+    ref = []
+    for c in canais.values():
+        if c['is_nsfw']: continue
+        g = [GRUPOS.index(x) for x in GRUPO_BR.get(c['id'], [])] or [DE_PARA[x] for x in c['categories'] if x in DE_PARA]
+        tema = 0 if c['id'] in ABERTA and 1 not in g else next((GRUPOS.index(e) for e in especifico if GRUPOS.index(e) in g), -1)
+        ref.append([c['id'], c['name'], '|'.join(c['alt_names']), tema, ' '.join(linguas.get(c['id'], [])[:4])])
+    gravar('referencia', dict(c=ref, p={x['code']: [x['name'], nomes['paises'].get(x['code'], ''), ' '.join(x['languages'])] for x in ler('countries')}))
     gravar('info', dict(atualizado=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), brasil=len(br), mundo=len(mundo), brasil_no_ar=sum(map(vivo, br)), mundo_no_ar=sum(map(vivo, mundo)),
                         idiomas=[[k, nomes['idiomas'].get(k, 'Idioma não informado' if k == 'und' else k), n, nomes['proprios'].get(k, ''), no_ar[k], bandeiras(k)] for k, n in sorted(cont.items(), key=lambda x: (x[0] == 'und', -x[1]))],
                         paises={p: nomes['paises'].get(p, {'UK': 'Reino Unido', 'INT': 'Internacional'}.get(p, p)) for p in sorted(paises) if p}))

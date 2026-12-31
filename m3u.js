@@ -28,7 +28,7 @@ function lerM3U(texto) {
   var linhas = String(texto || '').replace(/^\ufeff/, '').split(/\r\n|\n|\r/), saida = [], vistos = {}, atual = null, grupo = '', ruins = 0;
   linhas.forEach(function (l) {
     l = l.trim(); if (!l) return;
-    if (/^#EXTINF/i.test(l)) { var d = dividir(l), a = atributos(d[0]); atual = { n: d[1] || a['tvg-name'] || '', lg: a['tvg-logo'] || a.logo || '', gt: a['group-title'] || '', t: a['tvg-id'] || '' }; return; }
+    if (/^#EXTINF/i.test(l)) { var d = dividir(l), a = atributos(d[0]); atual = { n: d[1] || a['tvg-name'] || '', lg: a['tvg-logo'] || a.logo || '', gt: a['group-title'] || '', t: a['tvg-id'] || '', pa: a['tvg-country'], la: a['tvg-language'], z: a.zapeia }; return; }
     if (/^#EXTGRP:/i.test(l)) { var g = l.slice(8).trim(); if (atual) atual.gt = atual.gt || g; else grupo = g; return; }
     if (l[0] === '#') return;
     /* aceita também "Nome | link", "Nome, link", "Nome - link" e "Nome: link" */
@@ -39,7 +39,8 @@ function lerM3U(texto) {
     if (!/^https?:/i.test(u)) { ruins++; return; }
     if (vistos[u]) return; vistos[u] = 1;
     var n = nomeLimpo(c.n) || nomeLimpo(antes) || nomeLimpo(nomeDoLink(u)), gt = (c.gt || grupo || '').split(';')[0].trim();
-    saida.push({ i: id(u), n: n, u: [u], lg: /^https?:\/\//i.test(c.lg || '') ? c.lg : '', gt: gt, t: (c.t || '').split('@')[0], g: [categoria(gt, n)] });
+    var x = { i: id(u), n: n, u: [u], lg: /^https?:\/\//i.test(c.lg || '') ? c.lg : '', gt: gt, t: (c.t || '').split('@')[0], g: [categoria(gt, n)] }; if (c.pa) x.pa = c.pa; if (c.la) x.la = c.la; if (c.z) x.z = c.z;
+    saida.push(x);
   });
   saida.ruins = ruins; return saida;
 }
@@ -48,7 +49,7 @@ function linkDeLista(texto) { var t = String(texto || '').trim(); return /^https
 /* m3u8 pode ser canal ou lista: quem tem etapas de transmissão é canal */
 function ehCanal(texto) { return /#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE|VERSION)/i.test(texto); }
 function escreverM3U(canais, grupos) {
-  return '#EXTM3U\n' + canais.map(function (c) { return '#EXTINF:-1' + (c.t ? ' tvg-id="' + c.t.replace(/"/g, '') + '"' : '') + (c.lg ? ' tvg-logo="' + c.lg.replace(/"/g, '') + '"' : '') + ' group-title="' + grupos[c.g[0]][1] + '",' + c.n + '\n' + c.u[0]; }).join('\n') + '\n';
+  return '#EXTM3U\n' + canais.map(function (c) { return '#EXTINF:-1' + (c.t ? ' tvg-id="' + c.t.replace(/"/g, '') + '"' : '') + (c.lg ? ' tvg-logo="' + c.lg.replace(/"/g, '') + '"' : '') + ' zapeia="' + (c.o ? c.o[0] : 'br') + '" group-title="' + grupos[c.g[0]][1] + '",' + c.n + '\n' + c.u[0]; }).join('\n') + '\n';
 }
 raiz.M3U = { ler: lerM3U, linkDeLista: linkDeLista, ehCanal: ehCanal, escrever: escreverM3U, categoria: categoria };
 })(typeof window === 'undefined' ? module.exports : window);
