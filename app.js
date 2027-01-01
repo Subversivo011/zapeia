@@ -504,11 +504,16 @@ function pintarFamilia() {
 document.addEventListener('visibilitychange', function () { var f = guardado.familia; if (!document.hidden && f && Date.now() - (f.em || 0) > 3e5) { if (f.dono) enviarFamilia(); else buscarFamilia(); } });
 
 /* ---------- perfis: favoritos, vistos, biblioteca, continuar assistindo e conta do Stremio de cada um, neste aparelho ---------- */
-var CORES_P = ['#8b45ff', '#e0457b', '#2f6be0', '#1f9a6b', '#e07a2f', '#c83fd0', '#2b9fb3', '#b0862a'], travado = false, destinoP = '', editandoP = false;
-function perfis() { try { var p = JSON.parse(localStorage.getItem('zapeia-perfis')); if (p && Array.isArray(p.l)) return p; } catch (e) {} return { l: [], at: '' }; }
+var AVATARES = [['capivara', 'Capivara'], ['gata', 'Gata'], ['raposa', 'Raposa'], ['astronauta', 'Astronauta'], ['coruja', 'Coruja'], ['dragao', 'Dragão'], ['onca', 'Onça'], ['tucano', 'Tucano'], ['polvo', 'Polvo'], ['robo', 'Robô'], ['unicornio', 'Unicórnio'], ['panda', 'Panda']];
+/* fazendoP é o perfil aberto para criar ou editar: { id, n, a } */
+var travado = false, destinoP = '', editandoP = false, fazendoP = null;
+function avatarVale(a) { return AVATARES.some(function (v) { return v[0] === a; }); }
+function perfis() { try { var p = JSON.parse(localStorage.getItem('zapeia-perfis')); if (p && Array.isArray(p.l)) { p.l.forEach(function (x, i) { if (!avatarVale(x.a)) x.a = AVATARES[i % AVATARES.length][0]; }); return p; } } catch (e) {} return { l: [], at: '' }; }
+function avatarLivre(p) { var l = AVATARES.filter(function (v) { return !p.l.some(function (x) { return x.a === v[0]; }); }); return (l[0] || AVATARES[0])[0]; }
+function fotoP(a) { return 'icones/p/' + a + '.svg'; }
 function gravarPerfis(p) { try { localStorage.setItem('zapeia-perfis', JSON.stringify(p)); return true; } catch (e) { recado('O navegador não deixou guardar'); return false; } }
 function perfilAtual() { var p = perfis(); return p.l.filter(function (x) { return x.id === p.at; })[0]; }
-function bolaP(x) { return '<i class="bolap" style="--c:' + x.c + '">' + esc((x.n.trim()[0] || '?').toUpperCase()) + '</i>'; }
+function bolaP(x) { return '<i class="bolap"><img src="' + fotoP(x.a) + '" alt=""></i>'; }
 function guardarPerfil(id) { if (window.Cinema) window.Cinema.salvar(); localStorage.setItem('zapeia-p-' + id, JSON.stringify({ fav: guardado.fav, rec: guardado.rec, cine: localStorage.getItem('zapeia-cinema') || '' })); }
 /* perfil novo começa sem nada assistido, mas com os addons da casa */
 function cinemaNovo() { var S = cinemaGuardado(); return JSON.stringify({ addons: (S.addons || []).filter(function (a) { return !a.conta; }), semServ: S.semServ || {}, verCat: S.verCat || {}, famq: S.famq, leg: S.leg || 'pob', semConvite: S.semConvite }); }
@@ -518,26 +523,34 @@ function abrirPerfil(id, ir2) {
   location.hash = ir2 || 'inicio'; location.reload();
 }
 /* o primeiro perfil fica com o que já havia no aparelho; os outros começam limpos */
-function criarPerfil(n, ir2) {
-  var p = perfis(), x = { id: 'p' + Date.now().toString(36), n: n.trim().slice(0, 18), c: CORES_P[p.l.length % CORES_P.length] }; if (!x.n) return; if (p.l.length > 7) return recado('Cabem 8 perfis por aparelho'); p.l.push(x);
+function criarPerfil(n, a, ir2) {
+  var p = perfis(), x = { id: 'p' + Date.now().toString(36), n: n.trim().slice(0, 18), a: a }; if (!x.n) return; if (p.l.length > 7) return recado('Cabem 8 perfis por aparelho'); p.l.push(x);
   if (!p.at) { p.at = x.id; if (gravarPerfis(p)) { try { sessionStorage.setItem('zapeia-p', x.id); } catch (e) {} ir(ir2 || 'inicio'); recado('Oi, ' + x.n); } return; } if (gravarPerfis(p)) abrirPerfil(x.id, ir2);
 }
 function telaPerfis() {
-  var v = vistas.perfis || criarVista('perfis'), p = perfis(), novo = !p.l.length;
-  v.innerHTML = '<div class="entrada"><img src="icones/icone-180.png" alt="" width="76" height="76"><h1>' + (novo ? 'Crie o seu perfil' : 'Quem está assistindo?') + '</h1>' + (novo ? '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p><form class="campop"><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="given-name" aria-label="Seu nome"><button class="botao forte" type="submit">Começar</button></form><button class="ligacao" data-perfil="pular">Agora não</button>' :
-    '<div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button>') + '</div>';
-  v.classList.toggle('editap', editandoP); var fo = $('form', v); if (fo) { fo.onsubmit = function (e) { e.preventDefault(); criarPerfil($('#nomep', v).value, destinoP); }; if (!naTV && !('ontouchstart' in window)) $('#nomep', v).focus(); }
+  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: avatarLivre(p) })); v.classList.toggle('editap', editandoP && !f);
+  if (!f) { v.innerHTML = '<div class="entrada"><img src="icones/icone-180.png" alt="" width="76" height="76"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return; }
+  v.innerHTML = '<div class="entrada fazp"><i class="bolap grande"><img src="' + fotoP(f.a) + '" alt=""></i><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
+    '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><h2>Escolha o avatar</h2><div class="avas">' + AVATARES.map(function (a) { return '<button type="button" data-perfil="av:' + a[0] + '" aria-label="' + a[1] + '" aria-pressed="' + (a[0] === f.a) + '"><img src="' + fotoP(a[0]) + '" alt=""></button>'; }).join('') + '</div><p class="errop" role="alert"></p><button class="botao forte" type="submit">' + (f.id ? 'Salvar' : 'Começar') + '</button></form>' +
+    (f.id ? '<button class="ligacao ruim" data-perfil="apagar">Apagar perfil</button>' : '') + '<button class="ligacao" data-perfil="pular">' + (p.l.length ? 'Voltar' : 'Agora não') + '</button></div>';
+  var n = $('#nomep', v); n.oninput = function () { f.n = n.value; $('.errop', v).textContent = ''; };
+  $('form', v).onsubmit = function (e) {
+    e.preventDefault(); var nome = n.value.trim().slice(0, 18), q = perfis(), x; if (!nome) { $('.errop', v).textContent = 'Falta o nome'; if (!naTV) n.focus(); return; } n.blur(); fazendoP = null;
+    if (!f.id) return criarPerfil(nome, f.a, destinoP); x = q.l.filter(function (y) { return y.id === f.id; })[0]; if (x) { x.n = nome; x.a = f.a; gravarPerfis(q); } editandoP = false; telaPerfis(); if (corpo.classList.contains('teclado')) focar($('.bolas button', v));
+  };
+  if (!f.id && !naTV && !('ontouchstart' in window)) n.focus();
 }
+function abrirFeitio(f) { fazendoP = f; telaPerfis(); var v = vistas.perfis; v.scrollTop = 0; if (corpo.classList.contains('teclado')) focar($(f ? '#nomep' : '.bolas button', v)); }
 function tocarPerfil(k) {
-  var p = perfis(), x; if (k === 'pular') return ir(destinoP || 'inicio'); if (k === 'editar') { editandoP = !editandoP; telaPerfis(); return corpo.classList.contains('teclado') && focar($('.bolas button', vistas.perfis)); }
-  if (k === 'novo') return perguntar('Nome do perfil', '', function (n) { criarPerfil(n, destinoP); }); if (!editandoP) return abrirPerfil(k, destinoP); x = p.l.filter(function (y) { return y.id === k; })[0]; if (!x) return;
-  escolher(x.n, [['n', 'Mudar nome'], ['c', 'Mudar cor'], ['x', 'Apagar perfil']], null, function (o) {
-    if (o === 'n') perguntar('Nome do perfil', x.n, function (n) { x.n = n.slice(0, 18); gravarPerfis(p); telaPerfis(); });
-    if (o === 'c') { x.c = CORES_P[(CORES_P.indexOf(x.c) + 1) % CORES_P.length]; gravarPerfis(p); telaPerfis(); }
-    if (o === 'x') escolher('Apagar ' + x.n + '? Os favoritos e a biblioteca dele somem deste aparelho.', [[1, 'Apagar'], [0, 'Manter']], null, function (s) {
-      if (!s) return; p.l = p.l.filter(function (y) { return y !== x; }); editandoP = false; localStorage.removeItem('zapeia-p-' + x.id); if (p.at !== x.id) { gravarPerfis(p); return telaPerfis(); }
-      p.at = ''; gravarPerfis(p); if (p.l.length) return abrirPerfil(p.l[0].id); guardado.fav = []; guardado.rec = []; travado = true; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', cinemaNovo()); location.hash = 'inicio'; location.reload(); });
-  });
+  var p = perfis(), v = vistas.perfis, x;
+  if (k === 'pular') { if (fazendoP && p.l.length) return abrirFeitio(null); fazendoP = null; return ir(destinoP || 'inicio'); }
+  if (k.slice(0, 3) === 'av:') { fazendoP.a = k.slice(3); $('.grande img', v).src = fotoP(fazendoP.a); return $$('.avas button', v).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.perfil === k); }); }
+  if (k === 'editar') { editandoP = !editandoP; telaPerfis(); return corpo.classList.contains('teclado') && focar($('.bolas button', v)); }
+  if (k === 'novo') return abrirFeitio({ id: '', n: '', a: avatarLivre(p) }); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
+  if (k !== 'apagar') return editandoP ? abrirFeitio({ id: x.id, n: x.n, a: x.a }) : abrirPerfil(k, destinoP);
+  escolher('Apagar ' + x.n + '? Os favoritos e a biblioteca dele somem deste aparelho.', [[1, 'Apagar'], [0, 'Manter']], null, function (s) {
+    if (!s) return; p.l = p.l.filter(function (y) { return y !== x; }); editandoP = false; fazendoP = null; localStorage.removeItem('zapeia-p-' + x.id); if (p.at !== x.id) { gravarPerfis(p); return abrirFeitio(null); }
+    p.at = ''; gravarPerfis(p); if (p.l.length) return abrirPerfil(p.l[0].id); guardado.fav = []; guardado.rec = []; travado = true; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', cinemaNovo()); location.hash = 'inicio'; location.reload(); });
 }
 /* porta de entrada de quem recebeu o link */
 function telaFamilia() {
@@ -610,12 +623,12 @@ document.addEventListener('visibilitychange', function () { var n = guardado.nuv
 window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem(); });
 
 /* ---------- configurações: tudo o que se ajusta fica atrás da engrenagem ---------- */
-function linhaConf(vai, ic, t, s) { return '<button class="linhac" ' + vai + '><i>' + risco(ic) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
+function linhaConf(vai, ic, t, s, foto) { return '<button class="linhac" ' + vai + '><i' + (foto ? ' class="foto"><img src="' + foto + '" alt="">' : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
 function telaConfig() {
   var v = vistas.config || criarVista('config'), c = {}, n = guardado.nuvem, fa = guardado.familia, pa = perfilAtual(); try { c = JSON.parse(localStorage.getItem('zapeia-cinema') || '{}'); } catch (e) {} var ad = (c.addons || []).filter(function (a) { return !a.base; }).length;
   v.innerHTML = '<div class="cabeca simples"><button class="redondo voltar" data-faz="atras" aria-label="Voltar">' + risco('volta') + '</button><h1>Configurações</h1></div><div class="ajustes">' +
     '<h2>Canais ao vivo</h2><div class="grupoc">' + linhaConf('data-vai="importar"', 'baixar', 'Importar canais', 'Lista M3U, links ou addon do Stremio') + linhaConf('data-vai="importar/meus"', 'canais', 'Meus canais', meus.length ? conta(meus.length, 'canal importado', 'canais importados') + '. Mude nome, categoria ou apague' : 'Nenhum canal importado ainda') + linhaConf('data-vai="importar/nuvem"', 'aparelhos', 'Sincronizar canais', n ? erroNuvem ? 'A última sincronização falhou' : 'Ligado. Sincronizado ' + hora(n.em) : 'Os mesmos canais no celular, na TV e no computador') + '</div>' +
-    '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um') + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
+    '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && fotoP(pa.a)) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
     '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio, addons e notas', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + '</div>' +
     '<h2>Zapeia</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
 }
@@ -874,7 +887,7 @@ function mostrar(nome, extra) {
   if (nome === 'buscar') telaBuscar();
   if (nome === 'importar') telaImportar(extra);
   if (nome === 'config') telaConfig();
-  if (nome === 'perfis') telaPerfis(); if (nome === 'familia') telaFamilia(); corpo.classList.toggle('semmenu', nome === 'perfis' || nome === 'familia');
+  if (nome === 'perfis') { fazendoP = null; editandoP = false; telaPerfis(); } if (nome === 'familia') telaFamilia(); corpo.classList.toggle('semmenu', nome === 'perfis' || nome === 'familia');
   var v = vistas[nome], mudou = v !== viva; viva = v;
   Object.keys(vistas).forEach(function (k) { vistas[k].classList.toggle('viva', vistas[k] === v); });
   $$('#menu button').forEach(function (b) { b.classList.toggle('aqui', b.dataset.vai === (nome === 'idioma' || nome === 'idiomas' ? cel ? 'brasil' : 'idiomas' : nome === 'importar' || nome === 'perfis' ? 'config' : nome)); });
@@ -1323,6 +1336,7 @@ function moverNoPlayer(dir, a) {
 function voltar() {
   if (!folha.hidden) { fecharEscolha(); return true; }
   if (!player.hidden && !player.classList.contains('mini')) { if (player.classList.contains('guiado')) guia(false); else fechar(); return true; }
+  if (viva === vistas.perfis && fazendoP && perfis().l.length) { abrirFeitio(null); return true; }
   return false;
 }
 var SETAS = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esquerda', ArrowRight: 'direita', 38: 'cima', 40: 'baixo', 37: 'esquerda', 39: 'direita' }, okDesde = 0;
