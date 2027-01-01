@@ -14,6 +14,7 @@ except Exception: cairosvg = None   # sem ela, só os logos em SVG ficam de fora
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from testar import testar_todos, HEVC, UA
 from logos import tratar
+import recorte
 from gratis import canais_gratis, chave as chave_nome, simples, SERVICOS
 from brasil import ABERTA, GRUPO_BR, PAGOS, ACENTOS, NOMES, PREFERIR, BERCO
 
@@ -86,6 +87,7 @@ def main():
         c = canais.get(s['channel'] or ''); t = c['name'] if c else (s['title'] or '')
         if c and (c['country'] == 'BR' or f"{s['channel']}@{s['feed']}" in do_brasil): br_nome.setdefault(chave_nome(t), c['id'])
         elif t: fora_nome.setdefault(chave_nome(t), 'outro' if c else 'und')
+    extras = json.load(open(f'{RAIZ}/scripts/logos-extra.json')) if os.path.exists(f'{RAIZ}/scripts/logos-extra.json') else {}          # logos achados nos sites das próprias emissoras
     gratis = canais_gratis(baixar, br_nome, fora_nome); novos_k = {simples(x['info'][n]): x['info']['k'] for x in gratis if not x['info']['id'] for n in ('n', 'o')}
     links = [dict(s, gratis=dict(k=novos_k[simples(s['title'])], so_link=1)) if not canais.get(s['channel'] or '') and simples(s['title'] or '') in novos_k else s for s in links]   # o mesmo canal que estava em 'Idioma não informado'
     links = [dict(channel=x['info']['id'], feed=None, title=x['info']['n'], url=x['u'], quality='720p', referrer=None, user_agent=None, gratis=x['info'], serv=x['serv']) for x in gratis if not x['info']['id'] or x['info']['id'] in canais] + links
@@ -146,7 +148,7 @@ def main():
         if not gr: gr = sorted({DE_PARA[x] for x in (c['categories'] if c else []) if x in DE_PARA}) or [GRUPOS.index('variedades')]
         if gra: gr = (gr if c else [GRUPOS.index(gra['g'])]) + [GRUPOS.index(x) for x in gra['s']]
         if cid in ABERTA: gr = [0] + [x for x in gr if x not in (0, 11)]
-        g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']) or (gra and gra['l']) or None)
+        g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']) or (gra and gra['l']) or None, logos=([extras[chave_nome(nome)]] if g['br'] and chave_nome(nome) in extras else []) + ((gra and gra['ls']) or []))
         if g['br'] and c and c['country'] != 'BR': g['id'] += '~BR'
         if variantes[cid] > 1 and not g['br']: g['id'] += '~' + '-'.join(g['idiomas'][:2])
         lista.append(g)
@@ -154,14 +156,18 @@ def main():
     # logos: só baixa o que ainda não foi preparado
     os.makedirs(f'{RAIZ}/logos', exist_ok=True); arq = f'{RAIZ}/logos/indice.json'
     indice = json.load(open(arq)) if os.path.exists(arq) else {}
-    faltam = [u for u in OrderedDict.fromkeys(g['logo'] for g in sorted(lista, key=lambda g: not g['br']) if g['logo']) if u not in indice]
+    faltam = [u for u in OrderedDict.fromkeys(u for g in sorted(lista, key=lambda g: not g['br']) for u in [g['logo'], *g['logos'][:3]] if u) if u not in indice]
     if len([g for g in lista if g['br']]) < 60 or len(lista) < 1000: sys.exit('Resultado pequeno demais, algo falhou. Nada muda no site.')
     print(len(faltam), 'logos novos'); faltam = faltam[:a.logos]
-    do_br = {g['logo'] for g in lista if g['br']}
+    do_br = {u for g in lista if g['br'] for u in [g['logo'], *g['logos'][:3]]}
     with ThreadPoolExecutor(24) as ex:
         for u, r in zip(faltam, ex.map(lambda u: preparar_logo(u, u in do_br), faltam)): indice[u] = r or 0
+    recorte.processar(indice)
+    # entre um logo recortado e um quadrado com foto, fica o recortado
+    for g in lista:
+        r = indice.get(g['logo']); o = next((u for u in g['logos'] if (indice.get(u) or [0, 9])[1] == 0), None) or (not r and next((u for u in g['logos'] if indice.get(u)), None))
+        if o and (not r or r[1] > 2): g['logo'] = o
     usados = {g['logo'] for g in lista}; indice = {u: r for u, r in indice.items() if u in usados}
-    json.dump(indice, open(arq, 'w'), separators=(',', ':'))
     vivos = {r[0] + '.webp' for r in indice.values() if r}
     for x in os.listdir(f'{RAIZ}/logos'):
         if x.endswith('.webp') and x not in vivos: os.remove(f'{RAIZ}/logos/{x}')
@@ -172,7 +178,10 @@ def main():
         melhor = estado(g['bons'][0]); d = dict(i=g['id'], n=g['nome'], g=g['gr'], u=[s['url'] for s in g['bons']])
         if melhor != 'ok': d['e'] = {'nativo': 1, 'bloq': 2, 'lento': 3, 'inseguro': 4, 'morto': 5}[melhor]
         r = indice.get(g['logo']) if g['logo'] else None
-        if r: d['l'] = r[0]; d.update(f=1) if r[1] else None
+        if r:
+            d['l'] = r[0]
+            if r[1]: d['f'] = r[1]
+            if len(r) > 2 and r[2]: d['k'] = r[2]
         if max(q(s) for s in g['bons']) >= 1080: d['q'] = 1
         hv = [i for i, s in enumerate(g['bons']) if s['url'] in HEVC]   # endereços em HEVC: nem todo computador toca
         if hv: d['h'] = 1 if len(hv) == len(g['bons']) else hv

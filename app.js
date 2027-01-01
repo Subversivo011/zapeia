@@ -102,18 +102,54 @@ function arrumar(l) { var p = [[], [], [], []]; l.forEach(function (c) { var s =
 var AVISOS = [null, ['Podem não abrir', 'Não responderam ao último teste, que é feito de fora do Brasil. Alguns só abrem no país deles.'],
   ['Abrem fora do Zapeia', 'Este navegador não toca estes canais aqui dentro. Um toque abre no lugar certo.'], ['Fora do ar', 'O endereço não funcionou no último teste. Se o canal voltar, ele sobe sozinho.']];
 /* devolve a lista em ordem e, para a tela, a mesma lista com os títulos de cada parte */
+/* rodapé das listas: nada some sem explicação */
+function foraDoAr(n) { return n > 0 ? '<p class="sumidos">' + (n === 1 ? '1 canal está fora do ar agora. Ele volta' : n.toLocaleString('pt-BR') + ' canais estão fora do ar agora. Cada um volta') + ' a aparecer sozinho quando o sinal voltar.</p>' : ''; }
+/* modo normal: some o que está fora do ar. O que só abre fora do Zapeia continua, e canal importado só some se falhou neste aparelho */
+function visivel(c) {
+  var s = guardado.sabe[c.i], d = guardado.dev[c.i], caiu = s && !s[1];
+  if (foraDaqui(c)) return !caiu && c.e !== 5;
+  if (c.m) return !caiu && !(d && d[1] === 0 && (!s || d[0] > s[0]));
+  return estaNoAr(c);
+}
+function quantos(l) { return l[4] !== undefined ? l[4] : l[2]; }
 function separar(l) {
   var p = [[], [], [], []], canais = [], tela = []; l.forEach(function (c) { p[secao(c)].push(c); });
   p.forEach(function (x, i) { if (!x.length) return; if (i) tela.push({ divisa: AVISOS[i], n: x.length }); canais = canais.concat(x); tela = tela.concat(x); });
   return { canais: canais, tela: tela };
 }
-function vivos(l) { return l.filter(function (c) { return c.e !== 5 || tocouAqui(c); }); }
+function vivos(l) { return l.filter(visivel); }
 function doGrupo(l, g) { return g < 0 ? l : l.filter(function (c) { return c.g.indexOf(g) >= 0; }); }
 
+/* ---------- ícones das categorias: desenhados para o Zapeia, com uma parte acesa em cada um ---------- */
+var ICONES = [
+  '<path d="m11 3.5 5 6 5-6"/><rect class="a" x="4" y="9.500" width="24" height="17" rx="4.500"/><rect x="4" y="9.500" width="24" height="17" rx="4.500"/><path d="M11 21.500v-2.500M16 21.500v-5M21 21.500v-7.500"/>',
+  '<path class="a" d="M9 11h7v6H9z"/><path d="M5 9a2.500 2.500 0 0 1 2.500-2.500h13A2.500 2.500 0 0 1 23 9v15.500a2.500 2.500 0 0 0 2.500 2.500h-17A3.500 3.500 0 0 1 5 23.500zM23 13h4.500v11.500a2.500 2.500 0 0 1-2 2.500M9 11h7v6H9zM9 21.500h10M19.200 12h.1M19.200 16h.1"/>',
+  '<path class="a" d="m16 10.800 5.100 3.700-2 6h-6.200l-2-6z"/><circle cx="16" cy="16" r="12"/><path d="m16 10.800 5.100 3.700-2 6h-6.200l-2-6zM16 4v6.800M21.100 14.500l6.300-2.100M19.100 20.500l3.900 5.200M12.900 20.500 9 25.700M10.900 14.500l-6.300-2.100"/>',
+  '<path class="a" d="M4.500 13.500h23V25a2.500 2.500 0 0 1-2.500 2.500H7A2.500 2.500 0 0 1 4.500 25z"/><path d="M4.500 13.500h23V25a2.500 2.500 0 0 1-2.500 2.500H7A2.500 2.500 0 0 1 4.500 25zM4.500 13.500l-.9-4.200a2 2 0 0 1 1.500-2.400l18.700-4a2 2 0 0 1 2.400 1.500l.9 4.100-22.600 5zM10.700 5.700l3 5.700M17.500 4.300l3 5.600"/><path d="m13.800 17.500 5.700 3-5.700 3z"/>',
+  '<circle class="a" cx="7.800" cy="8.800" r="4"/><circle class="a" cx="24.200" cy="8.800" r="4"/><ellipse class="a" cx="16" cy="21.300" rx="4.800" ry="3.700"/><path d="M11.300 7.600a10.800 10.800 0 0 1 9.400 0 4 4 0 1 1 5.300 5.300 10.800 10.800 0 1 1-20 0 4 4 0 1 1 5.300-5.300z"/><path d="M12 15.300v.2M20 15.300v.2M14.700 19.800h2.600L16 21.300zM16 21.300v1.200"/>',
+  '<circle class="a" cx="8.800" cy="24" r="3.800"/><circle class="a" cx="23.200" cy="21" r="3.800"/><circle cx="8.800" cy="24" r="3.800"/><circle cx="23.200" cy="21" r="3.800"/><path d="M12.600 24V8.200L27 5v16M12.600 13.400 27 10.200"/>',
+  '<path class="a" d="M10.300 19h11.400c-.6 3.200-2.800 5-5.700 5s-5.100-1.800-5.700-5z"/><path d="M5 6.500c3.300 1.300 7 2 11 2s7.700-.7 11-2V15c0 7-4.300 11.700-11 13.500C9.300 26.700 5 22 5 15zM9.600 14.400c1.200-1.300 3-1.300 4.200 0M18.200 14.400c1.200-1.300 3-1.300 4.200 0M10.300 19h11.400c-.6 3.200-2.800 5-5.700 5s-5.100-1.800-5.700-5z"/>',
+  '<path class="a" d="M16 9.300C13 7 8.700 6.200 4 6.600v17.600c4.700-.4 9 .4 12 2.700z"/><path d="M16 9.300C13 7 8.700 6.200 4 6.600v17.600c4.700-.4 9 .4 12 2.700 3-2.300 7.300-3.100 12-2.700V6.600c-4.700-.4-9 .4-12 2.700zM16 9.300v17.600M20.500 13c1.300-.4 2.600-.6 4-.7M20.500 18c1.300-.4 2.600-.6 4-.7"/>',
+  '<path class="a" d="M16 19C9.200 19.500 5 15.500 4.500 8 12 8 16 12 16 19z"/><path d="M16 19C9.200 19.500 5 15.500 4.500 8 12 8 16 12 16 19zM16 15c.2-6.300 4-10.200 11.500-10.500C27.700 11.800 23.500 15.500 16 15zM16 15v13M8.500 28h15"/>',
+  '<path class="a" d="M16 3c2.800 3.300 3.900 5.300 3.900 7.300a3.900 3.900 0 0 1-7.800 0C12.100 8.300 13.200 6.300 16 3z"/><path d="M16 3c2.800 3.300 3.900 5.300 3.900 7.300a3.900 3.900 0 0 1-7.800 0C12.100 8.300 13.200 6.300 16 3zM16 14.200V18M11.500 18h9v10.500h-9zM8 28.500h16M6 7.500l2 .9M26 7.500l-2 .9M5 13.500h2.200M27 13.500h-2.200"/>',
+  '<path class="a" d="M4 12.500 16 4.500l12 8z"/><path d="M4 12.500 16 4.500l12 8zM8 12.500V23M13.300 12.500V23M18.700 12.500V23M24 12.500V23M5.500 23h21M3.500 27.500h25"/>',
+  '<circle class="a" cx="16" cy="11" r="3.200"/><path d="M16 3.500a7.500 7.500 0 0 1 7.500 7.500c0 5-7.500 11.500-7.500 11.500S8.500 16 8.500 11A7.500 7.500 0 0 1 16 3.500z"/><circle cx="16" cy="11" r="3.200"/><path d="M8.300 18.300 4 19.700V28l7.800-2.300L20 28l8-2.300v-8.200l-4.200 1"/>'
+];
+var ICONES2 = { fav: '<path class="a" d="m16 5 3.400 6.900 7.600 1.100-5.500 5.400 1.300 7.600-6.800-3.600L9.200 26l1.300-7.600L5 13l7.600-1.100z"/><path d="m16 5 3.400 6.900 7.600 1.100-5.500 5.400 1.300 7.600-6.800-3.600L9.200 26l1.300-7.600L5 13l7.600-1.100z"/>', todos: '<rect class="a" x="5" y="5" width="9.500" height="9.500" rx="3"/><rect class="a" x="17.500" y="17.500" width="9.500" height="9.500" rx="3"/><rect x="5" y="5" width="9.500" height="9.500" rx="3"/><rect x="17.500" y="5" width="9.500" height="9.500" rx="3"/><rect x="5" y="17.500" width="9.500" height="9.500" rx="3"/><rect x="17.500" y="17.500" width="9.500" height="9.500" rx="3"/>', mundo: '<ellipse class="a" cx="16" cy="16" rx="5.200" ry="12"/><circle cx="16" cy="16" r="12"/><ellipse cx="16" cy="16" rx="5.200" ry="12"/><path d="M4.800 12h22.400M4.800 20h22.400"/>', visto: '<path class="a" d="M16 16V9a7 7 0 0 1 7 7z"/><path d="M5.200 13A11.200 11.200 0 1 1 5 18M5 7.500V13h5.500M16 9.500V16l4.500 2.700"/>', meus: '<path class="a" d="M5 20h22v4.500a2.500 2.500 0 0 1-2.500 2.500h-17A2.500 2.500 0 0 1 5 24.500z"/><path d="M16 5v13M10.500 12.800 16 18.300l5.500-5.500M5 18.500v6A2.500 2.500 0 0 0 7.500 27h17a2.500 2.500 0 0 0 2.500-2.500v-6"/>', tvs: '<rect class="a" x="3.500" y="6.500" width="19" height="13" rx="3"/><rect x="3.500" y="6.500" width="19" height="13" rx="3"/><path d="M26 11h.5a2.500 2.500 0 0 1 2.500 2.500V21a3.500 3.500 0 0 1-3.500 3.500H13M9.500 24.500h-1"/>' };
+function icone(k) { var d = typeof k === 'number' ? ICONES[k] : ICONES2[k]; return d ? '<svg class="ic" viewBox="0 0 32 32" aria-hidden="true">' + d + '</svg>' : ''; }
+/* marcas dos serviços grátis, com a imagem oficial de cada uma */
+var MARCAS = { 12: ['samsung.svg', '#0c3a5c,#120c1e'], 13: ['lg.png', '#6b1420,#1c0a14'], 14: ['tcl.svg', '#5a1712,#190b12'], 15: ['pluto.png', '#4a4400,#14120c'], 16: ['soul.png', '#2b5468,#10161f'] };
+function marcaDoServico(i) { return MARCAS[i] ? '<img src="marcas/' + MARCAS[i][0] + '" alt="" decoding="async">' : ''; }
+function fundoDaMarca(i) { return MARCAS[i] ? ' style="--a:' + MARCAS[i][1].split(',')[0] + ';--b:' + MARCAS[i][1].split(',')[1] + '"' : ''; }
+
 /* ---------- desenho dos canais ---------- */
+/* c.f: nada = logo recortado no escuro | 2 recortado na própria cor | 3 arte que cobre o bloco | 4 arte larga */
+function fundoDe(c) { return c.l ? c.f === 1 ? ' placa' : c.f === 2 ? ' chapa' : c.f ? ' arteira' + (c.f === 4 ? ' larga' : '') : '' : c.lg ? ' solto' : ' sologo'; }
+function corDe(c) { if (c.k) return '#' + c.k; if (c.l || c.lg) return '#1d0d40'; var t = TONS[temaDe(c)]; return t ? t.split(',')[0] : '#6328cf'; }
+function estiloDe(c) { return ' style="--cor:' + corDe(c) + (c.f > 2 ? ';--logo:url(logos/' + c.l + '.webp)' : '') + '"'; }
 /* no celular as abas são menos: Brasil e Idiomas dividem uma, Favoritos e Importar dividem outra */
 var PAR_CANAIS = '<div class="par"><button data-vai="brasil" class="sim">Brasil</button><button data-vai="idiomas">Idiomas</button></div>', PAR_LISTA = '<div class="par"><button data-vai="favoritos" class="sim">Favoritos</button><button data-vai="importar">Importar</button></div>';
-function marca(c) { return c.l ? '<img src="logos/' + c.l + '.webp" alt="" decoding="async">' : c.lg ? '<img src="' + esc(c.lg) + '" data-nome="' + esc(c.n) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '<b>' + esc(c.n) + '</b>'; }
+function marca(c) { return c.l ? '<img src="logos/' + c.l + '.webp" alt="" decoding="async">' : c.lg ? '<img src="' + esc(c.lg) + '" data-nome="' + esc(c.n) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '<b>' + esc(c.n) + '</b>' + icone(temaDe(c)); }
 /* logo de fora que não carregou vira o nome do canal */
 document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.dataset.nome) { var b = document.createElement('b'); b.textContent = i.dataset.nome; if (i.parentNode) { i.parentNode.classList.remove('solto'); i.parentNode.replaceChild(b, i); } } }, true);
 var ESTRELA = '<i class="estrela"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg></i>';
@@ -121,19 +157,21 @@ function nota(c) { return c.p !== undefined ? (info.paises[c.p] || '') : ''; }
 function htmlCanal(c, comNota) {
   if (c.divisa) return '<div class="divisa"><h2>' + c.divisa[0] + ' <span>' + c.n.toLocaleString('pt-BR') + '</span></h2><p>' + c.divisa[1] + '</p></div>';
   return '<button class="canal' + (guardado.fav.indexOf(c.i) >= 0 ? ' fav' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' +
-    '<span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + marca(c) + ESTRELA + '</span>' +
-    '<span class="nome">' + esc(c.n) + '</span>' + (comNota && nota(c) ? '<span class="nota">' + bandeira(c.p) + esc(nota(c)) + '</span>' : '') + '</button>';
+    '<span class="vidro' + fundoDe(c) + '"' + estiloDe(c) + '>' + marca(c) + ESTRELA + '</span>' +
+    '<span class="nome">' + esc(c.n) + '</span>' + (comNota && nota(c) ? '<span class="nota">' + bandeira(c.p) + esc(nota(c)) + '</span>' : !c.o && passando(c) ? '<span class="nota">' + esc(passando(c).t) + '</span>' : '') + '</button>';
 }
 function htmlLingua(l) {
   var proprio = l[3] || l[1], ps = l[5] || [];
-  return '<button class="canal lingua" data-l="' + esc(l[0]) + '" aria-label="' + esc(l[1]) + ', ' + conta(l[2], 'canal', 'canais') + '"><span class="vidro">' + bandeira(ps[0], true) + '<i class="tom"></i>' + bandeiras(ps.slice(1), 4) +
-    '<b' + (proprio.length > 11 ? ' class="longa"' : '') + ' lang="' + esc(l[0]) + '">' + esc(proprio) + '</b></span><span class="nome">' + esc(l[1]) + '</span><span class="nota">' + conta(l[2], 'canal', 'canais') + '</span></button>';
+  return '<button class="canal lingua" data-l="' + esc(l[0]) + '" aria-label="' + esc(l[1]) + ', ' + conta(quantos(l), 'canal', 'canais') + '"><span class="vidro">' + bandeira(ps[0], true) + '<i class="tom"></i>' + bandeiras(ps.slice(1), 4) +
+    '<b' + (proprio.length > 11 ? ' class="longa"' : '') + ' lang="' + esc(l[0]) + '">' + esc(proprio) + '</b></span><span class="nome">' + esc(l[1]) + '</span><span class="nota">' + conta(quantos(l), 'canal', 'canais') + '</span></button>';
 }
 
 /* ---------- telas ---------- */
 var palco = $('#palco'), vistas = {}, viva = null, listas = {}, nLista = 0;
 /* serviços grátis das marcas de TV: um toque abre a aba Brasil só com eles */
-function htmlServico(i) { var n = doGrupo(brasil, i).length; return '<button class="canal lingua servico" data-br="' + i + '" aria-label="' + GRUPOS[i][1] + ', ' + conta(n, 'canal', 'canais') + '"><span class="vidro"><b>' + GRUPOS[i][1] + '</b></span><span class="nome">' + conta(n, 'canal', 'canais') + '</span></button>'; }
+function htmlServico(i) { var n = vivos(doGrupo(brasil, i)).length; return '<button class="canal servico" data-br="' + i + '" aria-label="' + GRUPOS[i][1] + ', ' + conta(n, 'canal', 'canais') + '"><span class="vidro"' + fundoDaMarca(i) + '>' + marcaDoServico(i) + '</span><span class="nome">' + GRUPOS[i][1] + '</span><span class="nota">' + conta(n, 'canal', 'canais') + '</span></button>'; }
+/* fileira de categorias: um toque abre a lista já filtrada */
+function htmlCategorias() { return '<section class="cats">' + GRUPOS.slice(0, TEMAS).map(function (g, i) { return vivos(doGrupo(brasil, i)).length ? '<button class="cat" data-br="' + i + '" style="--a:' + TONS[i].split(',')[0] + ';--b:' + TONS[i].split(',')[1] + '"><i>' + icone(i) + '</i><span>' + g[1].replace(' e variedades', '').replace(' e animes', '').replace(' e educação', '').replace('Canais públicos', 'Públicos').replace(' e natureza', '').replace(' e séries', '') + '</span></button>' : ''; }).join('') + '</section>'; }
 function guardarLista(titulo, canais) { var k = 'L' + (++nLista); listas[k] = { titulo: titulo, canais: canais }; return k; }
 function criarVista(nome) { var v = document.createElement('div'); v.className = 'vista'; v.dataset.vista = nome; palco.appendChild(v); vistas[nome] = v; return v; }
 function aparecer(alvo, raiz, fazer) {
@@ -172,24 +210,26 @@ function rolar(el, eixo, ate) { var o = { behavior: 'smooth' }; o[eixo] = ate; t
 function telaInicio() {
   if (cel) return telaInicioCel();
   pararPrevia(); var v = vistas.inicio || criarVista('inicio'), topo = v.scrollTop; v.innerHTML = '';
-  var rec = guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
+  var rec = vivos(guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean)), fav = vivos(guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean));
   var aberta = arrumar(vivos(doGrupo(brasil, 0))), c = rec[0] || aberta.filter(function (x) { return !x.e && !x.m; })[0] || brasil[0];
   if (c) {
     var capa = document.createElement('section'); capa.className = 'capa';
     capa.dataset.lista = guardarLista(rec[0] ? 'Vistos há pouco' : 'TV aberta', rec[0] ? rec.concat(aberta.filter(function (x) { return rec.indexOf(x) < 0; })) : aberta);
-    capa.innerHTML = '<div class="cena"><i class="luz"></i><div class="logo' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + marca(c) + '</div><video muted playsinline webkit-playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video><i class="veu"></i></div>' +
-      '<div class="dizer"><p class="vivo"><i></i>' + (rec[0] ? 'Continue assistindo' : 'Ao vivo agora') + '</p><h1' + (c.n.length > 16 ? ' class="longo"' : '') + '>' + esc(c.n) + '</h1>' +
+    capa.innerHTML = '<div class="cena"><i class="luz"></i><div class="logo' + fundoDe(c) + '"' + estiloDe(c) + '>' + marca(c) + '</div><video muted playsinline webkit-playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video><i class="veu"></i></div>' +
+      '<div class="dizer"><p class="vivo"><i></i>' + (rec[0] ? 'Continue assistindo' : 'Ao vivo agora') + '</p><h1' + (c.n.length > 16 ? ' class="longo"' : '') + '>' + esc(c.n) + '</h1>' + (!c.o && passando(c) ? '<p class="passando1">' + esc(passando(c).t) + andamento(passando(c)) + '<span>até ' + passando(c).ate + '</span></p>' : '') +
       '<button class="botao forte" data-i="' + esc(c.i) + '"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>Assistir</button>' +
       '<button class="botao leve" data-faz="tv"><svg viewBox="0 0 24 24"><path d="M4 5.500h16v11H4zM9 20h6"/></svg>Modo TV</button><button class="botao leve so" data-faz="surpresa" aria-label="Canal surpresa"><svg viewBox="0 0 24 24"><path d="M4 7h3.500l9 10H20M4 17h3.500l2.600-2.900M13.600 10l2.900-3H20M17.600 4.600 20 7l-2.400 2.400M17.600 14.600 20 17l-2.400 2.400"/></svg><span>Canal surpresa</span></button></div>';
     v.appendChild(capa); previa.canal = c;
   }
   if (rec.length > 1) prateleira(v, 'Vistos há pouco', rec);
   if (fav.length) prateleira(v, 'Favoritos', fav);
-  if (meus.length) prateleira(v, 'Seus canais', arrumar(meus));
+  if (vivos(meus).length) prateleira(v, 'Seus canais', arrumar(vivos(meus)));
   GRUPOS.slice(0, TEMAS).forEach(function (g, i) {
-    var l = arrumar(vivos(doGrupo(brasil, i))); if (l.length) prateleira(v, g[1], l, null, l.length > 40 ? '<button class="canal lingua" data-br="' + i + '"><span class="vidro"><b>Ver todos</b></span><span class="nome">' + conta(l.length, 'canal', 'canais') + '</span></button>' : '').classList.toggle('maior', !i);
-    if (!i && info.idiomas.length) prateleira(v, 'Canais em outros idiomas', info.idiomas.filter(function (x) { return x[0] !== 'und'; }).slice(0, 24), htmlLingua, '<button class="canal lingua" data-vai="idiomas"><span class="vidro"><b>Ver todos</b></span><span class="nome">Todos os idiomas</span></button>');
-    if (!i) { var sv = [12, 13, 14, 15, 16].filter(function (x) { return GRUPOS[x] && doGrupo(brasil, x).length; }); if (sv.length) prateleira(v, 'Canais grátis das TVs', sv, htmlServico); }
+    if (!i) v.insertAdjacentHTML('beforeend', htmlCategorias());
+    var l = arrumar(vivos(doGrupo(brasil, i))); if (i) l = l.filter(arte).concat(l.filter(function (c) { return !arte(c); })); if (l.length) prateleira(v, g[1], l, i ? htmlAgora : null, l.length > 40 ? '<button class="canal lingua" data-br="' + i + '"><span class="vidro"><b>Ver todos</b></span><span class="nome">' + conta(l.length, 'canal', 'canais') + '</span></button>' : '').classList.toggle('maior', !i);
+    if (l.length) $('h2', v.lastChild).insertAdjacentHTML('afterbegin', icone(i));
+    if (!i && info.idiomas.length) $('h2', prateleira(v, 'Canais em outros idiomas', info.idiomas.filter(function (x) { return x[0] !== 'und'; }).slice(0, 24), htmlLingua, '<button class="canal lingua" data-vai="idiomas"><span class="vidro"><b>Ver todos</b></span><span class="nome">Todos os idiomas</span></button>')).insertAdjacentHTML('afterbegin', icone('mundo'));
+    if (!i) { var sv = [12, 13, 14, 15, 16].filter(function (x) { return GRUPOS[x] && doGrupo(brasil, x).length; }); if (sv.length) $('h2', prateleira(v, 'Canais grátis das TVs', sv, htmlServico)).insertAdjacentHTML('afterbegin', icone('tvs')); }
   });
   var p = document.createElement('p'); p.className = 'credito';
   p.textContent = 'Canais do projeto iptv-org e dos serviços grátis das marcas de TV' + (info.atualizado ? ', atualizados em ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') : '') + '.'; v.appendChild(p);
@@ -197,15 +237,16 @@ function telaInicio() {
   if (!v._olha) { v._olha = true; v.addEventListener('scroll', function () { var longe = v.scrollTop > window.innerHeight * .5; if (longe !== v._longe) { v._longe = longe; if (longe) pararPrevia(); else previa(); } }, { passive: true }); }
 }
 function fichas(l, atual) {
-  var h = '<button class="ficha' + (atual < 0 ? ' sim' : '') + '" data-g="-1">Todos</button>';
-  GRUPOS.forEach(function (g, i) { if (doGrupo(l, i).length) h += '<button class="ficha' + (atual === i ? ' sim' : '') + '" data-g="' + i + '">' + g[1] + '</button>'; });
+  var h = '<button class="ficha' + (atual < 0 ? ' sim' : '') + '" data-g="-1">' + icone('todos') + 'Todos</button>';
+  GRUPOS.forEach(function (g, i) { if (doGrupo(l, i).length) h += '<button class="ficha' + (atual === i ? ' sim' : '') + '" data-g="' + i + '">' + (icone(i) || marcaDoServico(i)) + g[1] + '</button>'; });
   return h;
 }
+function telaBrasil() { telaLista('brasil', 'Brasil', conta(vivos(brasil).length, 'canal no ar agora.', 'canais no ar agora.'), brasil, false, ['BR']); }
 /* tela de lista com filtros: serve para o Brasil e para cada idioma */
 function telaLista(nome, titulo, sub, canais, volta, ps) {
-  var v = vistas[nome] || criarVista(nome), grupo = -1, pais = '';
+  var v = vistas[nome] || criarVista(nome), grupo = -1, pais = '', todos = canais; canais = vivos(todos); v._velha = false; v._canais = todos; v._ps = ps;
   v.innerHTML = '<div class="cabeca">' + (volta ? '<button class="volta" data-vai="idiomas"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg>Idiomas</button>' : '') +
-    '<h1>' + (nome === 'brasil' ? '<span class="so-pc">Brasil</span><span class="so-cel">Canais</span>' : esc(titulo)) + '</h1>' + (nome === 'brasil' ? PAR_CANAIS : '') + bandeiras(ps || [], window.innerWidth < 760 ? 9 : 14) + '<p>' + esc(sub) + '</p></div><div class="filtros"></div><div class="grade"></div>';
+    '<h1>' + (nome === 'brasil' ? '<span class="so-pc">Brasil</span><span class="so-cel">Canais</span>' : esc(titulo)) + '</h1>' + (nome === 'brasil' ? PAR_CANAIS : '') + bandeiras(ps || [], window.innerWidth < 760 ? 9 : 14) + '<p>' + esc(sub) + '</p></div><div class="filtros"></div><div class="grade"></div>' + foraDoAr(todos.length - canais.length);
   var paises = {}; canais.forEach(function (c) { if (c.p) paises[c.p] = (paises[c.p] || 0) + 1; });
   var chaves = Object.keys(paises).sort(function (a, b) { return paises[b] - paises[a]; });
   function pintar() {
@@ -231,8 +272,8 @@ function telaLista(nome, titulo, sub, canais, volta, ps) {
 }
 function telaIdiomas() {
   var v = vistas.idiomas || criarVista('idiomas');
-  v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Idiomas</span><span class="so-cel">Canais</span></h1>' + PAR_CANAIS.replace('" class="sim', '').replace('"idiomas', '"idiomas" class="sim') + '<p>' + conta(info.mundo || 0, 'canal', 'canais') + ' do resto do mundo, separados pela língua que se fala neles.</p></div><div class="grade larga"></div>';
-  encherGrade($('.grade', v), info.idiomas, htmlLingua, v);
+  v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Idiomas</span><span class="so-cel">Canais</span></h1>' + PAR_CANAIS.replace('" class="sim', '').replace('"idiomas', '"idiomas" class="sim') + '<p>' + conta(info.mundo_no_ar || info.mundo || 0, 'canal', 'canais') + ' do resto do mundo no ar, separados pela língua que se fala neles.</p></div><div class="grade larga"></div>';
+  encherGrade($('.grade', v), info.idiomas.filter(quantos), htmlLingua, v);
 }
 function telaIdioma(k) {
   if (vistas.idioma) { palco.removeChild(vistas.idioma); delete vistas.idioma; }
@@ -240,15 +281,15 @@ function telaIdioma(k) {
   v._k = k; v.innerHTML = '<div class="cabeca"><h1>' + esc(l[1]) + '</h1><p>Carregando os canais</p></div>';
   carregarMundo().then(function () {
     if (v !== vistas.idioma) return;
-    telaLista('idioma', l[1], conta(l[2], 'canal', 'canais') + (l[4] !== undefined ? ', ' + l[4].toLocaleString('pt-BR') + ' no ar no último teste.' : '.') + (k === 'por' ? ' Os brasileiros ficam na aba Brasil.' : ''), mundo.filter(function (c) { return c.o.indexOf(k) >= 0; }), true, l[5]);
+    telaLista('idioma', l[1], conta(vivos(mundo.filter(function (c) { return c.o.indexOf(k) >= 0; })).length, 'canal no ar agora.', 'canais no ar agora.') + (k === 'por' ? ' Os brasileiros ficam na aba Brasil.' : ''), mundo.filter(function (c) { return c.o.indexOf(k) >= 0; }), true, l[5]);
     if (corpo.classList.contains('teclado')) focar($('.grade .canal', v));
   }).catch(function () { v.innerHTML = '<div class="cabeca"><h1>' + esc(l[1]) + '</h1></div><div class="vazio"><strong>A lista não carregou.</strong>Confira a internet e tente de novo.<br><button class="botao leve" data-vai="idioma/' + esc(k) + '">Tentar de novo</button></div>'; });
 }
 function telaFavoritos() {
-  var v = vistas.favoritos || criarVista('favoritos'), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
-  v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Favoritos</span><span class="so-cel">Minha lista</span></h1>' + PAR_LISTA + '</div>' + (fav.length ? '<div class="grade"></div>' : '<div class="vazio"><strong>Nenhum canal por aqui ainda.</strong>' + (cel ? 'Segure o dedo em um canal para guardar, ou toque na estrela enquanto assiste.' : 'Toque na estrela enquanto assiste. Nas listas, segure o dedo no canal, segure OK no controle ou clique com o botão direito.') + '<br><button class="botao leve" data-vai="brasil">Ver canais do Brasil</button></div>');
+  var v = vistas.favoritos || criarVista('favoritos'), achei = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean), fav = vivos(achei);
+  v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Favoritos</span><span class="so-cel">Minha lista</span></h1>' + PAR_LISTA + '</div>' + (fav.length || achei.length ? '<div class="grade"></div>' + foraDoAr(achei.length - fav.length) : '<div class="vazio"><strong>Nenhum canal por aqui ainda.</strong>' + (cel ? 'Segure o dedo em um canal para guardar, ou toque na estrela enquanto assiste.' : 'Toque na estrela enquanto assiste. Nas listas, segure o dedo no canal, segure OK no controle ou clique com o botão direito.') + '<br><button class="botao leve" data-vai="brasil">Ver canais do Brasil</button></div>');
   if (fav.length) { var g = $('.grade', v); g.dataset.lista = guardarLista('Favoritos', fav); encherGrade(g, fav, function (c) { return htmlFicha(c, true); }, v); }
-  if (guardado.fav.length > fav.length) carregarMundo().then(function () { if (guardado.fav.some(function (i) { return porId[i] && fav.indexOf(porId[i]) < 0; })) telaFavoritos(); }).catch(function () {});
+  if (guardado.fav.length > achei.length) carregarMundo().then(function () { if (guardado.fav.some(function (i) { return porId[i] && achei.indexOf(porId[i]) < 0; })) telaFavoritos(); }).catch(function () {});
 }
 function telaBuscar() {
   if (vistas.buscar) return;
@@ -267,9 +308,9 @@ function telaBuscar() {
         return ps.every(function (p) { return (' ' + tudo).indexOf(' ' + p) >= 0 || (p.length > 2 && tudo.indexOf(p) >= 0); });
       }).map(function (c, i) { return [nota1(c), i, c]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
     };
-    var linguas = info.idiomas.filter(function (l) { return limpo(l[1]).indexOf(q) === 0 || limpo(l[3]).indexOf(q) === 0; }).slice(0, 6), l = achar(brasil).concat(achar(mundo));
+    var linguas = info.idiomas.filter(function (l) { return limpo(l[1]).indexOf(q) === 0 || limpo(l[3]).indexOf(q) === 0; }).slice(0, 6), tudoAchado = achar(brasil).concat(achar(mundo)), l = vivos(tudoAchado), caidos = tudoAchado.length - l.length;
     caixa.innerHTML = (linguas.length ? '<div class="grade larga"></div>' : '') + (l.length ? '<div class="grade canais"></div>' : '') +
-      (!l.length && !linguas.length ? '<div class="vazio"><strong>Nada com “' + esc(campo.value.trim()) + '”.</strong>Tente só uma parte do nome.</div>' : '');
+      (!l.length && !linguas.length ? '<div class="vazio"><strong>Nada com “' + esc(campo.value.trim()) + '”' + (caidos ? ' no ar agora' : '') + '.</strong>' + (caidos ? esc(tudoAchado.slice(0, 3).map(function (c) { return c.n; }).join(', ')) + (caidos > 1 ? ' estão fora do ar. Voltam' : ' está fora do ar. Volta') + ' a aparecer aqui quando o sinal voltar.' : 'Tente só uma parte do nome.') + '</div>' : '');
     if (linguas.length) encherGrade($('.larga', caixa), linguas, htmlLingua, v);
     if (l.length) { var g = $('.canais', caixa); g.dataset.lista = guardarLista('Busca: ' + campo.value.trim(), l); encherGrade(g, l, function (c) { return htmlFicha(c, true); }, v); }
   }
@@ -282,7 +323,7 @@ var achados = null, marcados = null, filtroMeus = -1, lugarMeus = null;   /* fil
 function refazerTelas() { ['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar'].forEach(function (k) { if (vistas[k]) { palco.removeChild(vistas[k]); delete vistas[k]; } }); }
 function mudouMeus() { meus.forEach(function (c) { delete c._t; delete c._b; }); recompor(); refazerTelas(); pintarNuvem(); pintarPonte(); pintarMeus(); return gravarMeus().catch(function () { recado('O navegador não deixou guardar os canais'); }); }
 function nomeLugar(o) { return o ? nomeIdioma(o[0]) : 'Brasil'; }
-function escolherGrupo(atualG, cb, auto) { escolher('Categoria', (auto ? [[-1, 'Automática']] : []).concat(GRUPOS.slice(0, TEMAS).map(function (g, i) { return [i, g[1]]; })), atualG, cb); }
+function escolherGrupo(atualG, cb, auto) { escolher('Categoria', (auto ? [[-1, 'Automática']] : []).concat(GRUPOS.slice(0, TEMAS).map(function (g, i) { return [i, g[1]]; })), atualG, cb, function (k) { return icone(k < 0 ? 'todos' : k); }); }
 function escolherLugar(atualO, cb, auto) { escolher('Mostrar em', (auto ? [['auto', 'Automático, cada um no seu idioma']] : []).concat([['', 'Brasil']]).concat(info.idiomas.filter(function (l) { return l[0] !== 'und'; }).map(function (l) { return [l[0], l[1]]; })), atualO ? atualO[0] : '', function (k) { cb(k ? [k] : undefined); }, function (k) { return k === 'auto' ? '' : k ? bandeira(bandeiraDoIdioma(k)) : bandeira('BR'); }); }
 function bandeiraDoIdioma(k) { for (var i = 0; i < info.idiomas.length; i++) if (info.idiomas[i][0] === k) return (info.idiomas[i][5] || [])[0]; }
 /* ---------- organizar: descobre a categoria e o idioma de cada canal importado. Só muda de lugar, nunca apaga ---------- */
@@ -587,7 +628,7 @@ function rota() {
     var id = h.slice(4);
     if (!vistas.inicio) mostrar('inicio');
     if (atual && atual.i === id) return modo('cheio');
-    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil).canais }); else { recado('Esse canal saiu da lista.'); ir('inicio'); } };
+    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(vivos(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil)).canais }); else { recado('Esse canal saiu da lista.'); ir('inicio'); } };
     if (porId[id]) achou(); else carregarMundo().then(achou, achou);
     return;
   }
@@ -600,7 +641,7 @@ var abrirGrupo = -1;   /* tema ou serviço que a aba Brasil deve abrir já filtr
 function mostrar(nome, extra) {
   if (['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar', 'importar'].indexOf(nome) < 0) nome = 'inicio';
   if (nome === 'inicio' && (!vistas.inicio || (sujo && (viva !== vistas.inicio || (viva.scrollTop < 10 && !corpo.classList.contains('teclado')))))) { telaInicio(); sujo = false; }
-  if (nome === 'brasil' && !vistas.brasil) telaLista('brasil', 'Brasil', conta(brasil.length, 'canal', 'canais') + (info.brasil_no_ar ? ', ' + info.brasil_no_ar.toLocaleString('pt-BR') + ' no ar no último teste.' : ' brasileiros.'), brasil, false, ['BR']);
+  if (nome === 'brasil' && !vistas.brasil) telaBrasil(); if (vistas[nome] && vistas[nome]._velha) renovar(vistas[nome]);
   if (nome === 'brasil' && abrirGrupo >= 0) { vistas.brasil._grupo(abrirGrupo); abrirGrupo = -1; }
   if (nome === 'idiomas' && !vistas.idiomas) telaIdiomas();
   if (nome === 'idioma' && (!vistas.idioma || vistas.idioma._k !== extra)) telaIdioma(extra);
@@ -639,7 +680,7 @@ function abrir(c, lista) {
 function sintonizar(c, lista) {
   pararPrevia();
   contexto = lista; atual = c; vez++; limpar();
-  var s = $('#sintonia'); $('.logo', s).innerHTML = marca(c); $('.logo', s).classList.toggle('placa', !!c.f); $('.logo', s).classList.toggle('solto', !!c.lg && !c.l); $('.aviso', s).textContent = 'Sintonizando'; $('.acoes', s).innerHTML = '';
+  var s = $('#sintonia'); $('.logo', s).innerHTML = marca(c); $('.logo', s).className = 'logo' + fundoDe(c); $('.logo', s).style.cssText = estiloDe(c).slice(8, -1); $('.aviso', s).textContent = 'Sintonizando'; $('.acoes', s).innerHTML = '';
   $('#controles h2').textContent = c.n; $('#mini .nome').innerHTML = esc(c.n) + (cel && !c.o && passando(c) ? '<em>' + esc(passando(c).t) + '</em>' : '');
   player.classList.remove('semsinal', 'parado', 'fora'); player.classList.add('sintonizando'); player.classList.toggle('favorito', guardado.fav.indexOf(c.i) >= 0);
   modo('cheio'); document.title = c.n + ' no Zapeia'; tvFaixa(); pintarPassagem();
@@ -726,10 +767,10 @@ function tentar(lista, k, minha) {
   function proxima(pular) { if (acabou || minha !== vez) return; acabou = true; if (url.slice(0, 5) === 'data:' && !tocou) { atalhoFalhou = true; if (guardado.atalho === undefined && (guardado.atalhoF = (guardado.atalhoF || 0) + 1) >= 6) guardado.atalho = 0; salvar(); } var j = k + 1; while (pular === true && j < lista.length && lista[j][0] === url) j++; if (Date.now() - tentar._desde > (tv ? 15000 : 26000)) j = lista.length; setTimeout(function () { tentar(lista, j, minha); }, 0); }
   function deuCerto() {
     if (tocou || minha !== vez) return; tocou = true; clearTimeout(relogio);
-    player.classList.remove('sintonizando', 'semsinal'); mostrarControles(); if (tv) tvTocou();
+    player.classList.remove('sintonizando', 'semsinal'); mostrarControles(); var sumido = !visivel(atual); if (tv) tvTocou(); else { delete guardado.quedas[atual.i]; delete guardado.dev[atual.i]; }
     if (/jmp2\.uk\/plu-/.test(url)) guardado.pluto = 1;
     if (apple && url.slice(0, 5) === 'data:') guardado.atalho = 1; else if (apple && atalhoFalhou && guardado.atalho !== 1 && guardado.ponte && url.indexOf(guardado.ponte.u) === 0) guardado.atalho = 0;
-    guardado.sabe[atual.i] = [Date.now(), 1, url, motor]; guardado.rec = [atual.i].concat(guardado.rec.filter(function (i) { return i !== atual.i; })).slice(0, 16); sujo = true; salvar();
+    guardado.sabe[atual.i] = [Date.now(), 1, url, motor]; guardado.rec = [atual.i].concat(guardado.rec.filter(function (i) { return i !== atual.i; })).slice(0, 16); sujo = true; salvar(); if (sumido) mudouNoAr(atual);
     vigiar(function () { if (minha === vez) { tentar(lista, k, minha); player.classList.add('sintonizando'); $('#sintonia .aviso').textContent = 'O sinal caiu. Reconectando'; } });
   }
   tentativa = { url: url, motor: motor };
@@ -794,8 +835,11 @@ function semSinal() {
   }
   var solto = atual.u.filter(function (u) { return u.slice(0, 5) === 'http:'; })[0];
   if (solto && location.protocol === 'https:' && !guardado.misto && guardado.atalho !== 1) return abrirFora(solto);
-  guardado.sabe[atual.i] = [Date.now(), 0]; sujo = true; salvar();
-  $$('.canal[data-i="' + atual.i.replace(/["\\]/g, '\\$&') + '"]').forEach(function (b) { b.classList.add('falhou'); });
+  /* sem internet nenhum canal leva a culpa */
+  var caiu = atual; temInternet().then(function (tem) {
+    if (!tem) { if (atual === caiu && player.classList.contains('semsinal')) $('#sintonia .aviso').textContent = 'Sem internet agora. Seus canais continuam aqui.'; return; }
+    guardado.sabe[caiu.i] = [Date.now(), 0]; guardado.quedas[caiu.i] = (guardado.quedas[caiu.i] || 0) + 1; salvar(); mudouNoAr(caiu);
+  });
   player.classList.remove('sintonizando'); player.classList.add('semsinal');
   $('#sintonia .aviso').textContent = atual.n + ' está sem sinal agora.' + (atual.e === 2 && atual.o ? ' Pode ser um canal liberado só em outro país.' : '');
   $('#sintonia .acoes').innerHTML = '<button class="botao forte" data-faz="proximo"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM17.500 6v12"/></svg>Próximo canal</button><button class="botao leve" data-faz="denovo">Tentar de novo</button>';
@@ -882,7 +926,7 @@ function pintarGuia() {
   if (chave === desenhado) return; desenhado = chave;
   var foco = trilho.contains(document.activeElement) ? document.activeElement.dataset.n : null, h = '';
   for (var i = a; i < b; i++) { var c = contexto.canais[i];
-    h += '<button class="linha' + (c === atual ? ' agora' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-n="' + i + '" style="top:' + i * alturaLinha + 'px' + (cel ? ';--cor:' + corDe(c) : '') + '"><span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="nome">' + esc(c.n) + (cel && !c.o && passando(c) ? '<em>' + esc(passando(c).t) + '</em>' : '') + '</span></button>'; }
+    h += '<button class="linha' + (c === atual ? ' agora' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-n="' + i + '" style="top:' + i * alturaLinha + 'px"><span class="vidro' + fundoDe(c) + '"' + estiloDe(c) + '>' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="nome">' + esc(c.n) + (cel && !c.o && passando(c) ? '<em>' + esc(passando(c).t) + '</em>' : '') + '</span></button>'; }
   trilho.innerHTML = h; if (foco !== null) { var f = $('[data-n="' + foco + '"]', trilho); if (f) f.focus(); }
 }
 rolo.addEventListener('scroll', function () { requestAnimationFrame(pintarGuia); }, { passive: true });
@@ -1091,19 +1135,18 @@ function arte(c) {
 }
 /* cada imagem chega já no tamanho em que aparece: as originais passam de 2 MB */
 function cena(a, w) { return a[0] === 'L' ? 'https://wsrv.nl/?url=tvpnlogopus.samsungcloud.tv/platform/image/contents/vc/00/LINEAR/' + encodeURIComponent(a.slice(1)) + '&w=' + w + '&output=webp&q=74' : 'https://images.pluto.tv/' + a.slice(1) + '?fm=webp&q=72&w=' + w; }
-function corDe(c) { var k = grade && grade.k && grade.k[c.i]; return k ? '#' + k : '#6328cf'; }
 function imgArte(c, a, w) { return '<img class="arte" data-arte="' + esc(c.i) + '" src="' + esc(cena(a, w)) + '" alt="" decoding="async" loading="lazy">'; }
 document.addEventListener('error', function (e) { var i = e.target; if (!i || i.tagName !== 'IMG' || !i.dataset.arte || !i.parentNode) return; var c = porId[i.dataset.arte], b = i.closest('button'), p = i.parentNode; if (i.classList.contains('fundo') || !c || !b) return p.removeChild(i); b.classList.add('logo'); p.innerHTML = marca(c); }, true);
 function classesDe(c) { return (guardado.fav.indexOf(c.i) >= 0 ? ' fav' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : ''); }
 function andamento(p) { return '<i class="anda"><i style="width:' + p.feito.toFixed(0) + '%"></i></i>'; }
-function quadro(c) { return '<span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '" style="--cor:' + corDe(c) + '">' + marca(c) + '</span>'; }
+function quadro(c) { return '<span class="vidro' + fundoDe(c) + '"' + estiloDe(c) + '>' + marca(c) + '</span>'; }
 
 /* ícone: o canal como botão, cor do próprio logo */
 function htmlIcone(c) { return '<button class="canal icone' + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' + quadro(c) + '<span class="nome">' + esc(c.n) + '</span></button>'; }
 /* bloco: o programa de agora; sem imagem, o logo */
 function htmlAgora(c) {
   var a = arte(c), p = passando(c), f = a ? { L: 'deitada', P: 'poster', Q: 'quadrada' }[a[0]] : 'logo', t = p ? p.t : c.n;
-  return '<button class="canal passa ' + f + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(p ? p.t + ', em ' + c.n : c.n) + '"><span class="vidro' + (a ? '' : (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '')) + '" style="--cor:' + corDe(c) + '">' + (a ? imgArte(c, a, f === 'deitada' ? 520 : f === 'poster' ? 300 : 340) : marca(c)) + (p ? andamento(p) : '') + '</span><span class="nome">' + esc(t) + '</span><span class="nota">' + esc(p ? c.n : GRUPOS[temaDe(c)][1]) + '</span></button>';
+  return '<button class="canal passa ' + f + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(p ? p.t + ', em ' + c.n : c.n) + '"><span class="vidro' + (a ? '' : fundoDe(c)) + '"' + estiloDe(c) + '>' + (a ? imgArte(c, a, f === 'deitada' ? 520 : f === 'poster' ? 300 : 340) : marca(c)) + (p ? andamento(p) : '') + '</span><span class="nome">' + esc(t) + '</span><span class="nota">' + esc(p ? c.n : GRUPOS[temaDe(c)][1]) + '</span></button>';
 }
 /* linha das listas: logo, nome, o que passa e quanto já passou */
 function htmlLinha(c, comNota) {
@@ -1111,13 +1154,13 @@ function htmlLinha(c, comNota) {
   return '<button class="canal lin2' + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' + quadro(c) + '<span class="txt"><span class="nome">' + esc(c.n) + '</span>' + (s ? '<span class="nota">' + s + '</span>' : '') + (p ? andamento(p) : '') + '</span>' + (k ? '<span class="k">' + k + '</span>' : '') + ESTRELA + '</button>';
 }
 function htmlFicha(c, comNota) { return cel ? htmlLinha(c, comNota) : htmlCanal(c, comNota); }
-function htmlBola(l) { return '<button class="canal bola" data-l="' + esc(l[0]) + '" aria-label="' + esc(l[1]) + ', ' + conta(l[2], 'canal', 'canais') + '"><span class="vidro">' + (bandeira((l[5] || [])[0], true) || '<b>' + esc(l[1].slice(0, 2)) + '</b>') + '</span><span class="nome">' + esc(l[1]) + '</span></button>'; }
+function htmlBola(l) { return '<button class="canal bola" data-l="' + esc(l[0]) + '" aria-label="' + esc(l[1]) + ', ' + conta(quantos(l), 'canal', 'canais') + '"><span class="vidro">' + (bandeira((l[5] || [])[0], true) || '<b>' + esc(l[1].slice(0, 2)) + '</b>') + '</span><span class="nome">' + esc(l[1]) + '</span></button>'; }
 var TONS = ['#8b45ff,#4a1aa0', '#b0397f,#4a1470', '#2f6be0,#25127a', '#7a2ff5,#2c1160', '#ff6fae,#6328cf', '#a873ff,#4b1fb0', '#d0488f,#5a1a8f', '#3f8f9a,#26136b', '#3f9a6a,#1f1358', '#c08a3a,#4a1a78', '#5a62e8,#231066', '#8f5cff,#1c0a42'];
 /* busca vazia no celular: as categorias, cada uma com a cena de algo que está passando nela */
 function htmlExplorar() {
   var usado = {}; return '<div class="explorar">' + GRUPOS.slice(0, TEMAS).map(function (g, i) {
     var c = brasil.filter(function (x) { return temaDe(x) === i && arte(x) && !usado[arte(x)] && estaNoAr(x); })[0], a = c && arte(c); if (a) usado[a] = 1;
-    return '<button data-br="' + i + '" style="--a:' + TONS[i].split(',')[0] + ';--b:' + TONS[i].split(',')[1] + '">' + (a ? '<img class="fundo" data-arte="' + esc(c.i) + '" src="' + esc(cena(a, 300)) + '" alt="" loading="lazy" decoding="async">' : '') + '<b>' + g[1] + '</b></button>';
+    return '<button data-br="' + i + '" style="--a:' + TONS[i].split(',')[0] + ';--b:' + TONS[i].split(',')[1] + '">' + (a ? '<img class="fundo" data-arte="' + esc(c.i) + '" src="' + esc(cena(a, 300)) + '" alt="" loading="lazy" decoding="async">' : '') + icone(i) + '<b>' + g[1] + '</b></button>';
   }).join('') + '</div>';
 }
 function agoraHora() { return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
@@ -1147,21 +1190,22 @@ function telaInicioCel() {
   function porTema(t) { return noAr.filter(function (c) { return c.g.indexOf(t) >= 0; }); }
   function comArte(l) { var a = l.filter(arte), b = l.filter(function (c) { return !arte(c); }); return a.concat(b); }
   function estante(titulo, l, html, g, classe) {
-    if (!l.length) return; var e = prateleira(v, titulo, l, html), h = $('h2', e); if (classe) e.classList.add(classe);
-    if (g !== undefined) h.innerHTML = '<button data-' + (g === 'idiomas' || g === 'favoritos' || g === 'importar' ? 'vai' : 'br') + '="' + g + '">' + esc(titulo) + '<svg viewBox="0 0 24 24"><path d="m9.500 5 7 7-7 7"/></svg></button>';
+    if (!l.length) return; var e = prateleira(v, titulo, l, html), h = $('h2', e); if (classe) e.classList.add(classe); var ico = icone(typeof g === 'number' ? g : { 'Vistos há pouco': 'visto', 'Minha lista': 'fav', 'Do resto do mundo': 'mundo', 'Seus canais': 'meus' }[titulo]);
+    if (g !== undefined) h.innerHTML = '<button data-' + (g === 'idiomas' || g === 'favoritos' || g === 'importar' ? 'vai' : 'br') + '="' + g + '">' + ico + esc(titulo) + '<svg class="vai" viewBox="0 0 24 24"><path d="m9.500 5 7 7-7 7"/></svg></button>'; else h.insertAdjacentHTML('afterbegin', ico);
     return e;
   }
-  var rec = guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
+  v.insertAdjacentHTML('beforeend', htmlCategorias());
+  var rec = vivos(guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean)), fav = vivos(guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean));
   if (rec.length > 2) estante('Vistos há pouco', rec, htmlIcone); if (fav.length) estante('Minha lista', fav, htmlIcone, 'favoritos');
   estante('TV aberta', porTema(0), htmlIcone, 0, 'duas'); dica(v);
   var fs = porTema(3), po = fs.filter(function (c) { return arte(c)[0] === 'P'; }), resto = fs.filter(function (c) { return po.indexOf(c) < 0; });
   estante('Filmes', po, htmlAgora, 3, 'cartazes'); estante('Séries e novelas', comArte(resto), htmlAgora, 3);
   [[2, 'Esportes'], [1, 'Notícias'], [4, 'Infantil e animes'], [6, 'Entretenimento']].forEach(function (x) { estante(x[1], comArte(porTema(x[0])), htmlAgora, x[0]); });
   if (info.idiomas.length) estante('Do resto do mundo', info.idiomas.filter(function (x) { return x[0] !== 'und'; }).slice(0, 24), htmlBola, 'idiomas');
-  if (meus.length) estante('Seus canais', arrumar(meus), htmlIcone, 'importar', meus.length > 8 ? 'duas' : '');
+  estante('Seus canais', arrumar(vivos(meus)), htmlIcone, 'importar', vivos(meus).length > 8 ? 'duas' : '');
   [[5, 'Música'], [7, 'Cultura e documentários'], [8, 'Agro e natureza'], [9, 'Religiosos'], [10, 'Canais públicos'], [11, 'Regionais']].forEach(function (x) { estante(x[1], comArte(porTema(x[0])), x[0] > 8 ? htmlIcone : htmlAgora, x[0], x[0] === 11 ? 'duas' : ''); });
   var sv = [12, 13, 14, 15, 16].filter(function (x) { return GRUPOS[x] && doGrupo(brasil, x).length; });
-  if (sv.length) { var q = document.createElement('section'); q.className = 'servicos'; q.innerHTML = '<h2>Canais grátis das TVs</h2><div>' + sv.map(function (i) { return '<button data-br="' + i + '">' + GRUPOS[i][1] + '<em>' + doGrupo(brasil, i).length + '</em></button>'; }).join('') + '</div>'; v.appendChild(q); }
+  if (sv.length) { var q = document.createElement('section'); q.className = 'servicos'; q.innerHTML = '<h2>' + icone('tvs') + 'Canais grátis das TVs</h2><div>' + sv.map(function (i) { return '<button data-br="' + i + '"' + fundoDaMarca(i) + '>' + marcaDoServico(i) + '<span><b>' + GRUPOS[i][1] + '</b>' + conta(vivos(doGrupo(brasil, i)).length, 'canal', 'canais') + '</span></button>'; }).join('') + '</div>'; v.appendChild(q); }
   var p = document.createElement('p'); p.className = 'credito'; p.textContent = 'Canais do projeto iptv-org e dos serviços grátis das marcas de TV. Programação e imagens: Samsung TV Plus e Pluto TV.'; v.appendChild(p);
   v.scrollTop = topo; ativar(vi, d, v);
   if (!v._olha) { v._olha = true; v.addEventListener('scroll', function () { var longe = v.scrollTop > 260; if (longe !== v._longe) { v._longe = longe; if (longe) pararPrevia(); else previa(); } }, { passive: true }); }
@@ -1254,14 +1298,13 @@ function relistar() {
 }
 function ligarTV() {
   var c = atual && !atual.o ? atual : porId[guardado.tvc]; pararPrevia();
-  tv = { num: {}, lista: [], contexto: { titulo: 'Modo TV', canais: [] }, sentido: 1, seguidas: 0, fila: [], guia: false, tema: 0, temas: [], sel: 0, col: 1, digitado: '', conferindo: 0, emCurso: {} };
+  tv = { num: {}, lista: [], contexto: { titulo: 'Modo TV', canais: [] }, sentido: 1, seguidas: 0, fila: [], guia: false, tema: 0, temas: [], sel: 0, col: 1, digitado: '' };
   if (!caixaTV) montarTV();
   player.classList.add('tv'); player.hidden = false; player.classList.remove('mini', 'guiado'); corpo.classList.remove('min');
   relistar(); tvMedir();
   if (!c || tv.lista.indexOf(c) < 0) c = tv.lista[0];
   sintonizar(c, tv.contexto);
   tv.relogio = setInterval(function () { tvFaixa(); if (tv.guia) tvLinhas(); }, 30000);
-  tv.ronda = setInterval(tvRonda, 4000);
   tv.dados = setInterval(function () { Promise.all([carregarGrade(true), buscarCanais().catch(function () {})]).then(function () { if (!tv) return; if (atual) atual = porId[atual.i] || atual; relistar(); }); }, 36e5);
   if (!grade) (carregarGrade() || Promise.resolve()).then(relistar);
 }
@@ -1269,7 +1312,7 @@ function entrarTV() {
   if (tv) return; player._veio = true; enderecar('#tv', true); ligarTV(); tvCheia();
 }
 function desligarTV() {
-  if (!tv) return; clearInterval(tv.relogio); clearInterval(tv.ronda); clearInterval(tv.dados); clearTimeout(tv.tNum); clearTimeout(tv.tRede); clearTimeout(tv.tNota); clearTimeout(tv.tTema);
+  if (!tv) return; clearInterval(tv.relogio); clearInterval(tv.dados); clearTimeout(tv.tNum); clearTimeout(tv.tRede); clearTimeout(tv.tNota); clearTimeout(tv.tTema);
   tv = null; player.classList.remove('tv', 'comguia', 'deitado', 'estreita'); player.style.width = player.style.height = ''; $('.numero', caixaTV).hidden = $('.nota', caixaTV).hidden = true; sairDaTelaCheia(); desligar();
 }
 /* a página inteira, e não só o player: em tela cheia o navegador não deixa o player girar */
@@ -1301,7 +1344,7 @@ function tvConfirma() {
   clearTimeout(tv.tNum); var n = +tv.digitado, l = tv.lista; tv.digitado = ''; $('.numero', caixaTV).hidden = true; if (!n) return;
   tvIr(l.filter(function (x) { return tv.num[x.i] >= n; })[0] || l[l.length - 1]);
 }
-function tvTocou() { tv.seguidas = 0; tv.fila = []; tv.tocou = atual.i; delete guardado.quedas[atual.i]; if (guardado.dev[atual.i]) delete guardado.dev[atual.i]; guardado.tvc = atual.i; salvar(); setTimeout(tvRonda, 1200); }
+function tvTocou() { tv.seguidas = 0; tv.fila = []; tv.tocou = atual.i; delete guardado.quedas[atual.i]; if (guardado.dev[atual.i]) delete guardado.dev[atual.i]; guardado.tvc = atual.i; salvar(); setTimeout(rondar, 1200); }
 function temInternet() {
   if (navigator.onLine === false) return Promise.resolve(false);
   return noMaximo(fetch('icones/icone.svg?' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; }), 6000, false);
@@ -1342,32 +1385,48 @@ function sondar(c) {
   }
   return Promise.resolve(um(0)).then(function (x) { return [x, x === 1 ? bom : '']; });
 }
-/* quem caiu espera cada vez mais antes de ganhar outra chance: 20 min, 1 h, 3 h, 9 h, 1 dia */
-function tvProximoATestar() {
-  var agora = Date.now(), H = 36e5, k = tv.lista.indexOf(atual), i, c, n = tv.lista.length;
-  function velho(x, h) { var d = guardado.dev[x.i]; return !tv.emCurso[x.i] && (!d || agora - d[0] > h * H); }
-  for (i = 1; i <= 4 && k >= 0; i++) { c = tv.lista[(k + i) % n]; if (velho(c, .5)) return c; if (i < 3) { c = tv.lista[(k - i + n) % n]; if (velho(c, .5)) return c; } }
-  var sumidos = [], resto = [];
-  brasil.forEach(function (x) {
-    if (x === atual || tv.emCurso[x.i] || foraDaqui(x)) return; var s = guardado.sabe[x.i];
+/* quem caiu espera cada vez mais antes de ganhar outra chance: 20 min, 1 h, 3 h, 9 h, 1 dia.
+   No Modo TV confere primeiro os vizinhos do canal e depois todos; no modo normal, os que sumiram e os que a pessoa mais usa */
+var ronda = { n: 0, curso: {} };
+function proximoATestar() {
+  var agora = Date.now(), H = 36e5, i, c, vistos = {}, sumidos = [], resto = [];
+  function velho(x, h) { var d = guardado.dev[x.i]; return !ronda.curso[x.i] && (!d || agora - d[0] > h * H); }
+  if (tv) { var k = tv.lista.indexOf(atual), n = tv.lista.length; for (i = 1; i <= 4 && k >= 0; i++) { c = tv.lista[(k + i) % n]; if (velho(c, .5)) return c; if (i < 3) { c = tv.lista[(k - i + n) % n]; if (velho(c, .5)) return c; } } }
+  function olhar(x) {
+    if (!x || vistos[x.i] || x === atual || ronda.curso[x.i] || foraDaqui(x)) return; vistos[x.i] = 1; var s = guardado.sabe[x.i];
     if (s && !s[1]) { if (agora - s[0] > [.33, 1, 3, 9, 24][Math.min(4, (guardado.quedas[x.i] || 1) - 1)] * H && velho(x, 1)) sumidos.push(x); }
-    else if (!estaNoAr(x)) { if (velho(x, 1)) sumidos.push(x); } else if (velho(x, 12)) resto.push(x);
-  });
-  return sumidos[0] || resto[0];
+    else if (!visivel(x)) { if (velho(x, x.o ? 12 : 1)) sumidos.push(x); } else if (tv && velho(x, 12)) resto.push(x);
+  }
+  brasil.forEach(olhar); if (sumidos.length) return sumidos[0]; if (tv) return resto[0];
+  Object.keys(guardado.sabe).forEach(function (id) { if (!guardado.sabe[id][1]) olhar(porId[id]); });
+  if (viva && viva === vistas.idioma && viva._canais) viva._canais.forEach(olhar);
+  if (sumidos.length) return sumidos[0];
+  var meus1 = guardado.fav.slice(0, 30).concat(guardado.rec).map(function (id) { return porId[id]; }).concat(doGrupo(brasil, 0));
+  return meus1.filter(function (x) { return x && x !== atual && !foraDaqui(x) && visivel(x) && velho(x, 6); })[0];
 }
-function tvRonda() {
-  if (!tv || !atual || tv.conferindo >= (naTV ? 1 : 2) || document.hidden || navigator.onLine === false || player.classList.contains('sintonizando')) return;
-  var c = tvProximoATestar(); if (!c) return; var id = c.i, antes = estaNoAr(c); tv.conferindo++; tv.emCurso[id] = 1;
+function rondar() {
+  if (!brasil.length || ronda.n >= (naTV ? 1 : viva && viva === vistas.idioma ? 4 : 2) || document.hidden || navigator.onLine === false || (!player.hidden && player.classList.contains('sintonizando'))) return;
+  var c = proximoATestar(); if (!c) return; var id = c.i, antes = visivel(c), antesTV = estaNoAr(c); ronda.n++; ronda.curso[id] = 1;
   sondar(c).then(function (r) {
-    var x = r[0];
-    if (!tv) return; tv.conferindo--; delete tv.emCurso[id]; var s = guardado.sabe[id];
+    var x = r[0]; ronda.n--; delete ronda.curso[id]; var s = guardado.sabe[id]; c = porId[id] || c;
     guardado.dev[id] = x === 1 && r[1] !== c.u[0] ? [Date.now(), x, r[1]] : [Date.now(), x];
     /* o aparelho não conseguiu perguntar: vale o teste do robô, se for mais novo que a falha */
     if (s && !s[1] && (x === 1 || (x === 2 && !(c.e > 1) && Date.parse((info.atualizado || '').replace('Z', ':00Z')) > s[0]))) delete guardado.sabe[id];
-    salvar(); if (estaNoAr(c) !== antes) { sujo = true; relistar(); } setTimeout(tvRonda, naTV ? 700 : 150);
+    salvar(); if (visivel(c) !== antes || estaNoAr(c) !== antesTV) mudouNoAr(c); setTimeout(rondar, naTV ? 700 : 150);
   });
-  setTimeout(tvRonda, 60);
+  setTimeout(rondar, 60);
 }
+setInterval(rondar, 4000);
+(function () { var t = Date.now() - 4 * 864e5; Object.keys(guardado.dev).forEach(function (k) { if (guardado.dev[k][0] < t) delete guardado.dev[k]; }); })();
+/* um canal caiu ou voltou: as listas acompanham sem tirar a pessoa do lugar */
+var tMudou;
+function mudouNoAr(c) {
+  sujo = true; ['brasil', 'idioma'].forEach(function (k) { if (vistas[k]) vistas[k]._velha = true; }); if (tv) return relistar();
+  if (!visivel(c) && viva !== vistas.importar) $$('.canal[data-i="' + c.i.replace(/["\\]/g, '\\$&') + '"],.cartao[data-i="' + c.i.replace(/["\\]/g, '\\$&') + '"]:not(.ativa)').forEach(function (b) { if (b.parentNode) b.parentNode.removeChild(b); });
+  clearTimeout(tMudou); tMudou = setTimeout(function () { if (!viva || tv || viva.scrollTop > 10 || (corpo.classList.contains('teclado') && player.hidden)) return; if (viva === vistas.inicio && cel && !$('.cartao.passando')) { telaInicio(); sujo = false; } else if (viva === vistas.favoritos) telaFavoritos(); else if (viva._velha) renovar(viva); }, 5000);
+}
+/* refaz a lista com a mesma categoria, o mesmo país e na mesma altura */
+function renovar(v) { var e = v._estado && v._estado(), t = v.scrollTop; if (v === vistas.brasil) { telaBrasil(); } else if (v === vistas.idioma && v._k) { var k = v._k; telaLista('idioma', $('h1', v).textContent, conta(vivos(v._canais).length, 'canal no ar agora.', 'canais no ar agora.'), v._canais, true, v._ps); vistas.idioma._k = k; } if (v._estado && e) v._estado(e); v.scrollTop = t; }
 
 /* ---------- Modo TV: o que aparece por cima da imagem ---------- */
 function montarTV() {
@@ -1393,7 +1452,7 @@ function passando(c) {
   if (k < 0 || !p[k + 1] || limpo(p[k + 1]) === limpo(c.n)) return null; var fim = p[k + 2];
   return { t: p[k + 1], de: horas(p[k]), ate: fim === undefined ? '' : horas(fim), feito: fim === undefined ? 0 : Math.max(2, Math.min(100, (m - p[k]) / (fim - p[k]) * 100)), dep: p[k + 3] || '' };
 }
-function placaDe(c) { return '<span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span>'; }
+function placaDe(c) { return '<span class="vidro' + fundoDe(c) + '"' + estiloDe(c) + '>' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span>'; }
 function textoDe(c) {
   var p = passando(c); if (!p) return '<p class="passa">' + esc(c.n) + '</p><p class="canal2">' + esc(GRUPOS[temaDe(c)][1]) + '</p>';
   return '<p class="passa">' + esc(p.t) + '</p><p class="canal2">' + esc(c.n) + '</p><p class="tempo">' + p.de + '<i><i style="width:' + p.feito.toFixed(0) + '%"></i></i>' + p.ate + (p.dep ? '<span>A seguir: ' + esc(p.dep) + '</span>' : '') + '</p>';
@@ -1413,7 +1472,7 @@ function tvGuia(abre) {
 function tvTemas(fica) {
   var noSel = fica && tv.linhas[tv.sel]; tv.temas = (tvDoTema(-1).length ? [-1] : []); for (var t = 0; t < TEMAS; t++) if (tvDoTema(t).length) tv.temas.push(t);
   if (tv.temas.indexOf(tv.tema) < 0) tv.tema = tv.temas[0];
-  $('.temas', caixaTV).innerHTML = tv.temas.map(function (t) { return '<button data-tvt="' + t + '">' + (t < 0 ? 'Favoritos' : esc(GRUPOS[t][1])) + '</button>'; }).join('');
+  $('.temas', caixaTV).innerHTML = tv.temas.map(function (t) { return '<button data-tvt="' + t + '">' + icone(t < 0 ? 'fav' : t) + (t < 0 ? 'Favoritos' : esc(GRUPOS[t][1])) + '</button>'; }).join('');
   tvLinhas(); if (fica) { for (t = 0; noSel && t < tv.linhas.length; t++) if (tv.linhas[t].i === noSel.i) { tv.sel = t; break; } tvMarcar(tv.sel, tv.col, true); }
 }
 function tvLinhas() {
@@ -1512,7 +1571,7 @@ function buscarVersao() {
 }
 function atualizar() {
   if (atualizando) return Promise.resolve(); atualizando = true; var ini = Date.now(), falhou = false, novos = -1, versao = false;
-  return noMaximo(Promise.all([buscarVersao(), carregarGrade(true), cel ? carregarCenas(true) : 0]), 8000, [false]).then(function (v) { versao = v[0]; return buscarCanais().then(function (n) { novos = n; }, function () { falhou = true; }); })
+  return noMaximo(Promise.all([buscarVersao(), carregarGrade(true), carregarCenas(true)]), 8000, [false]).then(function (v) { versao = v[0]; return buscarCanais().then(function (n) { novos = n; }, function () { falhou = true; }); })
     .then(function () { if (guardado.nuvem && !falhou) return noMaximo(sincronizar(), 12000); })
     .then(function () {
       if (novos < 0 && !falhou) { if (viva === vistas.inicio) { telaInicio(); previa(); } else if (viva === vistas.favoritos) telaFavoritos(); }
@@ -1557,7 +1616,7 @@ function atualizar() {
   palco.addEventListener('touchend', soltar, { passive: true }); palco.addEventListener('touchcancel', soltar, { passive: true });
 })();
 
-Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), cel ? noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500) : 0]).then(function (r) {
+Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500)]).then(function (r) {
   base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); rota(); corpo.classList.add('pronto');
   if (naTV) focar($('.capa .botao'));
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();

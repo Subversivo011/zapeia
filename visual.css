@@ -1,0 +1,82 @@
+/* Zapeia: o que vale em todas as telas. Logos recortados sobre a cor do próprio canal, ícones desenhados para cada categoria e as marcas dos serviços. */
+.ic{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic .a{fill:currentColor;stroke:none;opacity:.36}
+
+/* ---------- logos ---------- */
+/* a cor do bloco vem medida do servidor: é a que dá contraste ao logo. Logo escuro ganha bloco claro */
+.canal .vidro,.linha .vidro,#tv .vidro,.cel .cartao .de .vidro,.cel #passagem .vidro{background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,0) 48%,rgba(0,0,0,.16)),var(--cor,#1d0d40);box-shadow:inset 0 0 0 1px rgba(236,224,255,.1)}
+.logo.chapa{background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,0) 48%,rgba(0,0,0,.12)),var(--cor)}
+.vidro.arteira,#tv .vidro.arteira{overflow:hidden;background:var(--cor)}
+.canal .vidro.arteira::before,.linha .vidro.arteira::before,#tv .vidro.arteira::before{content:"";position:absolute;left:-18%;right:-18%;top:-18%;bottom:-18%;background:var(--logo) center/cover;-webkit-filter:blur(14px) brightness(.86);filter:blur(14px) brightness(.86)}
+.canal .vidro.arteira img,.linha .vidro.arteira img{left:0;top:0;width:100%;height:100%;object-fit:contain;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0) 21%,#000 32%,#000 68%,rgba(0,0,0,0) 79%);mask-image:linear-gradient(90deg,rgba(0,0,0,0) 21%,#000 32%,#000 68%,rgba(0,0,0,0) 79%)}
+.canal .vidro.arteira.larga img,.linha .vidro.arteira.larga img{-webkit-mask-image:none;mask-image:none}
+.canal.icone .vidro.arteira img,.canal.lin2 .vidro.arteira img,.cel .linha .vidro.arteira img{left:0!important;top:0!important;width:100%!important;height:100%!important}
+.icone .vidro.arteira:not(.larga) img,.lin2 .vidro.arteira:not(.larga) img,.passa.logo .vidro.arteira:not(.larga) img,.cel .linha .vidro.arteira:not(.larga) img{object-fit:cover;-webkit-mask-image:none;mask-image:none}
+#tv .vidro{position:relative}
+#tv .vidro.arteira img{position:relative;max-width:none;max-height:none;width:100%;height:100%;object-fit:contain}
+.cartao .vidro.arteira img,#passagem .vidro.arteira img{max-width:none!important;max-height:none!important;width:100%;height:100%;object-fit:cover!important}
+/* canal sem logo: o nome composto, com o ícone da categoria ao fundo */
+.vidro.sologo{overflow:hidden;background:linear-gradient(150deg,rgba(255,255,255,.08),rgba(6,2,14,.5)),var(--cor)}
+.canal .vidro.sologo b{font-weight:850;letter-spacing:-.025em;text-shadow:0 1px 10px rgba(10,0,40,.4)}
+.vidro>.ic{display:none}
+.canal .vidro.sologo>.ic{display:block;position:absolute;z-index:0;right:-9%;bottom:-20%;width:auto;height:104%;color:#fff;opacity:.17;stroke-width:1.5}
+.logo>.ic{display:none}
+#sintonia .logo.chapa{border-radius:26px;padding:20px 30px;width:auto;max-width:74%}
+#sintonia .logo.arteira{border-radius:26px;overflow:hidden;width:auto}
+#sintonia .logo.arteira img{width:auto;max-width:100%;margin:0 auto}
+.cena .logo.chapa,.cena .logo.arteira{border-radius:24px;overflow:hidden}
+.cena .logo.chapa img{padding:7%}
+
+/* ---------- prateleiras do que está passando ---------- */
+:root{--alto:172px}
+.fileira>.canal.passa{flex:none;width:auto}
+.canal.passa .vidro{height:var(--alto);padding:0;overflow:hidden}
+.canal.passa.deitada{width:calc(var(--alto)*1.7778)}
+.canal.passa.quadrada,.canal.passa.logo{width:var(--alto)}
+.canal.passa.poster{width:calc(var(--alto)*.69)}
+.canal.passa.logo{width:calc(var(--alto)*1.2)}
+.canal.passa .vidro .arte{left:0;top:0;width:100%;height:100%;object-fit:cover}
+.canal.passa .vidro .anda{position:absolute;z-index:2;left:9px;right:9px;bottom:9px;background:rgba(255,255,255,.42);box-shadow:0 0 10px rgba(0,0,0,.5)}
+.canal.passa:not(.logo) .vidro::before{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:44px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.5))}
+.canal.passa .nome,.canal.passa .nota{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anda{display:block;height:3px;border-radius:2px;overflow:hidden;background:rgba(232,218,255,.3)}
+.anda i{display:block;height:100%;border-radius:2px;background:#c6a6ff}
+.prateleira h2,.servicos h2{display:flex;align-items:center}
+.prateleira h2>.ic,.prateleira h2 button>.ic:first-child,.servicos h2>.ic{width:1.200em;height:1.200em;margin-right:.42em;color:var(--lilas)}
+.passando1{display:flex;align-items:center;margin:-12px 0 26px;font-size:18px;font-weight:550;color:#e9defb}
+.passando1 .anda{width:110px;height:4px;margin:0 12px 0 16px}
+.passando1 span{color:#b9a9d4;font-weight:450}
+
+/* ---------- categorias ---------- */
+.cats{display:flex;overflow-x:auto;scrollbar-width:none;padding:6px var(--margem) 30px;position:relative}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:1 0 92px;text-align:center;font-size:14px;font-weight:600;color:#ddd1f0;transition:transform .15s}
+.cat i{display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0 auto 10px;border-radius:24px;color:#fff;background:linear-gradient(150deg,var(--a),var(--b));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.07),0 12px 24px -14px var(--a);transition:transform .16s,box-shadow .16s}
+.cat .ic{width:36px;height:36px}
+.cat:active{transform:scale(.95)}
+@media(hover:hover) and (pointer:fine){.cat:hover i{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 18px 30px -12px var(--a)}}
+.teclado .cat:focus{box-shadow:none!important;color:#fff}
+.teclado .cat:focus i{transform:scale(1.1);box-shadow:0 0 0 3px var(--lilas),0 14px 44px -6px rgba(139,69,255,.95)}
+.ficha{display:inline-flex;align-items:center}
+.ficha .ic{width:20px;height:20px;margin:0 8px 0 -3px;color:var(--lilas)}
+.ficha.sim .ic{color:inherit}
+.ficha>img:not(.band){width:auto;height:17px;max-width:38px;object-fit:contain;margin:0 9px 0 -2px}
+.opcoes .ic{width:26px;height:26px;margin-right:14px;color:var(--lilas)}
+#tv .temas .ic{display:inline-block;width:1.500em;height:1.500em;margin:-.3em .6em -.3em 0;vertical-align:middle;color:var(--lilas)}
+#tv .temas .aqui .ic{color:#fff}
+
+/* ---------- serviços, com a imagem de cada marca ---------- */
+.canal.servico .vidro{background:radial-gradient(90% 120% at 20% 0,rgba(255,255,255,.1),rgba(255,255,255,0) 60%),linear-gradient(140deg,var(--a),var(--b))}
+.canal.servico .vidro img{left:26%;top:24%;width:48%;height:52%}
+
+/* ---------- rodapé das listas ---------- */
+.sumidos{padding:26px var(--margem) 0;color:#9c90b2;font-size:15px;max-width:70ch}
+
+@media(min-width:1700px){:root{--alto:220px}.cat{flex-basis:130px;font-size:18px}.cat i{width:100px;height:100px;border-radius:32px}.cat .ic{width:50px;height:50px}.ficha .ic{width:26px;height:26px}.passando1{font-size:23px}}
+@media(max-width:760px){
+  :root{--alto:142px}
+  .cats{padding:2px 14px 24px}.cat{flex:none;width:76px;font-size:12px}.cat i{width:60px;height:60px;border-radius:20px;margin-bottom:8px}.cat .ic{width:31px;height:31px}
+  .canal.passa.logo{width:var(--alto)}
+  .ficha .ic{width:18px;height:18px;margin-right:7px}
+  .sumidos{padding:22px var(--margem) 0;font-size:14px}
+}

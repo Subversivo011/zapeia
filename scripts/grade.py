@@ -61,26 +61,6 @@ def imagem(u):
     m = re.match(r'https://images\.pluto\.tv/((?:episodes|series)/[^?]+)', u)
     return m and ('P' if '/poster' in m[1].lower() else 'Q') + m[1]
 
-def cores(br):
-    """Cor que mais aparece em cada logo, para o bloco do canal combinar com ele."""
-    try: from PIL import Image
-    except ImportError: return None
-    import colorsys
-    saida = {}
-    for c in br:
-        arq = f"{RAIZ}/logos/{c.get('l')}.webp"
-        if not c.get('l') or not os.path.exists(arq): continue
-        im = Image.open(arq).convert('RGBA'); im.thumbnail((48, 48)); soma = {}
-        for r, g, b, a in im.getdata():
-            if a < 130: continue
-            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255); peso = s * v
-            if peso < .18: continue
-            x = soma.setdefault(int(h * 18), [0, 0, 0, 0]); x[0] += peso; x[1] += r * peso; x[2] += g * peso; x[3] += b * peso
-        if soma:
-            p, r, g, b = max(soma.values())
-            if p > 12: saida[c['i']] = '%02x%02x%02x' % (int(r / p), int(g / p), int(b / p))
-    return saida
-
 def minuto(s): return int(datetime.strptime(s[:14] + ' +0000', '%Y%m%d%H%M%S %z').timestamp() // 60)
 
 def programar(br):
@@ -138,9 +118,9 @@ def testar(br):
 def main():
     br = ler('brasil')
     if '--testar' in sys.argv: testar(br)
-    velho = ler('tv', {}); num = numerar(br, velho.get('n', {})); agora, grade, fotos = programar(br); cor = cores(br)
+    velho = ler('tv', {}); num = numerar(br, velho.get('n', {})); agora, grade, fotos = programar(br)
     if not grade and velho.get('p'): agora, grade = velho['t'], velho['p']
     elif grade: gravar('fotos', fotos)
-    gravar('tv', dict(t=agora, n=num, p=grade, k=velho.get('k', {}) if cor is None else cor))
+    gravar('tv', dict(t=agora, n=num, p=grade))
     print('Modo TV:', len(br), 'canais numerados,', len(grade), 'com programação,', os.path.getsize(f'{RAIZ}/dados/tv.json') // 1024, 'KB,', len(fotos['u']), 'imagens')
 if __name__ == '__main__': main()

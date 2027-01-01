@@ -141,7 +141,7 @@ def canais_gratis(baixar, conhecidos_br, conhecidos_fora):
                 if u: us.setdefault(u, x['s'])
                 if x['u'] != u: us.setdefault(x['u'], 'atalho')
         melhor = next((x for x in v if x['s'] in ('samsung', 'pluto')), v[0])
-        info = dict(k=k, n=NOMES.get(k, melhor['n']), o=melhor['n'], g=tema(k, [x['g'] for x in v]), l=next((x['l'] for x in v if x['l']), ''), s=[s for s in SERVICOS if any(x['s'] == s for x in v)], id=None if k in SEPARADO else DO_IPTV.get(k) or conhecidos_br.get(k))
+        info = dict(k=k, n=NOMES.get(k, melhor['n']), o=melhor['n'], g=tema(k, [x['g'] for x in v]), l=next((x['l'] for x in v if x['l']), ''), ls=list(dict.fromkeys(x['l'] for x in sorted(v, key=lambda x: x['s'] != 'lg') if x['l'])), s=[s for s in SERVICOS if any(x['s'] == s for x in v)], id=None if k in SEPARADO else DO_IPTV.get(k) or conhecidos_br.get(k))
         saida += [dict(u=u, serv=s, info=info) for u, s in us.items()]
     print('Serviços grátis:', len(juntos), 'canais,', sum(bool(x['id']) for x in {x['info']['k']: x['info'] for x in saida}.values()), 'já existiam e ganharam endereços;', len(saida), 'links')
     return saida
