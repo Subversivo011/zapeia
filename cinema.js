@@ -68,8 +68,49 @@ function tituloCat(a, c, g) {
   if (a.m.id === 'com.linvo.cinemeta') { var q = c.type === 'movie' ? 'Filmes' : 'Séries'; return c.id === 'top' ? q + ' populares' : c.id === 'year' ? q + ' de ' + (g || 'agora') : c.id === 'imdbRating' ? q + ' em destaque' : q; }
   var n = String(c.name || a.m.name).trim(), t = nomeTipo(c.type, true); return /film|movie|s[ée]rie|anime/i.test(n) || a.u === PADRAO[1] ? n : n + ', ' + t;
 }
+/* ---------- categorias iguais de addons diferentes viram uma só ----------
+   "Popular", "Filmes Populares" e "Top" são a mesma coisa; "New", "Recentes" e "Filmes de 2026" também. Só junta quando o nome inteiro é isso: "Populares de terror" continua separado */
+var SEM_PESO = /^(filmes?|movies?|films?|series?|shows?|tv|programas?|an?|o|as|os|de|do|da|dos|das|em|no|na|nos|nas|the|of|on|in|by|por|for|com|mais|most|e|and|now|agora|hoje|today|semana|week|day|dia|this|esta|tmdb|trakt|imdb)$/, CATEGORIAS = [
+  ['populares', /^(popular|populares|popularity|top)$/], ['lancamentos', /^(lancamentos?|recentes?|recem|recent|recently|novos?|novas?|new|newest|novidades?|latest|ultim[oa]s|releases?|released|estreias?|adicionad[oa]s?|added|anos?|years?|20\d\d)$/],
+  ['alta', /^(trending|trends?|tendencias?|alta|hot|bombando)$/], ['destaque', /^(destaques?|featured)$/], ['avaliados', /^(top|bem|best|highest|rated|ratings?|avaliad[oa]s?|melhores)$/], ['vistos', /^(vist[oa]s|assistid[oa]s|watched|viewed)$/], ['cinema', /^(cinemas?|playing|theaters?|theatres?|cartaz)$/]];
+function palavras(n) { n = String(n || '').toLowerCase(); return (n.normalize ? n.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : n).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean); }
+function categoriaDe(k) {
+  if (ehTop10(k.c)) return k.k; var ps = palavras(k.c.name || k.a.m.name), l = ps.filter(function (p) { return !SEM_PESO.test(p) && !(k.c.type === 'anime' && /^animes?$/.test(p)); }), desde = new Date().getFullYear() - 1, ano = /^\d{4}$/.test(k.g) ? +k.g : 0, i;
+  if (l.length) for (i = 0; i < CATEGORIAS.length; i++) if (l.every(function (p) { return CATEGORIAS[i][1].test(p); })) {
+    if (i === 1 && ((ano && ano < desde) || l.some(function (p) { return /^\d{4}$/.test(p) && +p < desde; }) || (!ano && l.every(function (p) { return /^(anos?|years?)$/.test(p); })))) break; return CATEGORIAS[i][0];
+  }
+  return 'x-' + (l.length ? l : ps).join('-') + (ano ? '-' + ano : '');
+}
+function nomeDaCategoria(c, tp) { var n = maiuscula(nomeTipo(tp, true)), f = tp === 'series' ? 'as' : 'os'; return { populares: n + ' populares', lancamentos: 'Lançamentos de ' + nomeTipo(tp, true), alta: n + ' em alta', destaque: n + ' em destaque', avaliados: n + ' mais bem avaliad' + f, vistos: n + ' mais vist' + f, cinema: 'Nos cinemas' }[c]; }
+function emPortuguesJa(k) { return /filme|s[ée]rie|populares|recentes|lan[çc]amento|novidade|destaque|[ãçõê]/i.test(k.c.name || '') ? 0 : 1; }
+/* uma fileira por categoria. Populares e lançamentos abrem cada parte */
+function fileiras(l) {
+  var por = {}, r = [], peso = function (x) { return x.cat === 'populares' ? 0 : x.cat === 'lancamentos' ? 1 : 2; };
+  l.forEach(function (k) { var c = categoriaDe(k), ch = k.c.type + '~' + c; if (por[ch]) por[ch].ks.push(k); else r.push(por[ch] = { cat: c, ch: ch, tp: k.c.type, ks: [k] }); });
+  return r.map(function (x, i) {
+    var tit = nomeDaCategoria(x.cat, x.tp) || x.ks[0].t; if (x.ks.length === 1) { var k = x.ks[0]; return [peso(x), i, { k: k.k, a: k.a, c: k.c, g: k.g, t: tit, ch: x.ch }]; }
+    /* quem já vem em português fica na frente: as capas e os nomes dele valem quando a produção aparece nos dois */
+    x.ks = x.ks.map(function (k, j) { return [emPortuguesJa(k), j, k]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (y) { return y[2]; });
+    return [peso(x), i, { k: 'junto~' + x.ch, ch: x.ch, ks: x.ks, a: x.ks[0].a, c: { type: x.tp, id: x.ch, name: tit }, g: '', t: tit }];
+  }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+}
+function semServico(l) { return l.filter(function (k) { return !servicoDe(k.a, k.c); }); }
+/* marcas de uma produção: o código e, para quem usa outro tipo de código, nome com ano */
+function marcasDe(m) { var a = (String(m.a).match(/\d{4}/) || [''])[0], r = [m.id]; if (m.im) r.push(m.im); if (a) [m.n, nomes[m.id]].forEach(function (n) { var x = typeof n === 'string' && palavras(semParenteses(n)).join(''); if (x) r.push('n:' + x + a); }); return r; }
+function jaTem(tem, m) { var tt = /^tt\d/.test(m.im || m.id); return marcasDe(m).some(function (x) { var v = tem[x]; return v && (x.slice(0, 2) !== 'n:' || !tt || v !== 2); }); }
+function guardarMarcas(tem, m) { var tt = /^tt\d/.test(m.im || m.id) ? 2 : 1; marcasDe(m).forEach(function (x) { tem[x] = tem[x] || tt; }); }
+/* pede a próxima página de cada addon e intercala, sem repetir produção */
+function pedirJunto(k, e) {
+  var caiu = 0; if (!e.p) { e.p = k.ks.map(function () { return { n: 0, fim: false }; }); e.tem = {}; } var abertos = e.p.filter(function (x) { return !x.fim; }).length;
+  return Promise.all(k.ks.map(function (q, i) { var x = e.p[i]; if (x.fim) return []; return pedirCatalogo(q, q.g, x.n).catch(function () { caiu++; x.fim = true; return []; }); })).then(function (rs) {
+    if (abertos && caiu === abertos && !e.veio) { e.p = null; throw new Error('fora do ar'); }
+    var r = [], novos = rs.map(function () { return 0; }), maior = Math.max.apply(null, rs.map(function (x) { return x.length; })), i, j, m, pt1 = {}; (rs[0] || []).forEach(function (y) { marcasDe(y).forEach(function (x) { pt1[x] = pt1[x] || y; }); });
+    for (i = 0; i < maior; i++) for (j = 0; j < rs.length; j++) { m = rs[j][i]; if (!m || jaTem(e.tem, m)) continue; novos[j]++; if (j) { var igual = pt1[m.id] || (m.im && pt1[m.im]); if (igual) { guardarMarcas(e.tem, m); m = igual; } } guardarMarcas(e.tem, m); r.push(m); }
+    rs.forEach(function (x, n) { var p = e.p[n]; p.n += x.length; if (!x.length || !novos[n] && e.veio || !extra(k.ks[n].c, 'skip')) p.fim = true; }); e.veio = true; e.mais = e.p.some(function (x) { return !x.fim; }); return r;
+  });
+}
 function pedirCatalogo(k, g, salto, busca) { var x = []; if (busca) x.push('search=' + encodeURIComponent(busca)); if (g) x.push('genre=' + encodeURIComponent(g)); if (salto) x.push('skip=' + salto); return pegar(P.rota(k.a.u, ['catalog', k.c.type, k.c.id], x.join('&')), 20000).then(function (d) { return (d && d.metas || []).filter(function (m) { return m && m.id; }).map(function (m) { return leve(m, k.c.type); }); }); }
-function leve(m, tipo) { var r = { id: String(m.id), t: String(m.type || tipo), n: String(m.name || ''), p: limpaImg(m.poster), f: limpaImg(m.background), l: limpaImg(m.logo), a: String(m.releaseInfo || m.year || '').slice(0, 9), r: m.imdbRating && m.imdbRating !== '0' ? String(m.imdbRating) : '', g: (m.genres || m.genre || []).slice ? (m.genres || m.genre || []).slice(0, 3) : [], d: String(m.description || ''), s: m.posterShape || '' }; vistosMeta[r.t + '|' + r.id] = r; return r; }
+function leve(m, tipo) { var r = { id: String(m.id), t: String(m.type || tipo), n: String(m.name || ''), p: limpaImg(m.poster), f: limpaImg(m.background), l: limpaImg(m.logo), a: String(m.releaseInfo || m.year || '').slice(0, 9), r: m.imdbRating && m.imdbRating !== '0' ? String(m.imdbRating) : '', g: (m.genres || m.genre || []).slice ? (m.genres || m.genre || []).slice(0, 3) : [], d: String(m.description || ''), s: m.posterShape || '', im: /^tt\d+$/.test(m.imdb_id || '') ? m.imdb_id : '' }; vistosMeta[r.t + '|' + r.id] = r; return r; }
 var vistosMeta = {};
 function pedirFicha(t, id) {
   var l = ativos().filter(function (a) { return P.atende(a.m, 'meta', t, id); }), i = 0;
@@ -258,7 +299,7 @@ function telaInicio(pg) {
     if (!S.conta && !S.semConvite) cx.insertAdjacentHTML('beforeend', '<section class="convite"><div><h2>Tem conta no Stremio?</h2><p>Conecte para trazer os seus addons, a sua biblioteca e o que você estava assistindo.</p></div><button class="botao forte" data-cine="conectar">Conectar</button><button class="botao leve" data-cine="semconvite">Agora não</button></section>');
     linhasDaPessoa(pg);
     if (!l.length) return cx.insertAdjacentHTML('beforeend', '<div class="vazio"><strong>' + (ativos().length ? 'Nenhum addon seu tem catálogo' + (filtro ? ' de ' + nomeTipo(filtro, true) : '') + '.' : 'Os addons não responderam.') + '</strong>Confira a internet ou veja os addons.<br><button class="botao leve" data-cine="addons">Ver addons</button></div>');
-    var gs = streamings(l), itens = l.filter(function (k) { return !servicoDe(k.a, k.c); }); pg.classList.toggle('comhub', gs.length > 0);
+    var gs = streamings(l), itens = fileiras(semServico(l)); pg.classList.toggle('comhub', gs.length > 0);
     if (gs.length) { var h = menuDeStreamings(gs); cx.insertBefore(h, cx.firstChild); }
     /* tudo de filmes junto, depois tudo de séries; cada parte com as fileiras e os gêneros dela */
     var tipos = []; itens.forEach(function (k) { if (tipos.indexOf(k.c.type) < 0) tipos.push(k.c.type); }); tipos = porTipo(tipos, function (x) { return x; });
@@ -276,7 +317,7 @@ function telaInicio(pg) {
 }
 function encherLinha(s, k, alvo) {
   var f = $('.fileira', s), vez = s._vez = (s._vez || 0) + 1, cx = s.parentNode, top = ehTop10(k.c);
-  return pedirCatalogo(k, k.g).then(function (ms) {
+  return (k.ks ? pedirJunto(k, {}) : pedirCatalogo(k, k.g)).then(function (ms) {
     if (vez !== s._vez) return; f.removeAttribute('aria-busy'); f.classList.toggle('ranking', top); f.scrollLeft = 0;
     if (!ms.length) { if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">Nada aqui agora.</p>'; else if (cx) { cx.removeChild(s); semSecaoVazia(cx); } return; }
     f.innerHTML = ms.slice(0, top ? 10 : 30).map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('') + (!top && ms.length > 20 ? '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : ''); emPortugues(ms.slice(0, 30)); olharNotas(f);
@@ -332,13 +373,13 @@ function abaDoServico(pg, i) {
   encherGradec(novo, k, k.g);
 }
 function encherGradec(gr, k, g) {
-  var n = 0, tem = {}, salto = !!extra(k.c, 'skip'), top = ehTop10(k.c);
+  var n = 0, tem = {}, salto = !k.ks && !!extra(k.c, 'skip'), top = ehTop10(k.c), e = {};
   (function mais() {
     var fim = document.createElement('i'); fim.className = 'fim'; gr.appendChild(fim);
-    pedirCatalogo(k, g, n).then(function (ms) {
-      if (fim.parentNode) gr.removeChild(fim); if (!document.contains(gr)) return; var novos = ms.filter(function (m) { return tem[m.id] ? false : (tem[m.id] = 1); }); n += ms.length; gr.insertAdjacentHTML('beforeend', novos.map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('')); emPortugues(novos); olharNotas(gr);
+    (k.ks ? pedirJunto(k, e) : pedirCatalogo(k, g, n)).then(function (ms) {
+      if (k.ks) salto = e.mais; if (fim.parentNode) gr.removeChild(fim); if (!document.contains(gr)) return; var novos = ms.filter(function (m) { return tem[m.id] ? false : (tem[m.id] = 1); }); n += ms.length; gr.insertAdjacentHTML('beforeend', novos.map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('')); emPortugues(novos); olharNotas(gr);
       if (!n) { gr.innerHTML = ''; gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>Nada aqui agora.</strong></div>'); return; }
-      if (salto && novos.length && n < 2000) { var e = document.createElement('i'); e.className = 'fim'; gr.appendChild(e); Z.aparecer(e, vista, function () { if (e.parentNode) gr.removeChild(e); mais(); }); }
+      if (salto && (novos.length || k.ks) && n < 2000) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); mais(); }); }
     }, function () { if (fim.parentNode) gr.removeChild(fim); if (!n && document.contains(gr)) gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>O addon não respondeu.</strong>Tente de novo daqui a pouco.</div>'); });
   })();
 }
@@ -378,10 +419,12 @@ function dados(m, dur) { return [m.a && esc(String(m.a).replace(/[–-]$/, '')),
 /* catálogo inteiro, com gênero e rolagem sem fim */
 function telaLista(pg, chave, g) {
   preparar().then(function () {
-    var k = catalogos().filter(function (x) { return x.k === chave; })[0]; if (!k) { pg.innerHTML = topo('Catálogo', true) + '<div class="vazio"><strong>Esse catálogo não está mais nos seus addons.</strong></div>'; return; }
-    var gen = extra(k.c, 'genre'), ops = gen && (gen.options || k.c.genres) || [], ano = ops.length && /^\d{4}$/.test(ops[0]);
-    if (gen && gen.isRequired && !g) g = ops[0];
-    pg.innerHTML = topo(ano || !g ? tituloCat(k.a, k.c, g) : pt(g) + ', ' + nomeTipo(k.c.type, true), true) + (ops.length ? '<div class="filtros soltos">' + (gen.isRequired ? [] : ['']).concat(ops).map(function (x) { return '<button class="ficha' + (x === g ? ' sim' : '') + '" data-cine="trocar" data-k="' + esc('lista/' + k.k + (x ? '/' + x : '')) + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join('') + '</div>' : '') + '<div class="gradec"></div>';
+    var todos = catalogos(), fs = fileiras(semServico(todos)), junto = /^junto~/.test(chave), k = junto ? fs.filter(function (x) { return 'junto~' + x.ch === chave; })[0] : todos.filter(function (x) { return x.k === chave; })[0]; if (!k) { pg.innerHTML = topo('Catálogo', true) + '<div class="vazio"><strong>Esse catálogo não está mais nos seus addons.</strong></div>'; return; }
+    /* numa categoria juntada, os filtros são os do addon que tiver; "Todos" volta para a lista junta */
+    var pai = junto ? k : fs.filter(function (x) { return x.ks && x.ks.some(function (y) { return y.k === k.k; }); })[0], dono = k.ks ? k.ks.filter(function (x) { var q = extra(x.c, 'genre'); return q && (q.options || x.c.genres || []).length > 1; })[0] : k;
+    var gen = dono && extra(dono.c, 'genre'), ops = gen && (gen.options || dono.c.genres) || [], ano = ops.length && /^\d{4}$/.test(ops[0]), tudo = pai && pai.ks ? pai.k : gen && gen.isRequired ? '' : k.k;
+    if (!k.ks && gen && gen.isRequired && !g) g = ops[0];
+    pg.innerHTML = topo(k.ks ? k.t : ano || !g ? tituloCat(k.a, k.c, g) : pt(g) + ', ' + nomeTipo(k.c.type, true), true) + (ops.length ? '<div class="filtros soltos">' + (tudo ? [''] : []).concat(ops).map(function (x) { return '<button class="ficha' + (x === (g || '') ? ' sim' : '') + '" data-cine="trocar" data-k="' + esc('lista/' + (x ? dono.k + '/' + x : tudo)) + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join('') + '</div>' : '') + '<div class="gradec"></div>';
     var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft = f.offsetLeft - 60;
     encherGradec($('.gradec', pg), k, g);
   });
