@@ -19,22 +19,38 @@
 <link rel="preload" href="fontes/onest.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="dados/brasil.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="celular.css">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="abertura/375x667x2.png">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/375x812x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/390x844x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/393x852x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/402x874x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/414x736x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="abertura/414x896x2.png">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/414x896x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/420x912x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/428x926x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/430x932x3.png">
+<link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="abertura/440x956x3.png">
 </head>
 <body>
 
 <nav id="menu" aria-label="Principal">
   <a class="marca" href="#inicio" tabindex="-1" aria-hidden="true"><img src="icones/icone.svg" alt="" width="44" height="44"></a>
   <button data-vai="inicio"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V20h-5.4v-5.6H9.4V20H4z"/></svg><span>Início</span></button>
-  <button data-vai="brasil"><svg viewBox="0 0 24 24"><path d="M12 4.2 21.6 12 12 19.8 2.4 12z"/><circle cx="12" cy="12" r="3.3"/></svg><span>Brasil</span></button>
+  <button data-vai="brasil"><svg viewBox="0 0 24 24"><path d="M12 4.2 21.6 12 12 19.8 2.4 12z"/><circle cx="12" cy="12" r="3.3"/></svg><span class="so-pc">Brasil</span><span class="so-cel">Canais</span></button>
   <button data-vai="idiomas"><svg viewBox="0 0 24 24"><path d="M4 5h16v11.4h-8.6L7 20.2v-3.8H4z"/><path d="M8 9.2h8M8 12.4h5"/></svg><span>Idiomas</span></button>
-  <button data-vai="favoritos"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg><span>Favoritos</span></button>
+  <button class="meio" data-faz="tv" aria-label="Modo TV"><svg viewBox="0 0 24 24"><path d="M4 6.500h16v11H4zM9 21h6"/><path d="m10.500 9.500 4 2.500-4 2.500z" fill="currentColor" stroke-width="1"/></svg></button>
+  <button data-vai="favoritos"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg><span class="so-pc">Favoritos</span><span class="so-cel">Minha lista</span></button>
   <button data-vai="importar"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10.500l4 4 4-4M4.500 15.500V20h15v-4.500"/></svg><span>Importar</span></button>
   <button data-vai="buscar"><svg viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="6"/><path d="m15.2 15.2 5 5"/></svg><span>Buscar</span></button>
 </nav>
 
 <main id="palco"></main>
+<div id="abre" aria-hidden="true"><img src="icones/icone-512.png" alt="" width="128" height="128"></div>
 
 <section id="player" aria-label="Player" hidden>
+  <canvas id="luz" width="32" height="18" aria-hidden="true"></canvas>
   <div id="tela">
     <video id="video" playsinline webkit-playsinline x-webkit-airplay="allow"></video>
     <div id="sintonia" aria-live="polite">
@@ -69,7 +85,7 @@
     <button data-faz="pausar" aria-label="Pausar"><svg viewBox="0 0 24 24" class="pausa"><path d="M8.5 6v12M15.5 6v12"/></svg><svg viewBox="0 0 24 24" class="toca"><path d="M8 5.5v13l11-6.500z"/></svg></button>
     <button data-faz="desligar" aria-label="Desligar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
-  <aside id="guia"><h3></h3><div class="rolo"><div class="trilho"></div></div></aside>
+  <aside id="guia"><div id="passagem"></div><h3></h3><div class="rolo"><div class="trilho"></div></div></aside>
 </section>
 
 <div id="escolha" hidden><div class="folha"><h3></h3><div class="opcoes"></div></div></div>

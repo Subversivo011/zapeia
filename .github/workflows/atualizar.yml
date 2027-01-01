@@ -42,7 +42,6 @@ jobs:
           key: canais4-${{ github.run_id }}
           restore-keys: canais4-
       - uses: actions/setup-python@v5
-        if: github.event_name != 'push'
         with: { python-version: '3.12' }
       - name: Atualizar os canais
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 8 * * *'
@@ -52,6 +51,7 @@ jobs:
       - name: Programação e números do Modo TV
         run: |
           if [ "${{ github.event.schedule }}" = "17 2,14,20 * * *" ]; then pip install -q aiohttp; T=--testar; fi
+          pip install -q pillow
           python3 scripts/grade.py $T || echo "Falhou agora. O Modo TV segue com a programação anterior."
       - name: Marcar a data
         if: github.event.schedule == '17 8 * * *'
@@ -61,7 +61,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ultima-atualizacao.txt
           git commit -qm "Canais atualizados" && git push || true
-      - run: mkdir _site && cp -r index.html app.css m3u.js organizador.js nuvem.js app.js sw.js hls.min.js dash.min.js mpegts.min.js manifest.webmanifest fontes icones bandeiras dados logos brasil.m3u tudo.m3u _site/ && mkdir _site/tv && cp tv/zapeia.wgt _site/tv/
+      - run: mkdir _site && cp -r index.html app.css celular.css abertura m3u.js organizador.js nuvem.js app.js sw.js hls.min.js dash.min.js mpegts.min.js manifest.webmanifest fontes icones bandeiras dados logos brasil.m3u tudo.m3u _site/ && mkdir _site/tv && cp tv/zapeia.wgt _site/tv/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }

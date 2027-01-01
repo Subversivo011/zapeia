@@ -111,6 +111,8 @@ function vivos(l) { return l.filter(function (c) { return c.e !== 5 || tocouAqui
 function doGrupo(l, g) { return g < 0 ? l : l.filter(function (c) { return c.g.indexOf(g) >= 0; }); }
 
 /* ---------- desenho dos canais ---------- */
+/* no celular as abas são menos: Brasil e Idiomas dividem uma, Favoritos e Importar dividem outra */
+var PAR_CANAIS = '<div class="par"><button data-vai="brasil" class="sim">Brasil</button><button data-vai="idiomas">Idiomas</button></div>', PAR_LISTA = '<div class="par"><button data-vai="favoritos" class="sim">Favoritos</button><button data-vai="importar">Importar</button></div>';
 function marca(c) { return c.l ? '<img src="logos/' + c.l + '.webp" alt="" decoding="async">' : c.lg ? '<img src="' + esc(c.lg) + '" data-nome="' + esc(c.n) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '<b>' + esc(c.n) + '</b>'; }
 /* logo de fora que não carregou vira o nome do canal */
 document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.dataset.nome) { var b = document.createElement('b'); b.textContent = i.dataset.nome; if (i.parentNode) { i.parentNode.classList.remove('solto'); i.parentNode.replaceChild(b, i); } } }, true);
@@ -168,6 +170,7 @@ function prateleira(v, titulo, canais, html, aoFim) {
 function rolar(el, eixo, ate) { var o = { behavior: 'smooth' }; o[eixo] = ate; try { el.scrollTo(o); } catch (e) { el[eixo === 'left' ? 'scrollLeft' : 'scrollTop'] = ate; } }
 
 function telaInicio() {
+  if (cel) return telaInicioCel();
   pararPrevia(); var v = vistas.inicio || criarVista('inicio'), topo = v.scrollTop; v.innerHTML = '';
   var rec = guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
   var aberta = arrumar(vivos(doGrupo(brasil, 0))), c = rec[0] || aberta.filter(function (x) { return !x.e && !x.m; })[0] || brasil[0];
@@ -202,7 +205,7 @@ function fichas(l, atual) {
 function telaLista(nome, titulo, sub, canais, volta, ps) {
   var v = vistas[nome] || criarVista(nome), grupo = -1, pais = '';
   v.innerHTML = '<div class="cabeca">' + (volta ? '<button class="volta" data-vai="idiomas"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg>Idiomas</button>' : '') +
-    '<h1>' + esc(titulo) + '</h1>' + bandeiras(ps || [], window.innerWidth < 760 ? 9 : 14) + '<p>' + esc(sub) + '</p></div><div class="filtros"></div><div class="grade"></div>';
+    '<h1>' + (nome === 'brasil' ? '<span class="so-pc">Brasil</span><span class="so-cel">Canais</span>' : esc(titulo)) + '</h1>' + (nome === 'brasil' ? PAR_CANAIS : '') + bandeiras(ps || [], window.innerWidth < 760 ? 9 : 14) + '<p>' + esc(sub) + '</p></div><div class="filtros"></div><div class="grade"></div>';
   var paises = {}; canais.forEach(function (c) { if (c.p) paises[c.p] = (paises[c.p] || 0) + 1; });
   var chaves = Object.keys(paises).sort(function (a, b) { return paises[b] - paises[a]; });
   function pintar() {
@@ -213,7 +216,7 @@ function telaLista(nome, titulo, sub, canais, volta, ps) {
     if (foco) { var b = $(foco === 'p' ? '.pais' : '[data-g="' + foco + '"]', f); if (b) b.focus(); }
     var l = separar(doGrupo(base, grupo)), gr = $('.grade', v);
     gr.dataset.lista = guardarLista(grupo < 0 ? titulo : GRUPOS[grupo][1], l.canais);
-    encherGrade(gr, l.tela, function (c) { return htmlCanal(c, volta); }, v);
+    encherGrade(gr, l.tela, function (c) { return htmlFicha(c, volta); }, v);
   }
   v._filtrar = function (b) {
     if (b.dataset.pais) return escolher('País', [['', 'Todos', canais.length]].concat(chaves.map(function (k) { return [k, info.paises[k] || k, paises[k]]; })), pais, function (k) { pais = k; grupo = -1; pintar(); v.scrollTop = 0; }, bandeira);
@@ -228,7 +231,7 @@ function telaLista(nome, titulo, sub, canais, volta, ps) {
 }
 function telaIdiomas() {
   var v = vistas.idiomas || criarVista('idiomas');
-  v.innerHTML = '<div class="cabeca"><h1>Idiomas</h1><p>' + conta(info.mundo || 0, 'canal', 'canais') + ' do resto do mundo, separados pela língua que se fala neles.</p></div><div class="grade larga"></div>';
+  v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Idiomas</span><span class="so-cel">Canais</span></h1>' + PAR_CANAIS.replace('" class="sim', '').replace('"idiomas', '"idiomas" class="sim') + '<p>' + conta(info.mundo || 0, 'canal', 'canais') + ' do resto do mundo, separados pela língua que se fala neles.</p></div><div class="grade larga"></div>';
   encherGrade($('.grade', v), info.idiomas, htmlLingua, v);
 }
 function telaIdioma(k) {
@@ -243,8 +246,8 @@ function telaIdioma(k) {
 }
 function telaFavoritos() {
   var v = vistas.favoritos || criarVista('favoritos'), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
-  v.innerHTML = '<div class="cabeca"><h1>Favoritos</h1></div>' + (fav.length ? '<div class="grade"></div>' : '<div class="vazio"><strong>Nenhum canal por aqui ainda.</strong>Toque na estrela enquanto assiste. Nas listas, segure o dedo no canal, segure OK no controle ou clique com o botão direito.<br><button class="botao leve" data-vai="brasil">Ver canais do Brasil</button></div>');
-  if (fav.length) { var g = $('.grade', v); g.dataset.lista = guardarLista('Favoritos', fav); encherGrade(g, fav, function (c) { return htmlCanal(c, true); }, v); }
+  v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Favoritos</span><span class="so-cel">Minha lista</span></h1>' + PAR_LISTA + '</div>' + (fav.length ? '<div class="grade"></div>' : '<div class="vazio"><strong>Nenhum canal por aqui ainda.</strong>' + (cel ? 'Segure o dedo em um canal para guardar, ou toque na estrela enquanto assiste.' : 'Toque na estrela enquanto assiste. Nas listas, segure o dedo no canal, segure OK no controle ou clique com o botão direito.') + '<br><button class="botao leve" data-vai="brasil">Ver canais do Brasil</button></div>');
+  if (fav.length) { var g = $('.grade', v); g.dataset.lista = guardarLista('Favoritos', fav); encherGrade(g, fav, function (c) { return htmlFicha(c, true); }, v); }
   if (guardado.fav.length > fav.length) carregarMundo().then(function () { if (guardado.fav.some(function (i) { return porId[i] && fav.indexOf(porId[i]) < 0; })) telaFavoritos(); }).catch(function () {});
 }
 function telaBuscar() {
@@ -256,7 +259,7 @@ function telaBuscar() {
   campo.onkeydown = function (e) { if (e.key === 'Enter') { campo.blur(); if (corpo.classList.contains('teclado')) focar($('.canal', caixa)); } };
   function procurar() {
     var q = limpo(campo.value).trim();
-    if (!q) { caixa.innerHTML = ''; prateleira(caixa, 'Mais procurados', arrumar(vivos(doGrupo(brasil, 0)))); return; }
+    if (!q) { caixa.innerHTML = ''; if (cel) { caixa.innerHTML = htmlExplorar(); return; } prateleira(caixa, 'Mais procurados', arrumar(vivos(doGrupo(brasil, 0)))); return; }
     var ps = q.split(/\s+/), nota1 = function (c) { var n = c._b || (c._b = limpo(c.n)); return (n === q ? 0 : n.indexOf(q) === 0 ? 1 : (' ' + n).indexOf(' ' + q) >= 0 ? 2 : 3) + (secao(c) > 1 ? 1.5 : 0); };
     var achar = function (l) {
       return l.filter(function (c) {
@@ -268,7 +271,7 @@ function telaBuscar() {
     caixa.innerHTML = (linguas.length ? '<div class="grade larga"></div>' : '') + (l.length ? '<div class="grade canais"></div>' : '') +
       (!l.length && !linguas.length ? '<div class="vazio"><strong>Nada com “' + esc(campo.value.trim()) + '”.</strong>Tente só uma parte do nome.</div>' : '');
     if (linguas.length) encherGrade($('.larga', caixa), linguas, htmlLingua, v);
-    if (l.length) { var g = $('.canais', caixa); g.dataset.lista = guardarLista('Busca: ' + campo.value.trim(), l); encherGrade(g, l, function (c) { return htmlCanal(c, true); }, v); }
+    if (l.length) { var g = $('.canais', caixa); g.dataset.lista = guardarLista('Busca: ' + campo.value.trim(), l); encherGrade(g, l, function (c) { return htmlFicha(c, true); }, v); }
   }
   campo.oninput = function () { clearTimeout(t); t = setTimeout(procurar, 90); };
   procurar(); carregarMundo().then(function () { if (campo.value) procurar(); }).catch(function () {});
@@ -419,7 +422,7 @@ window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem
 function telaImportar() {
   if (!vistas.importar) {
     var v = criarVista('importar');
-    v.innerHTML = '<div class="cabeca"><h1>Importar canais</h1><p>Cole uma lista M3U inteira, o link de uma lista ou links soltos, um por linha. <span class="ondefica"></span></p></div>' +
+    v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Importar canais</span><span class="so-cel">Minha lista</span></h1>' + PAR_LISTA.replace('" class="sim', '').replace('"importar', '"importar" class="sim') + '<p>Cole uma lista M3U inteira, o link de uma lista ou links soltos, um por linha. <span class="ondefica"></span></p></div>' +
       '<div class="colar"><textarea id="cola" rows="6" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Lista M3U ou links" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Filmes&quot;,Meu canal&#10;https://exemplo.com/canal.m3u8"></textarea>' +
       '<div class="botoes"><button class="botao forte" data-imp="ler">Ler lista</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="nuvem"></div><div class="ponte"></div><div class="meus"></div>';
     $('#arquivo', v).onchange = function () {
@@ -606,8 +609,8 @@ function mostrar(nome, extra) {
   if (nome === 'importar') telaImportar();
   var v = vistas[nome], mudou = v !== viva; viva = v;
   Object.keys(vistas).forEach(function (k) { vistas[k].classList.toggle('viva', vistas[k] === v); });
-  $$('#menu button').forEach(function (b) { b.classList.toggle('aqui', b.dataset.vai === (nome === 'idioma' ? 'idiomas' : nome)); });
-  if (nome === 'inicio') { if (!$('.capa.passando')) previa(); } else if (mudou) pararPrevia();
+  $$('#menu button').forEach(function (b) { b.classList.toggle('aqui', b.dataset.vai === (nome === 'idioma' || nome === 'idiomas' ? cel ? 'brasil' : 'idiomas' : nome === 'importar' && cel ? 'favoritos' : nome)); });
+  if (nome === 'inicio') { if (!$('.capa.passando,.cartao.passando')) previa(); } else if (mudou) pararPrevia();
   if (mudou && nome === 'buscar' && !naTV && !('ontouchstart' in window)) $('#busca').focus();
   if (mudou && corpo.classList.contains('teclado') && nome !== 'buscar' && nome !== 'importar') focar(v._foco && v.contains(v._foco) ? v._foco : $('.capa .botao, .grade .canal, .vazio .botao', v));
 }
@@ -623,6 +626,7 @@ function carregarHls() {
 /* bibliotecas de formatos menos comuns: só baixam quando um canal precisa */
 function biblioteca(u) { if (!espera[u]) espera[u] = new Promise(function (ok, erro) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { espera[u] = null; erro(); }; document.head.appendChild(s); }); return espera[u]; }
 function modo(m) {
+  var era = player.hidden ? 0 : player.classList.contains('mini') ? 1 : 2; if (cel && !tv) { player.classList.toggle('subindo', m === 'cheio' && era < 2); player.classList.toggle('descendo', m === 'mini' && era === 2); }
   player.hidden = false; player.classList.toggle('mini', m === 'mini'); corpo.classList.toggle('min', m === 'mini');
   if (m === 'mini') { player.classList.remove('guiado', 'mostra'); corpo.classList.remove('semcursor'); sairDaTelaCheia(); if (viva && corpo.classList.contains('teclado')) focar(viva._foco); }
   else { var a = document.activeElement; if (a && a !== corpo && !player.contains(a)) a.blur(); mostrarControles(); desenharGuia(true); }
@@ -636,9 +640,9 @@ function sintonizar(c, lista) {
   pararPrevia();
   contexto = lista; atual = c; vez++; limpar();
   var s = $('#sintonia'); $('.logo', s).innerHTML = marca(c); $('.logo', s).classList.toggle('placa', !!c.f); $('.logo', s).classList.toggle('solto', !!c.lg && !c.l); $('.aviso', s).textContent = 'Sintonizando'; $('.acoes', s).innerHTML = '';
-  $('#controles h2').textContent = c.n; $('#mini .nome').textContent = c.n;
+  $('#controles h2').textContent = c.n; $('#mini .nome').innerHTML = esc(c.n) + (cel && !c.o && passando(c) ? '<em>' + esc(passando(c).t) + '</em>' : '');
   player.classList.remove('semsinal', 'parado', 'fora'); player.classList.add('sintonizando'); player.classList.toggle('favorito', guardado.fav.indexOf(c.i) >= 0);
-  modo('cheio'); document.title = c.n + ' no Zapeia'; tvFaixa();
+  modo('cheio'); document.title = c.n + ' no Zapeia'; tvFaixa(); pintarPassagem();
   if ('mediaSession' in navigator && window.MediaMetadata) {
     try { navigator.mediaSession.metadata = new MediaMetadata({ title: c.n, artist: 'Zapeia', artwork: c.l ? [{ src: new URL('logos/' + c.l + '.webp', location.href).href }] : [] });
       navigator.mediaSession.setActionHandler('nexttrack', function () { zapear(1); }); navigator.mediaSession.setActionHandler('previoustrack', function () { zapear(-1); }); } catch (e) {}
@@ -867,7 +871,7 @@ video.onplay = function () { player.classList.remove('parado'); };
 var rolo = $('.rolo'), trilho = $('.trilho'), alturaLinha = 64, desenhado = '';
 function desenharGuia(centrar) {
   if (!contexto) return;
-  alturaLinha = window.innerWidth >= 1700 ? 80 : 64; $('#guia h3').textContent = contexto.titulo;
+  alturaLinha = window.innerWidth >= 1700 ? 80 : cel ? 70 : 64; $('#guia h3').textContent = contexto.titulo;
   trilho.style.height = contexto.canais.length * alturaLinha + 20 + 'px'; desenhado = '';
   if (centrar) rolo.scrollTop = Math.max(0, contexto.canais.indexOf(atual) * alturaLinha - (emPe() ? 0 : rolo.clientHeight / 2 - alturaLinha / 2));
   pintarGuia();
@@ -878,7 +882,7 @@ function pintarGuia() {
   if (chave === desenhado) return; desenhado = chave;
   var foco = trilho.contains(document.activeElement) ? document.activeElement.dataset.n : null, h = '';
   for (var i = a; i < b; i++) { var c = contexto.canais[i];
-    h += '<button class="linha' + (c === atual ? ' agora' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-n="' + i + '" style="top:' + i * alturaLinha + 'px"><span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="nome">' + esc(c.n) + '</span></button>'; }
+    h += '<button class="linha' + (c === atual ? ' agora' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : '') + '" data-n="' + i + '" style="top:' + i * alturaLinha + 'px' + (cel ? ';--cor:' + corDe(c) : '') + '"><span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="nome">' + esc(c.n) + (cel && !c.o && passando(c) ? '<em>' + esc(passando(c).t) + '</em>' : '') + '</span></button>'; }
   trilho.innerHTML = h; if (foco !== null) { var f = $('[data-n="' + foco + '"]', trilho); if (f) f.focus(); }
 }
 rolo.addEventListener('scroll', function () { requestAnimationFrame(pintarGuia); }, { passive: true });
@@ -906,20 +910,24 @@ var tRecado; function recado(t, tempo) { if (tv) return tvNota(t); var r = $('#r
 
 /* ---------- capa ao vivo: o canal passa sem som atrás do título ---------- */
 var hlsPrevia = null, tPrevia, vezPrevia = 0;
+function palcoPrevia() {
+  var i = vistas.inicio, c = i && ($('.vitrine .ativa', i) || $('.capa', i)); previa._palco = c; if (!c || !c.classList.contains('cartao') || !c.classList.contains('logo') || $('video', c)) return c;
+  var v = document.createElement('video'); v.muted = true; ['muted', 'playsinline', 'webkit-playsinline', 'disablepictureinpicture'].forEach(function (a) { v.setAttribute(a, ''); }); v.tabIndex = -1; $('.tela', c).appendChild(v); return c;
+}
 function pararPrevia() {
   vezPrevia++; clearTimeout(tPrevia); if (hlsPrevia) { hlsPrevia.destroy(); hlsPrevia = null; }
-  var c = $('.capa'), v = c && $('video', c); if (!v) return; c.classList.remove('passando'); v.onplaying = null; if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); }
+  var c = previa._palco, v = c && $('video', c); if (!v) return; c.classList.remove('passando'); v.onplaying = null; if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); }
 }
 function podePrevia() {
   var r = navigator.connection || {}, c = previa.canal;
-  return !naTV && c && !c.e && !falhouHaPouco(c.i) && viva === vistas.inicio && player.hidden && !document.hidden && !r.saveData && r.type !== 'cellular' && !/2g|3g/.test(r.effectiveType || '') &&
+  return !naTV && c && (!c.e || (c.e === 1 && apple)) && !falhouHaPouco(c.i) && viva === vistas.inicio && player.hidden && !document.hidden && !r.saveData && r.type !== 'cellular' && !/2g|3g/.test(r.effectiveType || '') &&
     !window.matchMedia('(prefers-reduced-motion:reduce)').matches && vistas.inicio.scrollTop < window.innerHeight * .5;
 }
 function previa() {
   pararPrevia(); var minha = vezPrevia;
   tPrevia = setTimeout(function () {
     if (!podePrevia()) return;
-    var capa = $('.capa'), v = capa && $('video', capa), c = previa.canal, s = guardado.sabe[c.i], u = s && s[1] && c.u.indexOf(s[2]) >= 0 ? s[2] : enderecos(c)[0]; if (!v) return;
+    var capa = palcoPrevia(), v = capa && $('video', capa), c = previa.canal, s = guardado.sabe[c.i], u = s && s[1] && c.u.indexOf(s[2]) >= 0 ? s[2] : enderecos(c)[0]; if (!v) return;
     v.muted = true; v.onplaying = function () { if (minha === vezPrevia) capa.classList.add('passando'); };
     var toca = function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); };
     if (apple && nativoHls) { v.src = u; toca(); return; }
@@ -937,7 +945,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 /* ---------- toques e cliques ---------- */
 var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: desligar, pausar: pausar, tocar: function () { player.classList.add('sintonizando'); $('#sintonia .acoes').innerHTML = ''; sintonizar(atual, contexto); },
   anterior: function () { zapear(-1); }, proximo: function () { zapear(1); }, denovo: function () { delete guardado.sabe[atual.i]; sintonizar(atual, contexto); }, mudo: function () { volume(guardado.vol || 1, !guardado.mudo); },
-  favoritar: function () { favoritar(atual.i); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
+  favoritar: function () { favoritar(atual.i); }, semdica: function () { guardado.semDica = 1; salvar(); var e = $('.dica'); if (e) e.parentNode.removeChild(e); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
   airplay: function () { video.webkitShowPlaybackTargetPicker(); }, liberar: comoLiberar, ponte: folhaPonte };
 function abrirDoMini() { player._veio = true; modo('cheio'); enderecar('#ver/' + encodeURIComponent(atual.i), true); }
@@ -1058,6 +1066,151 @@ document.addEventListener('keydown', function (e) {
   mostrarControles();
 });
 document.addEventListener('keyup', function (e) { if (e.keyCode === 13) { setTimeout(function () { okDesde = 0; segurou = false; }, 0); } });
+
+/* ---------- celular: a tela de início mostra o que passa agora, com a luz do programa acendendo a sala ---------- */
+var telaCel = window.matchMedia('(max-width:760px)'), noApp = window.navigator.standalone === true || window.matchMedia('(display-mode:standalone)').matches;
+function celular() { return !naTV && (telaCel.matches || ('ontouchstart' in window && Math.min(screen.width, screen.height) <= 500)); }
+var cel = celular(), cenas = null, esperaCenas = null, tVitrine;
+corpo.classList.toggle('cel', cel); corpo.classList.toggle('noapp', noApp);
+if (telaCel.addListener) telaCel.addListener(function () { var c = celular(); if (c === cel) return; cel = c; corpo.classList.toggle('cel', c); if (base.br.length) { if (c) carregarCenas(); repintar(); } });
+function carregarCenas(denovo) {
+  if (!esperaCenas || denovo) esperaCenas = (denovo ? pegarNovo : pegar)('dados/fotos.json').then(function (d) { cenas = d; }, function () { if (!cenas) esperaCenas = null; });
+  return esperaCenas || Promise.resolve();
+}
+/* imagem do programa que está no ar. Formato: L deitada, P pôster, Q quadrada */
+function arte(c) {
+  var p = cenas && cenas.c[c.i]; if (!p) return ''; var m = Date.now() / 6e4 - cenas.t, k = -1; for (var i = 0; i < p.length; i += 2) if (p[i] <= m) k = i; else break;
+  return k < 0 || (k === p.length - 2 && m - p[k] > 300) ? '' : cenas.u[p[k + 1]] || '';
+}
+/* cada imagem chega já no tamanho em que aparece: as originais passam de 2 MB */
+function cena(a, w) { return a[0] === 'L' ? 'https://wsrv.nl/?url=tvpnlogopus.samsungcloud.tv/platform/image/contents/vc/00/LINEAR/' + encodeURIComponent(a.slice(1)) + '&w=' + w + '&output=webp&q=74' : 'https://images.pluto.tv/' + a.slice(1) + '?fm=webp&q=72&w=' + w; }
+function corDe(c) { var k = grade && grade.k && grade.k[c.i]; return k ? '#' + k : '#6328cf'; }
+function imgArte(c, a, w) { return '<img class="arte" data-arte="' + esc(c.i) + '" src="' + esc(cena(a, w)) + '" alt="" decoding="async" loading="lazy">'; }
+document.addEventListener('error', function (e) { var i = e.target; if (!i || i.tagName !== 'IMG' || !i.dataset.arte || !i.parentNode) return; var c = porId[i.dataset.arte], b = i.closest('button'), p = i.parentNode; if (i.classList.contains('fundo') || !c || !b) return p.removeChild(i); b.classList.add('logo'); p.innerHTML = marca(c); }, true);
+function classesDe(c) { return (guardado.fav.indexOf(c.i) >= 0 ? ' fav' : '') + (falhouHaPouco(c.i) || (c.e === 5 && !tocouAqui(c)) ? ' falhou' : ''); }
+function andamento(p) { return '<i class="anda"><i style="width:' + p.feito.toFixed(0) + '%"></i></i>'; }
+function quadro(c) { return '<span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '" style="--cor:' + corDe(c) + '">' + marca(c) + '</span>'; }
+
+/* ícone: o canal como botão, cor do próprio logo */
+function htmlIcone(c) { return '<button class="canal icone' + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' + quadro(c) + '<span class="nome">' + esc(c.n) + '</span></button>'; }
+/* bloco: o programa de agora; sem imagem, o logo */
+function htmlAgora(c) {
+  var a = arte(c), p = passando(c), f = a ? { L: 'deitada', P: 'poster', Q: 'quadrada' }[a[0]] : 'logo', t = p ? p.t : c.n;
+  return '<button class="canal passa ' + f + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(p ? p.t + ', em ' + c.n : c.n) + '"><span class="vidro' + (a ? '' : (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '')) + '" style="--cor:' + corDe(c) + '">' + (a ? imgArte(c, a, f === 'deitada' ? 520 : f === 'poster' ? 300 : 340) : marca(c)) + (p ? andamento(p) : '') + '</span><span class="nome">' + esc(t) + '</span><span class="nota">' + esc(p ? c.n : GRUPOS[temaDe(c)][1]) + '</span></button>';
+}
+/* linha das listas: logo, nome, o que passa e quanto já passou */
+function htmlLinha(c, comNota) {
+  if (c.divisa) return htmlCanal(c); var p = c.o ? null : passando(c), k = !c.o && grade && grade.n[c.i], s = comNota && nota(c) ? bandeira(c.p) + esc(nota(c)) : p ? esc(p.t) : '';
+  return '<button class="canal lin2' + classesDe(c) + '" data-i="' + esc(c.i) + '" aria-label="' + esc(c.n) + '">' + quadro(c) + '<span class="txt"><span class="nome">' + esc(c.n) + '</span>' + (s ? '<span class="nota">' + s + '</span>' : '') + (p ? andamento(p) : '') + '</span>' + (k ? '<span class="k">' + k + '</span>' : '') + ESTRELA + '</button>';
+}
+function htmlFicha(c, comNota) { return cel ? htmlLinha(c, comNota) : htmlCanal(c, comNota); }
+function htmlBola(l) { return '<button class="canal bola" data-l="' + esc(l[0]) + '" aria-label="' + esc(l[1]) + ', ' + conta(l[2], 'canal', 'canais') + '"><span class="vidro">' + (bandeira((l[5] || [])[0], true) || '<b>' + esc(l[1].slice(0, 2)) + '</b>') + '</span><span class="nome">' + esc(l[1]) + '</span></button>'; }
+var TONS = ['#8b45ff,#4a1aa0', '#b0397f,#4a1470', '#2f6be0,#25127a', '#7a2ff5,#2c1160', '#ff6fae,#6328cf', '#a873ff,#4b1fb0', '#d0488f,#5a1a8f', '#3f8f9a,#26136b', '#3f9a6a,#1f1358', '#c08a3a,#4a1a78', '#5a62e8,#231066', '#8f5cff,#1c0a42'];
+/* busca vazia no celular: as categorias, cada uma com a cena de algo que está passando nela */
+function htmlExplorar() {
+  var usado = {}; return '<div class="explorar">' + GRUPOS.slice(0, TEMAS).map(function (g, i) {
+    var c = brasil.filter(function (x) { return temaDe(x) === i && arte(x) && !usado[arte(x)] && estaNoAr(x); })[0], a = c && arte(c); if (a) usado[a] = 1;
+    return '<button data-br="' + i + '" style="--a:' + TONS[i].split(',')[0] + ';--b:' + TONS[i].split(',')[1] + '">' + (a ? '<img class="fundo" data-arte="' + esc(c.i) + '" src="' + esc(cena(a, 300)) + '" alt="" loading="lazy" decoding="async">' : '') + '<b>' + g[1] + '</b></button>';
+  }).join('') + '</div>';
+}
+function agoraHora() { return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+
+/* destaques: o último canal visto e um pouco de cada coisa que começou há pouco */
+function destaques(noAr) {
+  var l = [], tem = {}; function por(c) { if (c && !tem[c.i] && l.length < 9) { tem[c.i] = 1; l.push(c); } }
+  var rec = guardado.rec.map(function (i) { return porId[i]; }).filter(function (c) { return c && !falhouHaPouco(c.i); }); por(rec[0]);
+  function bons(t, f) { return noAr.filter(function (c) { var a = arte(c); return temaDe(c) === t && a && f.indexOf(a[0]) >= 0 && passando(c); }).map(function (c) { var p = passando(c); return [p.feito > 70 ? 1 : 0, (c.i.length * 7 + new Date().getHours() * 13 + c.n.charCodeAt(0) * 5) % 23, c]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); }
+  var ab = doGrupo(noAr, 0), fi = bons(3, 'P'), es = bons(2, 'L'), se = bons(3, 'L'), no = ab.concat(noAr).filter(function (c) { var a = arte(c); return a[0] === 'L' && c.g.indexOf(1) >= 0; }), en = bons(6, 'L'), inf = bons(4, 'L'), cu = bons(7, 'L');
+  por(ab[0]); por(fi[0]); por(es[0]); por(no[0]); por(fi[1]); por(inf[0]); por(en[0]); por(fi[2]); por(se[0]); por(cu[0]); por(ab[1]); por(ab[2]);
+  return l;
+}
+function htmlCartao(c) {
+  var a = arte(c), p = passando(c), f = a[0] === 'P' ? 'poster' : a ? 'deitada' : 'logo';
+  return '<button class="cartao ' + f + '" data-i="' + esc(c.i) + '" aria-label="Assistir ' + esc(p ? p.t + ', em ' + c.n : c.n) + '" style="--cor:' + corDe(c) + '">' + (f === 'deitada' ? '<span class="chao"><img class="fundo" data-arte="' + esc(c.i) + '" src="' + esc(cena(a, 48)) + '" alt=""></span>' : '') +
+    '<span class="tela">' + (a ? imgArte(c, a, f === 'poster' ? 640 : 720) : marca(c)) + '</span><i class="veu"></i>' +
+    '<span class="diz"><b class="titulo' + ((p ? p.t : c.n).length > 34 ? ' longo' : '') + '">' + esc(p ? p.t : c.n) + '</b><span class="de">' + quadro(c) + '<span>' + esc(p ? c.n : 'Ao vivo agora') + '</span></span>' + (p ? '<span class="tempo">' + p.de + andamento(p) + p.ate + '</span>' : '') + '</span>' +
+    '<i class="tocar"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg></i></button>';
+}
+function telaInicioCel() {
+  pararPrevia(); var v = vistas.inicio || criarVista('inicio'), topo = v.scrollTop; v.innerHTML = ''; v._quando = Date.now();
+  var noAr = brasil.filter(estaNoAr), d = destaques(noAr), s = document.createElement('section'); if (!noAr.length) noAr = brasil;
+  s.className = 'agora'; s.innerHTML = '<div class="luzes"></div><header><h1>Agora <time>' + agoraHora() + '</time></h1><button class="redondo" data-faz="surpresa" aria-label="Canal surpresa"><svg viewBox="0 0 24 24"><path d="M4 7h3.500l9 10H20M4 17h3.500l2.600-2.900M13.600 10l2.900-3H20M17.600 4.600 20 7l-2.400 2.400M17.600 14.600 20 17l-2.400 2.400"/></svg></button></header><div class="vitrine"></div>';
+  var vi = $('.vitrine', s); vi.dataset.lista = guardarLista('Agora na TV', d.concat(doGrupo(noAr, 0).filter(function (c) { return d.indexOf(c) < 0; }))); vi.innerHTML = d.map(htmlCartao).join(''); v.appendChild(s);
+  vi.addEventListener('scroll', function () { clearTimeout(tVitrine); tVitrine = setTimeout(function () { ativar(vi, d, v); }, 70); }, { passive: true });
+  function porTema(t) { return noAr.filter(function (c) { return c.g.indexOf(t) >= 0; }); }
+  function comArte(l) { var a = l.filter(arte), b = l.filter(function (c) { return !arte(c); }); return a.concat(b); }
+  function estante(titulo, l, html, g, classe) {
+    if (!l.length) return; var e = prateleira(v, titulo, l, html), h = $('h2', e); if (classe) e.classList.add(classe);
+    if (g !== undefined) h.innerHTML = '<button data-' + (g === 'idiomas' || g === 'favoritos' || g === 'importar' ? 'vai' : 'br') + '="' + g + '">' + esc(titulo) + '<svg viewBox="0 0 24 24"><path d="m9.500 5 7 7-7 7"/></svg></button>';
+    return e;
+  }
+  var rec = guardado.rec.map(function (i) { return porId[i]; }).filter(Boolean), fav = guardado.fav.map(function (i) { return porId[i]; }).filter(Boolean);
+  if (rec.length > 2) estante('Vistos há pouco', rec, htmlIcone); if (fav.length) estante('Minha lista', fav, htmlIcone, 'favoritos');
+  estante('TV aberta', porTema(0), htmlIcone, 0, 'duas'); dica(v);
+  var fs = porTema(3), po = fs.filter(function (c) { return arte(c)[0] === 'P'; }), resto = fs.filter(function (c) { return po.indexOf(c) < 0; });
+  estante('Filmes', po, htmlAgora, 3, 'cartazes'); estante('Séries e novelas', comArte(resto), htmlAgora, 3);
+  [[2, 'Esportes'], [1, 'Notícias'], [4, 'Infantil e animes'], [6, 'Entretenimento']].forEach(function (x) { estante(x[1], comArte(porTema(x[0])), htmlAgora, x[0]); });
+  if (info.idiomas.length) estante('Do resto do mundo', info.idiomas.filter(function (x) { return x[0] !== 'und'; }).slice(0, 24), htmlBola, 'idiomas');
+  if (meus.length) estante('Seus canais', arrumar(meus), htmlIcone, 'importar', meus.length > 8 ? 'duas' : '');
+  [[5, 'Música'], [7, 'Cultura e documentários'], [8, 'Agro e natureza'], [9, 'Religiosos'], [10, 'Canais públicos'], [11, 'Regionais']].forEach(function (x) { estante(x[1], comArte(porTema(x[0])), x[0] > 8 ? htmlIcone : htmlAgora, x[0], x[0] === 11 ? 'duas' : ''); });
+  var sv = [12, 13, 14, 15, 16].filter(function (x) { return GRUPOS[x] && doGrupo(brasil, x).length; });
+  if (sv.length) { var q = document.createElement('section'); q.className = 'servicos'; q.innerHTML = '<h2>Canais grátis das TVs</h2><div>' + sv.map(function (i) { return '<button data-br="' + i + '">' + GRUPOS[i][1] + '<em>' + doGrupo(brasil, i).length + '</em></button>'; }).join('') + '</div>'; v.appendChild(q); }
+  var p = document.createElement('p'); p.className = 'credito'; p.textContent = 'Canais do projeto iptv-org e dos serviços grátis das marcas de TV. Programação e imagens: Samsung TV Plus e Pluto TV.'; v.appendChild(p);
+  v.scrollTop = topo; ativar(vi, d, v);
+  if (!v._olha) { v._olha = true; v.addEventListener('scroll', function () { var longe = v.scrollTop > 260; if (longe !== v._longe) { v._longe = longe; if (longe) pararPrevia(); else previa(); } }, { passive: true }); }
+}
+/* o cartão do meio acende: a cor dele ilumina o fundo e o canal começa a passar sem som */
+function ativar(vi, d, v) {
+  var cs = vi.children, meio = vi.scrollLeft + vi.clientWidth / 2, k = 0, perto = 1e9; for (var i = 0; i < cs.length; i++) { var x = Math.abs(cs[i].offsetLeft + cs[i].offsetWidth / 2 - meio); if (x < perto) { perto = x; k = i; } }
+  if (!cs[k] || cs[k].classList.contains('ativa')) return; pararPrevia(); for (i = 0; i < cs.length; i++) cs[i].classList.toggle('ativa', i === k);
+  var luzes = $('.luzes', v), a = arte(d[k]), l = document.createElement('i'); l.style.background = a ? 'url("' + cena(a, 48) + '") center/cover' : 'radial-gradient(60% 60% at 50% 40%,' + corDe(d[k]) + ',#12052e 90%)'; luzes.appendChild(l);
+  setTimeout(function () { l.className = 'acesa'; }, 30); setTimeout(function () { while (luzes.children.length > 1 && luzes.firstChild !== l) luzes.removeChild(luzes.firstChild); }, 900);
+  previa.canal = d[k]; previa();
+}
+/* quem abre pelo Safari ainda não sabe que dá para instalar */
+function dica(v) {
+  if (!apple || naTV || noApp || guardado.semDica || /CriOS|FxiOS|EdgiOS/.test(UA)) return; var e = document.createElement('section'); e.className = 'dica';
+  e.innerHTML = '<img src="icones/icone-180.png" alt="" width="58" height="58"><div><b>Coloque o Zapeia na Tela de Início</b><p>Toque em <svg viewBox="0 0 24 24"><path d="M12 14V3.500M8.500 7 12 3.500 15.500 7M7 10.500H5V20.500h14v-10h-2"/></svg> Compartilhar e depois em Adicionar à Tela de Início.</p></div><button data-faz="semdica" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>'; v.appendChild(e);
+}
+/* relógio e barras andam sozinhos; quem volta ao app depois de um tempo encontra a tela em dia */
+function emDia() {
+  var v = vistas.inicio; if (!cel || !v || document.hidden) return; var t = $('.agora time', v); if (t) t.textContent = agoraHora(); pintarPassagem();
+  if (viva !== v || !(player.hidden || player.classList.contains('mini')) || Date.now() - (v._quando || 0) < 6e5 || v.scrollTop > 40) return;
+  var velha = grade && Date.now() / 6e4 - grade.t > 200; (velha ? Promise.all([carregarGrade(true), carregarCenas(true)]) : Promise.resolve()).then(function () { if (viva === v && v.scrollTop <= 40) telaInicio(); });
+}
+setInterval(emDia, 30000); document.addEventListener('visibilitychange', emDia);
+
+/* ---------- celular: o programa embaixo do vídeo, e a luz da imagem em volta ---------- */
+var luz = null, pincel = null;
+function pintarPassagem() {
+  if (!cel || !atual) return; var e = $('#passagem'), c = atual, p = c.o ? null : passando(c); if (!e) return;
+  e.innerHTML = '<div class="quem">' + quadro(c) + '<div><h2>' + esc(p ? p.t : c.n) + '</h2><p>' + (p ? esc(c.n) : c.o ? bandeira(c.p) + esc(nota(c) || nomeIdioma(c.o[0])) : esc(GRUPOS[temaDe(c)][1])) + '</p></div><button class="redondo estrelar" data-faz="favoritar" aria-label="Favoritar"><svg viewBox="0 0 24 24"><path d="m12 4.300 2.400 5 5.400.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z"/></svg></button></div>' +
+    (p ? '<p class="tempo">' + p.de + andamento(p) + p.ate + '</p>' + (p.dep ? '<p class="depois">A seguir: ' + esc(p.dep) + '</p>' : '') : '') +
+    '<div class="pilulas">' + (c.o ? '' : '<button data-faz="tv"><svg viewBox="0 0 24 24"><path d="M4 5.500h16v11H4zM9 20h6"/></svg>Modo TV</button>') + '<button data-faz="telacheia"><svg viewBox="0 0 24 24"><path d="M4 9V4.500h4.500M15.500 4.500H20V9M20 15v4.500h-4.500M8.500 19.500H4V15"/></svg>Tela cheia</button><button data-faz="qualidade"><svg viewBox="0 0 24 24"><path d="M4 8h9M17.500 8H20M4 16h2.500M11 16h9"/><circle cx="15.200" cy="8" r="2.200"/><circle cx="8.800" cy="16" r="2.200"/></svg>Qualidade</button></div>';
+}
+/* amostra pequena e borrada do vídeo. Onde o navegador não deixa copiar a imagem, fica só o roxo */
+setInterval(function () {
+  if (!cel || !atual || tv || player.hidden || document.hidden || player.classList.contains('mini') || video.paused || !video.videoWidth || !emPe()) return;
+  if (!luz) { luz = $('#luz'); pincel = luz && luz.getContext && luz.getContext('2d'); } if (!pincel) return;
+  try { pincel.globalAlpha = .3; pincel.drawImage(video, 0, 0, luz.width, luz.height); } catch (e) {}
+}, 240);
+
+/* arrastar o vídeo para baixo leva o player junto com o dedo */
+(function () {
+  var t = $('#tela'), y0 = 0, x0 = 0, d = 0, indo = false, vale = false, t0 = 0;
+  function solta(dur) { player.style.transition = dur ? 'transform ' + dur + 'ms cubic-bezier(.2,.8,.3,1),border-radius .2s' : ''; }
+  t.addEventListener('touchstart', function (e) { vale = cel && !tv && !cheia() && emPe() && !player.classList.contains('mini') && e.touches.length === 1 && !e.target.closest('input'); indo = false; d = 0; if (vale) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); } }, { passive: true });
+  t.addEventListener('touchmove', function (e) {
+    if (!vale) return; var x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+    if (!indo) { if (Math.abs(x) < 6 && Math.abs(y) < 6) return; if (y < Math.abs(x) * 1.2) { vale = false; return; } indo = true; y0 += y; y = 0; player.classList.remove('subindo'); solta(0); }
+    if (e.cancelable) e.preventDefault(); toque = null; d = Math.max(0, y); player.style.transform = 'translate3d(0,' + d + 'px,0) scale(' + (1 - Math.min(.08, d / 5000)) + ')'; player.style.borderRadius = Math.min(38, d / 4) + 'px';
+  }, { passive: false });
+  function fim() {
+    if (!vale || !indo) { vale = false; return; } vale = indo = false; var some = d > 130 || (d > 40 && d / (Date.now() - t0) > .6); solta(some ? 200 : 260);
+    player.style.transform = some ? 'translate3d(0,100%,0)' : ''; if (!some) player.style.borderRadius = ''; setTimeout(function () { solta(0); if (some) { player.style.visibility = 'hidden'; fechar(); setTimeout(function () { player.style.transform = player.style.borderRadius = player.style.visibility = ''; }, 60); } }, some ? 200 : 270);
+  }
+  t.addEventListener('touchend', fim, { passive: true }); t.addEventListener('touchcancel', fim, { passive: true });
+})();
 
 /* ---------- Modo TV: tela cheia, um canal depois do outro, com número e guia por categoria. Só canais do Brasil que estão funcionando ---------- */
 var tv = null, grade = null, esperaGrade = null, caixaTV = null;
@@ -1352,7 +1505,7 @@ function buscarVersao() {
 }
 function atualizar() {
   if (atualizando) return Promise.resolve(); atualizando = true; var ini = Date.now(), falhou = false, novos = -1, versao = false;
-  return noMaximo(buscarVersao(), 8000, false).then(function (v) { versao = v; return buscarCanais().then(function (n) { novos = n; }, function () { falhou = true; }); })
+  return noMaximo(Promise.all([buscarVersao(), carregarGrade(true), cel ? carregarCenas(true) : 0]), 8000, [false]).then(function (v) { versao = v[0]; return buscarCanais().then(function (n) { novos = n; }, function () { falhou = true; }); })
     .then(function () { if (guardado.nuvem && !falhou) return noMaximo(sincronizar(), 12000); })
     .then(function () {
       if (novos < 0 && !falhou) { if (viva === vistas.inicio) { telaInicio(); previa(); } else if (viva === vistas.favoritos) telaFavoritos(); }
@@ -1397,8 +1550,8 @@ function atualizar() {
   palco.addEventListener('touchend', soltar, { passive: true }); palco.addEventListener('touchcancel', soltar, { passive: true });
 })();
 
-Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus()]).then(function (r) {
-  base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); rota();
+Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), cel ? noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500) : 0]).then(function (r) {
+  base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); rota(); corpo.classList.add('pronto');
   if (naTV) focar($('.capa .botao'));
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();
   var quieto = window.requestIdleCallback || function (f) { return setTimeout(f, 1200); };

@@ -1,4 +1,4 @@
-"""Modo TV: número fixo de cada canal do Brasil, programação (o que passa agora e depois) e, com --testar, nova conferida nos canais.
+"""Modo TV e app de celular: número fixo de cada canal do Brasil, programação (o que passa agora e depois) e, com --testar, nova conferida nos canais.
 
 Roda em toda publicação e leva segundos. Com --testar, refaz o teste só dos canais do Brasil: quem voltou ao ar reaparece
 e quem caiu some do Modo TV sem esperar a atualização diária, que testa o mundo todo."""
@@ -53,10 +53,38 @@ def baixar(nome):
         except Exception as e: erro = e; time.sleep(3)
     print('  sem a programação de', nome, '->', erro); return None
 
+LINEAR = 'https://tvpnlogopus.samsungcloud.tv/platform/image/contents/vc/00/LINEAR/'
+def imagem(u):
+    """Endereço curto da imagem do programa. A primeira letra diz o formato: L deitada, P pôster, Q quadrada."""
+    if not u: return None
+    if u.startswith(LINEAR): return 'L' + u[len(LINEAR):]
+    m = re.match(r'https://images\.pluto\.tv/((?:episodes|series)/[^?]+)', u)
+    return m and ('P' if '/poster' in m[1].lower() else 'Q') + m[1]
+
+def cores(br):
+    """Cor que mais aparece em cada logo, para o bloco do canal combinar com ele."""
+    try: from PIL import Image
+    except ImportError: return None
+    import colorsys
+    saida = {}
+    for c in br:
+        arq = f"{RAIZ}/logos/{c.get('l')}.webp"
+        if not c.get('l') or not os.path.exists(arq): continue
+        im = Image.open(arq).convert('RGBA'); im.thumbnail((48, 48)); soma = {}
+        for r, g, b, a in im.getdata():
+            if a < 130: continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255); peso = s * v
+            if peso < .18: continue
+            x = soma.setdefault(int(h * 18), [0, 0, 0, 0]); x[0] += peso; x[1] += r * peso; x[2] += g * peso; x[3] += b * peso
+        if soma:
+            p, r, g, b = max(soma.values())
+            if p > 12: saida[c['i']] = '%02x%02x%02x' % (int(r / p), int(g / p), int(b / p))
+    return saida
+
 def minuto(s): return int(datetime.strptime(s[:14] + ' +0000', '%Y%m%d%H%M%S %z').timestamp() // 60)
 
 def programar(br):
-    agora = int(time.time() // 60); de, ate = agora - 240, agora + 1800; grade = {}
+    agora = int(time.time() // 60); de, ate = agora - 240, agora + 1800; grade, fotos, todas = {}, {}, {}
     for nome, prefixo in SERVICOS:
         dados = baixar(nome)
         if not dados: continue
@@ -70,17 +98,22 @@ def programar(br):
             x = p.get('channel')
             if x not in de_quem: continue
             a, b = minuto(p.get('start')), minuto(p.get('stop')); t = ' '.join((p.findtext('title') or '').split())
+            m = re.match(r'(.{4,}?) - (\1.*)$', t, re.I)          # "Fulano - Fulano: o episódio" vira "Fulano: o episódio"
+            if m: t = m[2]
             if re.match(r'(to be announced|tba|sem informa|programa[çc][ãa]o n[ãa]o)', t, re.I): continue
-            if b > de and a < ate and t and b > a: lidos.setdefault(x, []).append((a, b, t[:90]))
+            if b > de and a < ate and t and b > a: i = p.find('icon'); lidos.setdefault(x, []).append((a, b, t[:90], imagem(i.get('src') if i is not None else '') if a < agora + 620 else None))
         for x, l in lidos.items():
-            l.sort(); saida = []; fim = None
-            for a, b, t in l:
+            l.sort(key=lambda y: y[:3]); saida, fig = [], []; fim = None
+            for a, b, t, f in l:
+                f = todas.setdefault(f, len(todas)) if f else -1
+                if a < agora + 620 and (not fig or fig[-1] != f): fig += [a - agora, f]
                 if fim is not None and a - fim > 2: saida += [fim - agora, '']       # buraco na grade
                 saida += [a - agora, t]
                 fim = max(fim or b, b)
             saida += [fim - agora, '']
-            for i in de_quem[x]: grade.setdefault(i, saida)
-    return agora, grade
+            for i in de_quem[x]:
+                if i not in grade: grade[i] = saida; fotos[i] = fig
+    return agora, grade, dict(t=agora, u=list(todas), c={i: f for i, f in fotos.items() if max(f[1::2], default=-1) >= 0})
 
 def testar(br):
     import asyncio
@@ -105,8 +138,9 @@ def testar(br):
 def main():
     br = ler('brasil')
     if '--testar' in sys.argv: testar(br)
-    velho = ler('tv', {}); num = numerar(br, velho.get('n', {})); agora, grade = programar(br)
+    velho = ler('tv', {}); num = numerar(br, velho.get('n', {})); agora, grade, fotos = programar(br); cor = cores(br)
     if not grade and velho.get('p'): agora, grade = velho['t'], velho['p']
-    gravar('tv', dict(t=agora, n=num, p=grade))
-    print('Modo TV:', len(br), 'canais numerados,', len(grade), 'com programação,', os.path.getsize(f'{RAIZ}/dados/tv.json') // 1024, 'KB')
+    elif grade: gravar('fotos', fotos)
+    gravar('tv', dict(t=agora, n=num, p=grade, k=velho.get('k', {}) if cor is None else cor))
+    print('Modo TV:', len(br), 'canais numerados,', len(grade), 'com programação,', os.path.getsize(f'{RAIZ}/dados/tv.json') // 1024, 'KB,', len(fotos['u']), 'imagens')
 if __name__ == '__main__': main()
