@@ -174,6 +174,7 @@ var DESENHOS = {
   lupa: '<circle cx="10.600" cy="10.600" r="6"/><path d="m15.200 15.200 5 5"/>', volta: '<path d="m14.500 5-7 7 7 7"/>', vai: '<path d="m9.500 5 7 7-7 7"/>', toca: '<path d="M8 5.500v13l11-6.500z" fill="currentColor" stroke="none"/>', tv: '<path d="M4 5.500h16v11H4zM9 20h6"/>',
   engrenagem: '<path d="M10.10 5.16L10.27 2.66L13.73 2.66L13.90 5.16L15.50 5.82L17.38 4.17L19.83 6.62L18.18 8.50L18.84 10.10L21.34 10.27L21.34 13.73L18.84 13.90L18.18 15.50L19.83 17.38L17.38 19.83L15.50 18.18L13.90 18.84L13.73 21.34L10.27 21.34L10.10 18.84L8.50 18.18L6.62 19.83L4.17 17.38L5.82 15.50L5.16 13.90L2.66 13.73L2.66 10.27L5.16 10.10L5.82 8.50L4.17 6.62L6.62 4.17L8.50 5.82z"/><circle cx="12" cy="12" r="3"/>',
   surpresa: '<path d="M4 7h3.500l9 10H20M4 17h3.500l2.600-2.900M13.600 10l2.900-3H20M17.600 4.600 20 7l-2.400 2.400M17.600 14.600 20 17l-2.400 2.400"/>', estrela: '<path d="m12 4.300 2.400 5 5.400.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z"/>', globo: '<circle cx="12" cy="12" r="8.200"/><path d="M3.800 12h16.400M12 3.800c2.500 2.300 3.700 5 3.700 8.200s-1.200 5.900-3.700 8.200c-2.500-2.300-3.700-5-3.700-8.200s1.200-5.900 3.700-8.200z"/>',
+  dado: '<rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M8.500 8.500v.01M15.500 8.500v.01M12 12v.01M8.500 15.500v.01M15.500 15.500v.01" stroke-width="2.600"/>', proibido: '<circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/>',
   baixar: '<path d="M12 4v10M8 10.500l4 4 4-4M4.500 15.500V20h15v-4.500"/>', canais: '<path d="M4 6.500h3M10 6.500h10M4 12h3M10 12h10M4 17.500h3M10 17.500h10"/>', aparelhos: '<path d="M3.500 5.500h12v8.500h-12zM7 17.500h4M17 9.500h4v10h-5.500v-5"/>', pecas: '<path d="M4.500 8h4a2.200 2.200 0 1 1 4 0h4v4a2.200 2.200 0 1 1 0 4v4h-12z"/>', pessoa: '<circle cx="12" cy="8.200" r="3.700"/><path d="M4.800 20c.6-4 3.400-6 7.200-6s6.600 2 7.200 6"/>', pessoas: '<circle cx="9" cy="8.500" r="3.300"/><path d="M2.800 19.500c.5-3.600 2.900-5.400 6.200-5.400s5.700 1.800 6.200 5.400M15.500 5.600a3.200 3.200 0 0 1 0 6M17.600 14.400c2 .7 3.200 2.300 3.600 5.100"/>', gira: '<path d="M19 12a7 7 0 1 1-2.100-5M19 4v4h-4"/>'
 };
 function risco(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + DESENHOS[k] + '</svg>'; }
@@ -504,16 +505,23 @@ function pintarFamilia() {
 document.addEventListener('visibilitychange', function () { var f = guardado.familia; if (!document.hidden && f && Date.now() - (f.em || 0) > 3e5) { if (f.dono) enviarFamilia(); else buscarFamilia(); } });
 
 /* ---------- perfis: favoritos, vistos, biblioteca, continuar assistindo e conta do Stremio de cada um, neste aparelho ---------- */
-var AVATARES = [['capivara', 'Capivara'], ['gata', 'Gata'], ['raposa', 'Raposa'], ['astronauta', 'Astronauta'], ['coruja', 'Coruja'], ['dragao', 'Dragão'], ['onca', 'Onça'], ['tucano', 'Tucano'], ['polvo', 'Polvo'], ['robo', 'Robô'], ['unicornio', 'Unicórnio'], ['panda', 'Panda']];
+/* o avatar é um gatinho: pelo, estampa, olhos, acessório, roupa, fundo e expressão, guardados como "1.1.1.3.8.3.1". Quantas opções há de cada uma: */
+var GATO = [['fur', 15], ['pat', 9], ['eye', 8], ['acc', 21], ['clo', 43], ['bg', 22], ['exp', 12]];
+var PRONTOS = ['2.3.1.16.0.1.1', '1.1.1.3.8.3.1', '6.7.2.1.13.6.0', '3.8.2.11.11.2.4', '0.1.0.5.0.0.3', '2.0.0.14.10.7.7', '3.6.3.20.9.18.1', '11.0.5.17.7.19.6', '9.0.2.4.3.1.11', '10.8.3.2.14.4.7', '14.2.3.12.12.5.5', '8.5.1.19.2.2.2'];
 /* fazendoP é o perfil aberto para criar ou editar: { id, n, a } */
-var travado = false, destinoP = '', editandoP = false, fazendoP = null;
-function avatarVale(a) { return AVATARES.some(function (v) { return v[0] === a; }); }
-function perfis() { try { var p = JSON.parse(localStorage.getItem('zapeia-perfis')); if (p && Array.isArray(p.l)) { p.l.forEach(function (x, i) { if (!avatarVale(x.a)) x.a = AVATARES[i % AVATARES.length][0]; }); return p; } } catch (e) {} return { l: [], at: '' }; }
-function avatarLivre(p) { var l = AVATARES.filter(function (v) { return !p.l.some(function (x) { return x.a === v[0]; }); }); return (l[0] || AVATARES[0])[0]; }
-function fotoP(a) { return 'icones/p/' + a + '.svg'; }
+var travado = false, destinoP = '', editandoP = false, fazendoP = null, abaG = 0;
+function gatoVale(a) { var p = String(a || '').split('.'); return p.length === GATO.length && p.every(function (x, i) { return /^\d+$/.test(x) && +x < GATO[i][1]; }); }
+function opcoesG(a) { var o = {}; a.split('.').forEach(function (x, i) { o[GATO[i][0]] = +x; }); return o; }
+function textoG(o) { return GATO.map(function (x) { return o[x[0]]; }).join('.'); }
+function perfis() { try { var p = JSON.parse(localStorage.getItem('zapeia-perfis')); if (p && Array.isArray(p.l)) { p.l.forEach(function (x, i) { if (!gatoVale(x.a)) x.a = PRONTOS[i % PRONTOS.length]; }); return p; } } catch (e) {} return { l: [], at: '' }; }
+function gatoLivre(p) { var l = PRONTOS.filter(function (v) { return !p.l.some(function (x) { return x.a === v; }); }); return l[0] || PRONTOS[0]; }
+function carregarGato() { return biblioteca('icones/gatinho.js').then(function () { if (!window.Gatinho) throw new Error('gatinho'); }); }
+/* o desenho chega depois na primeira vez; até lá o lugar dele fica guardado */
+function miolo(a) { return window.Gatinho ? window.Gatinho.svg(opcoesG(a)) : ''; }
+function pintarGatos(raiz) { function pinta() { $$('[data-gato]', raiz).forEach(function (x) { if (!x.firstChild) x.innerHTML = miolo(x.dataset.gato); }); } if (window.Gatinho) pinta(); else if ($('[data-gato]', raiz)) carregarGato().then(pinta, function () {}); }
 function gravarPerfis(p) { try { localStorage.setItem('zapeia-perfis', JSON.stringify(p)); return true; } catch (e) { recado('O navegador não deixou guardar'); return false; } }
 function perfilAtual() { var p = perfis(); return p.l.filter(function (x) { return x.id === p.at; })[0]; }
-function bolaP(x) { return '<i class="bolap"><img src="' + fotoP(x.a) + '" alt=""></i>'; }
+function bolaP(x) { return '<i class="bolap" data-gato="' + x.a + '">' + miolo(x.a) + '</i>'; }
 function guardarPerfil(id) { if (window.Cinema) window.Cinema.salvar(); localStorage.setItem('zapeia-p-' + id, JSON.stringify({ fav: guardado.fav, rec: guardado.rec, cine: localStorage.getItem('zapeia-cinema') || '' })); }
 /* perfil novo começa sem nada assistido, mas com os addons da casa */
 function cinemaNovo() { var S = cinemaGuardado(); return JSON.stringify({ addons: (S.addons || []).filter(function (a) { return !a.conta; }), semServ: S.semServ || {}, verCat: S.verCat || {}, famq: S.famq, leg: S.leg || 'pob', semConvite: S.semConvite }); }
@@ -528,25 +536,49 @@ function criarPerfil(n, a, ir2) {
   if (!p.at) { p.at = x.id; if (gravarPerfis(p)) { try { sessionStorage.setItem('zapeia-p', x.id); } catch (e) {} ir(ir2 || 'inicio'); recado('Oi, ' + x.n); } return; } if (gravarPerfis(p)) abrirPerfil(x.id, ir2);
 }
 function telaPerfis() {
-  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: avatarLivre(p) })); v.classList.toggle('editap', editandoP && !f);
-  if (!f) { v.innerHTML = '<div class="entrada"><img src="icones/icone-180.png" alt="" width="76" height="76"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return; }
-  v.innerHTML = '<div class="entrada fazp"><i class="bolap grande"><img src="' + fotoP(f.a) + '" alt=""></i><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
-    '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><h2>Escolha o avatar</h2><div class="avas">' + AVATARES.map(function (a) { return '<button type="button" data-perfil="av:' + a[0] + '" aria-label="' + a[1] + '" aria-pressed="' + (a[0] === f.a) + '"><img src="' + fotoP(a[0]) + '" alt=""></button>'; }).join('') + '</div><p class="errop" role="alert"></p><button class="botao forte" type="submit">' + (f.id ? 'Salvar' : 'Começar') + '</button></form>' +
-    (f.id ? '<button class="ligacao ruim" data-perfil="apagar">Apagar perfil</button>' : '') + '<button class="ligacao" data-perfil="pular">' + (p.l.length ? 'Voltar' : 'Agora não') + '</button></div>';
-  var n = $('#nomep', v); n.oninput = function () { f.n = n.value; $('.errop', v).textContent = ''; };
+  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: gatoLivre(p) })); v.classList.toggle('editap', editandoP && !f);
+  if (!f) { v.innerHTML = '<div class="entrada"><img src="icones/icone-180.png" alt="" width="76" height="76"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
+  v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
+    '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><div class="palcog"><i class="bolap grande" data-gato="' + f.a + '">' + miolo(f.a) + '</i><button type="button" class="sorte" data-perfil="sorte" aria-label="Sortear um gatinho">' + risco('dado') + '</button></div><div class="abag" role="tablist"></div><div class="opsg"></div>' +
+    '<div class="peg"><p class="errop" role="alert"></p><div><button class="botao leve" type="button" data-perfil="pular">' + (p.l.length ? 'Voltar' : 'Agora não') + '</button><button class="botao forte" type="submit">' + (f.id ? 'Salvar' : 'Começar') + '</button></div></div></form>' + (f.id ? '<button class="ligacao ruim" data-perfil="apagar">Apagar perfil</button>' : '') + '</div>';
+  var n = $('#nomep', v); n.oninput = function () { f.n = n.value; $('.errop', v).textContent = ''; }; pintarOpcoes();
   $('form', v).onsubmit = function (e) {
     e.preventDefault(); var nome = n.value.trim().slice(0, 18), q = perfis(), x; if (!nome) { $('.errop', v).textContent = 'Falta o nome'; if (!naTV) n.focus(); return; } n.blur(); fazendoP = null;
     if (!f.id) return criarPerfil(nome, f.a, destinoP); x = q.l.filter(function (y) { return y.id === f.id; })[0]; if (x) { x.n = nome; x.a = f.a; gravarPerfis(q); } editandoP = false; telaPerfis(); if (corpo.classList.contains('teclado')) focar($('.bolas button', v));
   };
   if (!f.id && !naTV && !('ontouchstart' in window)) n.focus();
 }
-function abrirFeitio(f) { fazendoP = f; telaPerfis(); var v = vistas.perfis; v.scrollTop = 0; if (corpo.classList.contains('teclado')) focar($(f ? '#nomep' : '.bolas button', v)); }
+/* as opções do gatinho, por aba */
+var ABASG = ['Gatinhos', 'Pelo', 'Rosto', 'Roupas', 'Acessórios', 'Fundo'];
+function pintarOpcoes() {
+  var v = vistas.perfis, f = fazendoP, G = window.Gatinho, cx = $('.opsg', v), o, h = '', foco = document.activeElement, era = foco && v.contains(foco) && foco.dataset.perfil;
+  if (!G) { cx.innerHTML = '<div class="vazio espera">Chamando os gatinhos</div>'; carregarGato().then(function () { if (fazendoP && viva === v) { pintarGatos(v); pintarOpcoes(); } }, function () { cx.innerHTML = '<div class="vazio"><strong>Os gatinhos não vieram.</strong>Dá para criar o perfil e escolher depois.</div>'; }); return; }
+  o = opcoesG(f.a);
+  function com(k, i) { var q = opcoesG(f.a); q[k] = i; return q; }
+  function bt(k, i, dentro, nome, classe, escrito) { return '<button type="button" class="' + classe + '" data-perfil="g:' + k + ':' + i + '" aria-pressed="' + (o[k] === i) + '" aria-label="' + esc(nome) + '">' + dentro + (escrito ? '<b>' + esc(escrito) + '</b>' : '') + '</button>'; }
+  function cores(k, l, cor) { return '<div class="coresg">' + l.map(function (x) { return bt(k, x[1], '<i style="background:' + cor(x[0]) + '"></i>', x[0][0], 'corg'); }).join('') + '</div>'; }
+  function num(l) { return l.map(function (x, i) { return [x, i]; }); } function quadros(l) { return '<div class="quadrosg">' + l.join('') + '</div>'; }
+  if (abaG === 0) h = '<h2>Escolha um e mude o que quiser</h2>' + quadros(PRONTOS.map(function (a) { return '<button type="button" class="prontog" data-perfil="p:' + a + '" aria-pressed="' + (a === f.a) + '" aria-label="Gatinho pronto"><i>' + miolo(a) + '</i></button>'; }));
+  if (abaG === 1) h = '<h2>Cor</h2>' + cores('fur', num(G.SG.fur), function (x) { return x[1]; }) + (o.fur === G.SPHYNX ? '<p class="dicag">O Sphynx não tem pelo, então não tem estampa.</p>' : '<h2>Estampa</h2>' + quadros(G.SG.pat.map(function (x, i) { return bt('pat', i, '<i class="redg">' + G.svg({ fur: o.fur, pat: i, eye: o.eye, acc: 0, clo: 7, bg: o.bg, exp: 0 }) + '</i>', 'Estampa ' + x, 'quadrog', x); })));
+  if (abaG === 2) h = '<h2>Expressão</h2>' + quadros(G.EXP.map(function (x, i) { var q = com('exp', i); q.acc = 0; return bt('exp', i, '<i class="redg">' + G.svg(q) + '</i>', x[0], 'quadrog', x[0]); })) + '<h2>Cor dos olhos</h2>' + cores('eye', num(G.SG.eye), function (x) { return x[2] ? 'linear-gradient(90deg,' + x[1] + ' 50%,' + x[2] + ' 50%)' : x[1]; });
+  if (abaG === 3) h = '<h2>Roupas</h2>' + quadros(num(G.SG.clo).slice(0, G.UNI0).sort(function (a, b) { return (b[1] === 7) - (a[1] === 7); }).map(function (x) { return bt('clo', x[1], x[1] === 7 ? '<i class="semg">' + risco('proibido') + '</i>' : '<i>' + G.roupa(x[1]) + '</i>', x[0][0], 'quadrog', x[1] === 7 ? 'Nenhuma' : x[0][0]); })) + '<h2>Camisa do seu time</h2>' + quadros(num(G.SG.clo).slice(G.UNI0).map(function (x) { return bt('clo', x[1], '<i>' + G.roupa(x[1]) + '</i>', x[0][0], 'quadrog'); }));
+  if (abaG === 4) h = '<h2>Acessórios</h2>' + quadros(G.SG.acc.map(function (x, i) { return bt('acc', i, (i ? '<i>' + G.acessorio(i) : '<i class="semg">' + risco('proibido')) + '</i>', x[0], 'quadrog', x[0]); }));
+  if (abaG === 5) h = '<h2>Cores</h2>' + cores('bg', num(G.SG.bg).filter(function (x) { return !x[0][2]; }), function (x) { return 'radial-gradient(circle at 35% 30%,' + x[1][0] + ',' + x[1][1] + ')'; }) + '<h2>Orgulho LGBTQIAPN+</h2>' + quadros(num(G.SG.bg).filter(function (x) { return x[0][2]; }).map(function (x) { return bt('bg', x[1], '<i class="redg"><svg viewBox="0 0 200 200" aria-hidden="true">' + G.bandeira(x[0][2]) + '</svg></i>', x[0][0], 'quadrog', maiusc(x[0][0].replace(/^Bandeira /, ''))); }));
+  cx.innerHTML = h; $('.abag', v).innerHTML = ABASG.map(function (x, i) { return '<button type="button" role="tab" data-perfil="aba:' + i + '" aria-selected="' + (i === abaG) + '">' + x + '</button>'; }).join('');
+  if (era) { foco = $$('[data-perfil]', v).filter(function (b) { return b.dataset.perfil === era; })[0]; if (foco && foco !== document.activeElement) { if (corpo.classList.contains('teclado')) focar(foco); else try { foco.focus({ preventScroll: true }); } catch (e) {} } }
+}
+function maiusc(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+function vestirGato(a) { var v = vistas.perfis, b = $('.palcog .bolap', v); fazendoP.a = a; b.dataset.gato = a; b.innerHTML = miolo(a); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); pintarOpcoes(); }
+function abrirFeitio(f) { fazendoP = f; abaG = 0; telaPerfis(); var v = vistas.perfis; v.scrollTop = 0; if (corpo.classList.contains('teclado')) focar($(f ? '#nomep' : '.bolas button', v)); }
 function tocarPerfil(k) {
-  var p = perfis(), v = vistas.perfis, x;
+  var p = perfis(), v = vistas.perfis, x, q = k.split(':');
   if (k === 'pular') { if (fazendoP && p.l.length) return abrirFeitio(null); fazendoP = null; return ir(destinoP || 'inicio'); }
-  if (k.slice(0, 3) === 'av:') { fazendoP.a = k.slice(3); $('.grande img', v).src = fotoP(fazendoP.a); return $$('.avas button', v).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.perfil === k); }); }
+  if (q[0] === 'aba') { abaG = +q[1]; pintarOpcoes(); x = $('.abag [aria-selected=true]', v); x.parentNode.scrollLeft = x.offsetLeft - 60; var fx = $('.palcog', v).getBoundingClientRect().bottom - $('.abag', v).getBoundingClientRect().top, alto = $('.opsg', v).getBoundingClientRect().top - $('.abag', v).getBoundingClientRect().bottom; if (fx > -2 && alto < 0) v.scrollTop += alto; $('.opsg', v).scrollTop = 0; return; }
+  if (q[0] === 'p') return vestirGato(q[1]); if (q[0] === 'g') { x = opcoesG(fazendoP.a); x[q[1]] = +q[2]; return vestirGato(textoG(x)); }
+  /* as camisas de time são muitas: no sorteio contam como uma roupa só */
+  if (k === 'sorte') return vestirGato(GATO.map(function (g) { var n = function (m) { return Math.floor(Math.random() * m); }, r = g[0] === 'clo' ? n(16) : g[0] === 'bg' ? n(12) : n(g[1]); return g[0] === 'clo' && r > 14 ? 15 + n(28) : g[0] === 'bg' && r > 7 ? r + 10 : r; }).join('.'));
   if (k === 'editar') { editandoP = !editandoP; telaPerfis(); return corpo.classList.contains('teclado') && focar($('.bolas button', v)); }
-  if (k === 'novo') return abrirFeitio({ id: '', n: '', a: avatarLivre(p) }); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
+  if (k === 'novo') return abrirFeitio({ id: '', n: '', a: gatoLivre(p) }); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
   if (k !== 'apagar') return editandoP ? abrirFeitio({ id: x.id, n: x.n, a: x.a }) : abrirPerfil(k, destinoP);
   escolher('Apagar ' + x.n + '? Os favoritos e a biblioteca dele somem deste aparelho.', [[1, 'Apagar'], [0, 'Manter']], null, function (s) {
     if (!s) return; p.l = p.l.filter(function (y) { return y !== x; }); editandoP = false; fazendoP = null; localStorage.removeItem('zapeia-p-' + x.id); if (p.at !== x.id) { gravarPerfis(p); return abrirFeitio(null); }
@@ -623,14 +655,15 @@ document.addEventListener('visibilitychange', function () { var n = guardado.nuv
 window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem(); });
 
 /* ---------- configurações: tudo o que se ajusta fica atrás da engrenagem ---------- */
-function linhaConf(vai, ic, t, s, foto) { return '<button class="linhac" ' + vai + '><i' + (foto ? ' class="foto"><img src="' + foto + '" alt="">' : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
+function linhaConf(vai, ic, t, s, gato) { return '<button class="linhac" ' + vai + '><i' + (gato ? ' class="foto" data-gato="' + gato + '">' + miolo(gato) : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
 function telaConfig() {
   var v = vistas.config || criarVista('config'), c = {}, n = guardado.nuvem, fa = guardado.familia, pa = perfilAtual(); try { c = JSON.parse(localStorage.getItem('zapeia-cinema') || '{}'); } catch (e) {} var ad = (c.addons || []).filter(function (a) { return !a.base; }).length;
   v.innerHTML = '<div class="cabeca simples"><button class="redondo voltar" data-faz="atras" aria-label="Voltar">' + risco('volta') + '</button><h1>Configurações</h1></div><div class="ajustes">' +
     '<h2>Canais ao vivo</h2><div class="grupoc">' + linhaConf('data-vai="importar"', 'baixar', 'Importar canais', 'Lista M3U, links ou addon do Stremio') + linhaConf('data-vai="importar/meus"', 'canais', 'Meus canais', meus.length ? conta(meus.length, 'canal importado', 'canais importados') + '. Mude nome, categoria ou apague' : 'Nenhum canal importado ainda') + linhaConf('data-vai="importar/nuvem"', 'aparelhos', 'Sincronizar canais', n ? erroNuvem ? 'A última sincronização falhou' : 'Ligado. Sincronizado ' + hora(n.em) : 'Os mesmos canais no celular, na TV e no computador') + '</div>' +
-    '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && fotoP(pa.a)) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
+    '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
     '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio, addons e notas', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + '</div>' +
     '<h2>Zapeia</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
+  pintarGatos(v);
 }
 var PARTES = { '': ['Importar canais', 'Cole uma lista M3U, o link de uma lista, links soltos ou o link de um addon do Stremio com canais de TV. '], meus: ['Meus canais', ''], nuvem: ['Sincronizar canais', ''], familia: ['Família', ''] };
 function parteImportar(p) { var v = vistas.importar; p = PARTES[p] ? p : ''; if (v.dataset.parte !== p) v.scrollTop = 0; v.dataset.parte = p; $('h1', v).textContent = PARTES[p][0]; $('.expl', v).textContent = PARTES[p][1]; }
@@ -1285,6 +1318,7 @@ function focar(el, semRolar) {
   var vai = function (c, eixo, ate) { var o = { behavior: s }; o[eixo] = ate; try { c.scrollTo(o); } catch (e) { c[eixo === 'left' ? 'scrollLeft' : 'scrollTop'] = ate; } };
   if (f) vai(f, 'left', el.offsetLeft - f.clientWidth / 2 + el.offsetWidth / 2);
   var v = el.closest('.vista'); if (v && !el.closest('.filtros')) { var r = el.getBoundingClientRect(), rv = v.getBoundingClientRect(); vai(v, 'top', el.closest('.agora') ? 0 : v.scrollTop + r.top - rv.top - rv.height / 2 + r.height / 2); }
+  var og = el.closest('.opsg'); if (og && og.scrollHeight > og.clientHeight + 4) { var re = el.getBoundingClientRect(), ro = og.getBoundingClientRect(); og.scrollTop += re.top - ro.top - ro.height / 2 + re.height / 2; }
   var o = el.closest('.opcoes'); if (o) o.scrollTop = el.offsetTop - o.clientHeight / 2;
 }
 function visiveis(raiz) { return $$('button:not(.seta),input:not([type=file]),textarea,summary,a.botao', raiz).filter(function (b) { return b.offsetParent !== null && !b.disabled && b.tabIndex >= 0; }); }
