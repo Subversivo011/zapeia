@@ -25,6 +25,7 @@ def variante(txt, base):
                 if m.strip() and not m.startswith('#'): return urljoin(base, m.strip())
     return None
 
+HEVC = set()   # links testados que só oferecem vídeo em HEVC
 async def testar(s, url):
     try:
         st, cors, txt, final = await pegar(s, url)
@@ -36,6 +37,7 @@ async def testar(s, url):
         if '.mpd' in url:                                        # formato DASH: só serve o que não tem proteção
             return 'morto' if '<MPD' not in txt or 'ContentProtection' in txt else 'ok' if aberto else 'nativo'
         if '#EXTM3U' not in txt[:400]: return 'morto'
+        if re.search(r'hvc1|hev1', txt) and 'avc1' not in txt: HEVC.add(url)
         v = variante(txt, final)
         if v:
             st, cors2, t2, _ = await pegar(s, v)

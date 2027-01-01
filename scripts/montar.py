@@ -12,8 +12,9 @@ from PIL import Image
 try: import cairosvg
 except Exception: cairosvg = None   # sem ela, só os logos em SVG ficam de fora
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from testar import testar_todos, UA
+from testar import testar_todos, HEVC, UA
 from logos import tratar
+from gratis import canais_gratis, chave as chave_nome, simples, SERVICOS
 from brasil import ABERTA, GRUPO_BR, PAGOS, ACENTOS, NOMES, PREFERIR, BERCO
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +22,7 @@ API = 'https://iptv-org.github.io/api/'
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
 # As categorias do iptv-org agrupadas em poucas prateleiras
-GRUPOS = ['aberta', 'noticias', 'esportes', 'filmes', 'infantil', 'musica', 'entretenimento', 'cultura', 'agro', 'religiosos', 'publicos', 'variedades']
+GRUPOS = ['aberta', 'noticias', 'esportes', 'filmes', 'infantil', 'musica', 'entretenimento', 'cultura', 'agro', 'religiosos', 'publicos', 'variedades'] + SERVICOS   # os serviços dizem de onde o canal vem, sempre junto com o tema
 DE_PARA = {}
 for g, cats in dict(noticias='news business weather', esportes='sports', filmes='movies series classic', infantil='kids animation',
                     musica='music', entretenimento='entertainment comedy lifestyle cooking travel relax family shop auto interactive woman',
@@ -79,6 +80,15 @@ def main():
     # a lista oficial do Brasil no iptv-org: inclui canais de fora feitos para cá, como os da Pluto TV
     lista_br = open(f'{a.api}/br.m3u').read() if a.api else baixar('https://iptv-org.github.io/iptv/countries/br.m3u').decode()
     do_brasil = set(re.findall(r'tvg-id="([^"@]+@[^"]+)"', lista_br))
+    # serviços grátis das marcas de TV: completam o Brasil e dão mais endereços ao que já existe
+    br_nome, fora_nome = {}, {}
+    for s in links:
+        c = canais.get(s['channel'] or ''); t = c['name'] if c else (s['title'] or '')
+        if c and (c['country'] == 'BR' or f"{s['channel']}@{s['feed']}" in do_brasil): br_nome.setdefault(chave_nome(t), c['id'])
+        elif t: fora_nome.setdefault(chave_nome(t), 'outro' if c else 'und')
+    gratis = canais_gratis(baixar, br_nome, fora_nome); novos_k = {simples(x['info'][n]): x['info']['k'] for x in gratis if not x['info']['id'] for n in ('n', 'o')}
+    links = [dict(s, gratis=dict(k=novos_k[simples(s['title'])], so_link=1)) if not canais.get(s['channel'] or '') and simples(s['title'] or '') in novos_k else s for s in links]   # o mesmo canal que estava em 'Idioma não informado'
+    links = [dict(channel=x['info']['id'], feed=None, title=x['info']['n'], url=x['u'], quality='720p', referrer=None, user_agent=None, gratis=x['info'], serv=x['serv']) for x in gratis if not x['info']['id'] or x['info']['id'] in canais] + links
     # junta as cópias do mesmo canal no mesmo idioma
     grupos = OrderedDict(); fora = dict(adulto=set(), pago=set())
     for s in links:
@@ -87,13 +97,15 @@ def main():
         titulo = c['name'] if c else (s['title'] or '').strip()
         if not titulo: continue
         if re.search(r'\bxxx\b|porn', titulo, re.I): fora['adulto'].add(titulo); continue
-        if not LIVRE.search(titulo + ' ' + url) and ((c and c['id'] in PAGOS) or PAGOS_MARCA.search(titulo) or ((SEM_DONO.match(url) or f'{s["channel"]}@{s["feed"]}' in do_brasil) and PAGOS_IP.search(titulo))): fora['pago'].add(c['id'] if c else titulo); continue
+        if not s.get('gratis') and not LIVRE.search(titulo + ' ' + url) and ((c and c['id'] in PAGOS) or PAGOS_MARCA.search(titulo) or ((SEM_DONO.match(url) or f'{s["channel"]}@{s["feed"]}' in do_brasil) and PAGOS_IP.search(titulo))): fora['pago'].add(c['id'] if c else titulo); continue
         f = (feeds.get((s['channel'], s['feed'])) or principal.get(s['channel'])) if c else None
         idiomas = tuple(f['languages']) if f and f['languages'] else ('und',)
-        br = bool(c and (c['country'] == 'BR' or f"{s['channel']}@{s['feed']}" in do_brasil))
-        chave = (s['channel'] or 't:' + titulo, 'BR' if br else idiomas)
+        br = bool(s.get('gratis')) or bool(c and (c['country'] == 'BR' or f"{s['channel']}@{s['feed']}" in do_brasil))
+        chave = (s['channel'] or 't:' + (s['gratis']['k'] if s.get('gratis') else titulo), 'BR' if br else idiomas)
         g = grupos.setdefault(chave, dict(c=c, titulo=titulo, idiomas=idiomas, br=br, feed=f, links=[]))
-        g['links'].append(s)
+        igual = next((i for i, x in enumerate(g['links']) if x['url'] == url), None)
+        if igual is None: g['links'].append(s)
+        elif not s.get('serv'): g['links'][igual] = dict(s, gratis=g['links'][igual].get('gratis') or s.get('gratis'))   # o mesmo link na base do iptv-org: fica com a prioridade de lá
 
     # muito link http também atende em https: testa os dois e fica com o seguro, que toca em qualquer navegador
     def com_cadeado(u):
@@ -104,6 +116,9 @@ def main():
         print('Testando', len(seguros), 'links'); teste = asyncio.run(testar_todos(seguros))
     print('  ', dict(Counter(teste.get(u, '?') for u in seguros)))
 
+    # o atalho da Samsung leva ao mesmo vídeo do link direto dela
+    for g in grupos.values():
+        if any(s.get('serv') == 'samsung' and s['url'] in HEVC for s in g['links']): HEVC.update(s['url'] for s in g['links'] if s.get('serv') == 'atalho')
     trocados = 0
     for g in grupos.values():
         for s in g['links']:
@@ -120,16 +135,19 @@ def main():
     variantes = Counter(k[0] for k in grupos)
     for (cid, _), g in grupos.items():
         c = g['c']; bons = [s for s in g['links'] if estado(s) != 'morto'] or g['links'][:1]
-        bons.sort(key=lambda s: (peso[estado(s)], PREFERIR.get(cid, '~') not in s['url'], abs(q(s) - 720) if q(s) else 999))
-        nome = nome_br(cid, g['titulo']) if g['br'] else g['titulo']
+        bons.sort(key=lambda s: (peso[estado(s)], PREFERIR.get(cid, '~') not in s['url'], ordem_link(s), abs(q(s) - 720) if q(s) else 999))
+        gra = next((s['gratis'] for s in g['links'] if s.get('gratis') and not s['gratis'].get('so_link')), None)
+        if gra and not c and estado(bons[0]) == 'morto': continue   # canal novo que nem abre não entra
+        nome = nome_br(cid, g['titulo']) if g['br'] and c else g['titulo']
         if variantes[cid] > 1 and not g['br'] and g['feed'] and not g['feed']['is_main']:
             extra = g['feed']['name']
             if extra not in ('SD', 'HD') and extra.lower() not in nome.lower(): nome += ' ' + extra
         gr = [GRUPOS.index(x) for x in GRUPO_BR.get(cid, [])] if g['br'] else []
         if not gr: gr = sorted({DE_PARA[x] for x in (c['categories'] if c else []) if x in DE_PARA}) or [GRUPOS.index('variedades')]
+        if gra: gr = (gr if c else [GRUPOS.index(gra['g'])]) + [GRUPOS.index(x) for x in gra['s']]
         if cid in ABERTA: gr = [0] + [x for x in gr if x not in (0, 11)]
-        g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']))
-        if g['br'] and c['country'] != 'BR': g['id'] += '~BR'
+        g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']) or (gra and gra['l']) or None)
+        if g['br'] and c and c['country'] != 'BR': g['id'] += '~BR'
         if variantes[cid] > 1 and not g['br']: g['id'] += '~' + '-'.join(g['idiomas'][:2])
         lista.append(g)
 
@@ -156,6 +174,8 @@ def main():
         r = indice.get(g['logo']) if g['logo'] else None
         if r: d['l'] = r[0]; d.update(f=1) if r[1] else None
         if max(q(s) for s in g['bons']) >= 1080: d['q'] = 1
+        hv = [i for i, s in enumerate(g['bons']) if s['url'] in HEVC]   # endereços em HEVC: nem todo computador toca
+        if hv: d['h'] = 1 if len(hv) == len(g['bons']) else hv
         if not g['br']: d['o'] = list(g['idiomas'][:4]); d['p'] = g['c']['country'] if g['c'] else ''
         return d
     ordem = {c: i for i, c in enumerate(ABERTA)}
@@ -203,7 +223,7 @@ def main():
     TIT = dict(zip(GRUPOS, ['TV aberta', 'Notícias', 'Esportes', 'Filmes e séries', 'Infantil', 'Música', 'Entretenimento', 'Cultura e educação', 'Agro e natureza', 'Religiosos', 'Canais públicos', 'Variedades']))
     def m3u(arq, so_br):
         saida = ['#EXTM3U']
-        for g in sorted(grupos.values(), key=lambda g: (not g['br'], ordem.get(g['id'], 999), nomes['idiomas'].get(g['idiomas'][0], 'zz'), sem_acento(g['nome']))):
+        for g in sorted((g for g in grupos.values() if 'id' in g), key=lambda g: (not g['br'], ordem.get(g['id'], 999), nomes['idiomas'].get(g['idiomas'][0], 'zz'), sem_acento(g['nome']))):
             if so_br and not g['br']: continue
             pasta = 'Brasil: ' + TIT[GRUPOS[g['gr'][0]]] if g['br'] else nomes['idiomas'].get(g['idiomas'][0], 'Idioma não informado')
             bons = [s for s in g['links'] if teste.get(s['url']) != 'morto']
@@ -225,4 +245,9 @@ SEM_DONO = re.compile(r'https?://(\d+\.\d+\.\d+\.\d+|[\w.-]*(nxplay\.com\.br|net
 PAGOS_IP = re.compile(r'\b(TCM Latin|Cartoon Network|Disney|DreamWorks|Tooncast|A&E|AXN|TNT|TBS|Warner|Sony (Channel|Movies|Entertainment)|Cine Sony|Discovery|History( 2)?|Animal Planet|Nat Geo\w*|National Geographic|FXX?|Studio Universal|Universal (TV|Cinema|Premiere|Reality|Channel)|Syfy|Paramount|MTV|VH1|Comedy Central|Nick\w*|Cartoonito|Boomerang|AMC|Lifetime|HGTV|TLC|Food Network|Star (Channel|Action|Crime|Life|World)|Canal\+|NBA TV|NFL Network|Golf Channel|Investigation|Cinecanal|FILMBOX|Film & Arts|Viasat|Polsat (Sport|Viasat)|Prima Sport|Max Sport|Arena Sport|Setanta|Ten Sports|Claro (Sports|Cinema)|Premier Sports)\b|^(Fox|Space|A&E.*|E!.*)$|^FOX Central', re.I)
 # versões gratuitas que as próprias marcas põem no ar com anúncios: essas entram
 LIVRE = re.compile(r'pluto|jmp2\.uk/(plu|sam|stvp|rok|xum|tub)|amagi|wurl|samsung|frequency\.stream|\bXTRA\b|The Ocho|WBTV|DAZN (Combat|Ringside|Darts|Heldinnen)', re.I)
+# entre links bons: primeiro o da emissora, depois os serviços grátis, por último quem só retransmite
+def ordem_link(s):
+    if s.get('serv'): return 5 if s['serv'] == 'atalho' else 2 if s['url'] in HEVC else 3 if 'leiniao.com' in s['url'] else 1   # o leiniao, da TCL, é o mais lento
+    if s.get('gratis'): return 4
+    return 4 if re.search(r'nxplay|satlabs|netplaygo|//\d+\.\d+\.\d+\.\d+', s['url']) else 0
 if __name__ == '__main__': main()

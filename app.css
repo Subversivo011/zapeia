@@ -105,6 +105,7 @@ h2,h3{font-family:var(--titulo);font-weight:750;letter-spacing:-.015em;line-heig
 .lingua .tom{position:absolute;z-index:0;left:0;right:0;top:0;bottom:0;background:linear-gradient(0deg,rgba(16,4,42,.78),rgba(16,4,42,0) 58%),linear-gradient(90deg,#230c55 24%,rgba(49,17,118,.9) 44%,rgba(74,28,168,.42) 72%,rgba(74,28,168,.12))}
 .lingua .vidro b{align-items:flex-end;justify-content:flex-start;text-align:left;padding:0 14px 12px;font-size:21px;text-shadow:0 1px 10px rgba(10,0,30,.8)}
 .lingua .vidro b.longa{font-size:16px}
+.servico .vidro{background:linear-gradient(135deg,#3a1590,#1c0a42 70%)}
 .paises{display:flex;align-items:center}
 .paises .band{object-fit:cover;width:28px;height:28px;border-radius:50%;margin:0 -7px 0 0;box-shadow:0 0 0 2px #230c55;flex:none}
 .paises em{font-style:normal;font-size:13px;font-weight:650;color:#e2d3ff;margin-left:14px}
