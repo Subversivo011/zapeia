@@ -260,11 +260,16 @@ function telaInicio(pg) {
     if (!l.length) return cx.insertAdjacentHTML('beforeend', '<div class="vazio"><strong>' + (ativos().length ? 'Nenhum addon seu tem catálogo' + (filtro ? ' de ' + nomeTipo(filtro, true) : '') + '.' : 'Os addons não responderam.') + '</strong>Confira a internet ou veja os addons.<br><button class="botao leve" data-cine="addons">Ver addons</button></div>');
     var gs = streamings(l), itens = l.filter(function (k) { return !servicoDe(k.a, k.c); }); pg.classList.toggle('comhub', gs.length > 0);
     if (gs.length) { var h = menuDeStreamings(gs); cx.insertBefore(h, cx.firstChild); }
-    itens.forEach(function (k, i) {
-      if (i === 2) generos(cx);
-      var alvo = 'lista/' + k.k + (k.g ? '/' + k.g : ''), s = estante(cx, k.t, '', alvo); Z.aparecer(s, vista, function () { encherLinha(s, k, alvo); });
+    /* tudo de filmes junto, depois tudo de séries; cada parte com as fileiras e os gêneros dela */
+    var tipos = []; itens.forEach(function (k) { if (tipos.indexOf(k.c.type) < 0) tipos.push(k.c.type); }); tipos = porTipo(tipos, function (x) { return x; });
+    tipos.forEach(function (tp) {
+      var destes = itens.filter(function (k) { return k.c.type === tp; }); if (tipos.length > 1) cx.insertAdjacentHTML('beforeend', '<h2 class="secao">' + esc(maiuscula(nomeTipo(tp, true))) + '</h2>');
+      destes.forEach(function (k, i) {
+        if (i === 2) generos(cx, tp);
+        var alvo = 'lista/' + k.k + (k.g ? '/' + k.g : ''), s = estante(cx, k.t, '', alvo); Z.aparecer(s, vista, function () { encherLinha(s, k, alvo); });
+      });
+      if (destes.length < 3) generos(cx, tp);
     });
-    if (itens.length < 3) generos(cx);
     cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço.</p>');
     destaque($('.destaque', pg), l);
   });
@@ -273,9 +278,9 @@ function encherLinha(s, k, alvo) {
   var f = $('.fileira', s), vez = s._vez = (s._vez || 0) + 1, cx = s.parentNode, top = ehTop10(k.c);
   return pedirCatalogo(k, k.g).then(function (ms) {
     if (vez !== s._vez) return; f.removeAttribute('aria-busy'); f.classList.toggle('ranking', top); f.scrollLeft = 0;
-    if (!ms.length) { if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">Nada aqui agora.</p>'; else if (cx) cx.removeChild(s); return; }
+    if (!ms.length) { if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">Nada aqui agora.</p>'; else if (cx) { cx.removeChild(s); semSecaoVazia(cx); } return; }
     f.innerHTML = ms.slice(0, top ? 10 : 30).map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('') + (!top && ms.length > 20 ? '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : ''); emPortugues(ms.slice(0, 30)); olharNotas(f);
-  }, function () { if (vez !== s._vez) return; if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">O addon não respondeu agora.</p>'; else if (cx && cx.contains(s)) cx.removeChild(s); });
+  }, function () { if (vez !== s._vez) return; if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">O addon não respondeu agora.</p>'; else if (cx && cx.contains(s)) { cx.removeChild(s); semSecaoVazia(cx); } });
 }
 /* ---------- streamings: filmes e séries de cada serviço ficam juntos, com o logo e as cores dele ----------
    código do addon Streaming Catalogs: [nome, logo, cor de cima, cor de baixo, pintura]. Pintura: b branco, i invertido, a logo mais alto, q ícone quadrado */
@@ -291,7 +296,7 @@ function soLetras(n) { n = String(n || '').toLowerCase(); return (n.normalize ? 
 function ehTop10(c) { return /top.?10/i.test(c.id + ' ' + (c.name || '')); }
 /* o addon Streaming Catalogs traz o código do serviço; em outros, vale o nome do catálogo quando é só o nome de um streaming */
 function servicoDe(a, c) { if (/netflix-catalog|streaming.?catalogs/i.test(a.m.id + ' ' + a.m.name)) { if (/^netflix-top10/.test(c.id)) return 'nfx'; if (SERVICOS[c.id]) return c.id; } return PELO_NOME[soLetras(c.name)] || ''; }
-function streamings(l) { var g = [], por = {}; l.forEach(function (k) { var x = servicoDe(k.a, k.c); if (!x) return; if (!por[x]) g.push(por[x] = { s: x, ks: [] }); por[x].ks.push(k); }); return g; }
+function streamings(l) { var g = [], por = {}; l.forEach(function (k) { var x = servicoDe(k.a, k.c); if (!x) return; if (!por[x]) g.push(por[x] = { s: x, ks: [] }); por[x].ks.push(k); }); g.forEach(function (x) { x.ks = porTipo(x.ks, function (k) { return k.c.type; }); }); return g; }
 function rotulo(k, g) { var r = (ehTop10(k.c) ? 'Top 10 ' : '') + nomeTipo(k.c.type, true), igual = g.ks.filter(function (x) { return x !== k && x.c.type === k.c.type && ehTop10(x.c) === ehTop10(k.c); }).length; return maiuscula(r) + (igual ? ', ' + k.a.m.name : ''); }
 function logoS(x) { var v = SERVICOS[x]; return '<img class="ls' + (v[4] ? ' ls-' + v[4].split('').join(' ls-') : '') + '" src="marcas/s/' + v[1] + '" alt="" decoding="async">'; }
 function coresS(x) { var v = SERVICOS[x]; return ' style="--m1:' + v[2] + ';--m2:' + v[3] + '"'; }
@@ -338,15 +343,19 @@ function encherGradec(gr, k, g) {
   })();
 }
 function linhasDaPessoa(pg) {
-  var cx = $('.corpo', pg), c = continuar().filter(function (x) { return !filtro || x.t === filtro; }), b = biblioteca().filter(function (x) { return !filtro || x.t === filtro; }), antes = $('.estante:not(.pessoal)', cx), foco = document.activeElement, era = pg._foco;
+  var cx = $('.corpo', pg), c = continuar().filter(function (x) { return !filtro || x.t === filtro; }), b = biblioteca().filter(function (x) { return !filtro || x.t === filtro; }), antes = $('.secao,.estante:not(.pessoal)', cx), foco = document.activeElement, era = pg._foco;
   $$('.pessoal', cx).forEach(function (s) { cx.removeChild(s); });
   function por(s) { s.classList.add('pessoal'); if (antes) cx.insertBefore(s, antes); } if (c.length) por(estante(cx, 'Continuar assistindo', c.map(htmlCont).join(''))); if (b.length) { por(estante(cx, 'Minha biblioteca', b.slice(0, 30).map(htmlPoster).join(''), 'biblioteca')); emPortugues(b.slice(0, 30)); olharNotas(cx); }
   if (era && !cx.contains(era) && era !== foco) pg._foco = $('.pessoal .cont', cx) || era;
 }
 var TONS = ['#8b2fd6', '#d6336c', '#2f6bd6', '#c2571a', '#1f8f6b', '#7a2ff5', '#a3293d', '#2b7f9e', '#9c6a14', '#5b3bd1'];
-function generos(cx) {
-  var k = catalogos(filtro).filter(function (x) { var g = extra(x.c, 'genre'); return g && !g.isRequired && (g.options || []).length > 8; })[0]; if (!k) return;
-  var s = estante(cx, 'Gêneros', extra(k.c, 'genre').options.filter(function (g) { return GENEROS[g]; }).slice(0, 18).map(function (g, i) { return '<button class="genero" style="--cor:' + TONS[i % TONS.length] + '" data-cine="ir" data-k="' + esc('lista/' + k.k + '/' + g) + '">' + esc(pt(g)) + '</button>'; }).join('')); s.classList.add('generos');
+/* filmes, séries, animes e o que mais houver, sem mudar a ordem de dentro */
+function porTipo(l, qual) { var o = { movie: 0, series: 1, anime: 2 }; return l.map(function (x, i) { var n = o[qual(x)]; return [n === undefined ? 3 : n, i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); }
+/* título de parte que ficou sem nenhuma fileira sai */
+function semSecaoVazia(cx) { $$('.secao', cx).forEach(function (h) { var n = h.nextElementSibling; if (!n || !n.classList.contains('estante')) cx.removeChild(h); }); }
+function generos(cx, tp) {
+  var k = catalogos(tp).filter(function (x) { var g = extra(x.c, 'genre'); return g && !g.isRequired && (g.options || []).length > 8; })[0]; if (!k) return;
+  var s = estante(cx, 'Gêneros de ' + nomeTipo(tp, true), extra(k.c, 'genre').options.filter(function (g) { return GENEROS[g]; }).slice(0, 18).map(function (g, i) { return '<button class="genero" style="--cor:' + TONS[i % TONS.length] + '" data-cine="ir" data-k="' + esc('lista/' + k.k + '/' + g) + '">' + esc(pt(g)) + '</button>'; }).join('')); s.classList.add('generos');
 }
 function destaque(s, l) {
   var f = l.filter(function (k) { return k.c.type === 'movie' && k.a.m.id === 'com.linvo.cinemeta'; })[0] || l.filter(function (k) { return k.c.type === 'movie'; })[0], q = l.filter(function (k) { return k.c.type === 'series' && k.a.m.id === 'com.linvo.cinemeta'; })[0] || l.filter(function (k) { return k.c.type === 'series'; })[0];
