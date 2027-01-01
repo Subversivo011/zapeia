@@ -57,7 +57,8 @@ function banco(fazer) {
 var antes = null;   /* onde cada canal estava antes da última organização, para poder desfazer */
 /* cada canal leva a hora da última mudança (q) e o que foi apagado deixa a hora, para juntar as coleções de vários navegadores sem perder nada */
 var apagados = {}, fotos = {};
-function foto(c) { return JSON.stringify([c.n, c.g, c.o || 0, c.u, c.x || 0, c.d || 0]); }
+/* lb = logo achado pela busca: entra na conta para chegar aos outros navegadores */
+function foto(c) { return JSON.stringify([c.n, c.g, c.o || 0, c.u, c.x || 0, c.d || 0].concat(c.lb ? [c.l || c.lg] : [])); }
 function fotografar() { fotos = {}; meus.forEach(function (c) { fotos[c.i] = [foto(c), c.q || 0]; }); }
 function carimbar() {
   var tem = {}, mudou = false, t = Date.now();
@@ -90,7 +91,7 @@ function tocaHevc() {
   return hevc;
 }
 /* c.h: 1 = só existe em HEVC; lista = quais endereços são HEVC */
-function enderecos(c) { return c.h && c.h !== 1 && !tocaHevc() ? c.u.filter(function (u, i) { return c.h.indexOf(i) < 0; }) : c.u.slice(); }
+function enderecos(c) { if (c._u) return c._u.concat(c.u.filter(function (u) { return c._u.indexOf(u) < 0; })).slice(0, 6); return c.h && c.h !== 1 && !tocaHevc() ? c.u.filter(function (u, i) { return c.h.indexOf(i) < 0; }) : c.u.slice(); }
 function semHevc(c) { return c.h === 1 && !tocaHevc(); }
 function soPluto(c) { return guardado.pluto === 0 && c.u.every(function (u) { return /jmp2\.uk\/plu-/.test(u); }); }
 /* atalho: no iPhone, o link http entregue pelo player do sistema. 1 = funcionou neste aparelho, 0 = não funciona
@@ -144,14 +145,14 @@ function fundoDaMarca(i) { return MARCAS[i] ? ' style="--a:' + MARCAS[i][1].spli
 
 /* ---------- desenho dos canais ---------- */
 /* c.f: nada = logo recortado no escuro | 2 recortado na própria cor | 3 arte que cobre o bloco | 4 arte larga */
-function fundoDe(c) { return c.l ? c.f === 1 ? ' placa' : c.f === 2 ? ' chapa' : c.f ? ' arteira' + (c.f === 4 ? ' larga' : '') : '' : c.lg ? ' solto' : ' sologo'; }
+function fundoDe(c) { return c.l || (c.lg && c.k) ? c.f === 1 ? ' placa' : c.f === 2 ? ' chapa' : c.f ? ' arteira' + (c.f === 4 ? ' larga' : '') : '' : c.lg ? ' solto' : ' sologo'; }
 function corDe(c) { if (c.k) return '#' + c.k; if (c.l || c.lg) return '#1d0d40'; var t = TONS[temaDe(c)]; return t ? t.split(',')[0] : '#6328cf'; }
-function estiloDe(c) { return ' style="--cor:' + corDe(c) + (c.f > 2 ? ';--logo:url(logos/' + c.l + '.webp)' : '') + '"'; }
+function estiloDe(c) { return ' style="--cor:' + corDe(c) + (c.f > 2 ? ';--logo:url(' + (c.l ? 'logos/' + c.l + '.webp' : c.lg.replace(/["'()<>\\\s;]/g, function (x) { return '%' + x.charCodeAt(0).toString(16); })) + ')' : '') + '"'; }
 /* no celular as abas são menos: Brasil e Idiomas dividem uma, Favoritos e Importar dividem outra */
 var PAR_CANAIS = '<div class="par"><button data-vai="brasil" class="sim">Brasil</button><button data-vai="idiomas">Idiomas</button></div>', PAR_LISTA = '<div class="par"><button data-vai="favoritos" class="sim">Favoritos</button><button data-vai="importar">Importar</button></div>';
 function marca(c) { return c.l ? '<img src="logos/' + c.l + '.webp" alt="" decoding="async">' : c.lg ? '<img src="' + esc(c.lg) + '" data-nome="' + esc(c.n) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '<b>' + esc(c.n) + '</b>' + icone(temaDe(c)); }
 /* logo de fora que não carregou vira o nome do canal */
-document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.dataset.nome) { var b = document.createElement('b'); b.textContent = i.dataset.nome; if (i.parentNode) { i.parentNode.classList.remove('solto'); i.parentNode.replaceChild(b, i); } } }, true);
+document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.dataset.nome) { var b = document.createElement('b'); b.textContent = i.dataset.nome; var v = i.parentNode, d = v && v.closest && v.closest('[data-i]'), c = d && porId[d.dataset.i]; if (!v) return; ['solto', 'chapa', 'arteira', 'larga'].forEach(function (k) { v.classList.remove(k); }); if (v.classList.contains('vidro')) { v.classList.add('sologo'); } v.replaceChild(b, i); if (c && v.classList.contains('sologo') && !$('.ic', v)) b.insertAdjacentHTML('afterend', icone(temaDe(c))); } }, true);
 var ESTRELA = '<i class="estrela"><svg viewBox="0 0 24 24"><path d="m12 4.3 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg></i>';
 function nota(c) { return c.p !== undefined ? (info.paises[c.p] || '') : ''; }
 function htmlCanal(c, comNota) {
@@ -463,9 +464,9 @@ window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem
 function telaImportar() {
   if (!vistas.importar) {
     var v = criarVista('importar');
-    v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Importar canais</span><span class="so-cel">Minha lista</span></h1>' + PAR_LISTA.replace('" class="sim', '').replace('"importar', '"importar" class="sim') + '<p>Cole uma lista M3U inteira, o link de uma lista ou links soltos, um por linha. <span class="ondefica"></span></p></div>' +
-      '<div class="colar"><textarea id="cola" rows="6" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Lista M3U ou links" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Filmes&quot;,Meu canal&#10;https://exemplo.com/canal.m3u8"></textarea>' +
-      '<div class="botoes"><button class="botao forte" data-imp="ler">Ler lista</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="nuvem"></div><div class="ponte"></div><div class="meus"></div>';
+    v.innerHTML = '<div class="cabeca"><h1><span class="so-pc">Importar canais</span><span class="so-cel">Minha lista</span></h1>' + PAR_LISTA.replace('" class="sim', '').replace('"importar', '"importar" class="sim') + '<p>Cole uma lista M3U, o link de uma lista, links soltos ou o link de um addon do Stremio com canais de TV. <span class="ondefica"></span></p></div>' +
+      '<div class="colar"><textarea id="cola" rows="6" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Lista M3U, links ou addon do Stremio" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Filmes&quot;,Meu canal&#10;https://exemplo.com/canal.m3u8&#10;&#10;stremio://addon.com/manifest.json"></textarea>' +
+      '<div class="botoes"><button class="botao forte" data-imp="ler">Ler</button><button class="botao leve" data-imp="arquivo">Escolher arquivo</button></div><input id="arquivo" type="file" tabindex="-1" hidden></div><div class="achou"></div><div class="nuvem"></div><div class="ponte"></div><div class="meus"></div>';
     $('#arquivo', v).onchange = function () {
       var f = this.files[0]; this.value = ''; if (!f) return; if (f.size > 40e6) return recado('Arquivo grande demais');
       var l = new FileReader(); l.onload = function () { achar(l.result, f.name); }; l.onerror = function () { recado('O arquivo não abriu'); }; l.readAsText(f);
@@ -477,6 +478,7 @@ function telaImportar() {
 function avisar(t, detalhe) { $('.achou', vistas.importar).innerHTML = '<div class="vazio"><strong>' + esc(t) + '</strong>' + esc(detalhe || '') + '</div>'; }
 function lerCola() {
   var t = $('#cola').value, link = M3U.linkDeLista(t), so = /^\s*https?:\/\/\S+\s*$/i.test(t); if (!t.trim()) { $('#cola').focus(); return recado('Cole a lista primeiro'); }
+  if (/manifest\.json|stremio:|strem\.io|stremio\.com|\/configure\/?\s*$/i.test(t) && !/#EXTINF|\.m3u/i.test(t)) return lerAddons(t);
   if (!link && !(so && /\.m3u8/i.test(t))) return achar(t);
   avisar('Baixando a lista'); var u = (link || t).trim();
   fetch(u, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (x) { achar(M3U.ehCanal(x) || !/#EXTINF|https?:/i.test(x) ? t : x); }, function () {
@@ -486,12 +488,52 @@ function lerCola() {
 }
 /* "SBT", "SBT HD" e "SBT (720p)" são o mesmo canal */
 function chaveNome(n) { var t = limpo(n).replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\b(full ?hd|fhd|uhd|hd|sd|4k|h\.?26[45]|hevc)\b/g, ' '), k = t.replace(/[^a-z0-9+&]/g, ''); return k || t.replace(/\s+/g, '') || limpo(n); }
-function achar(texto) {
-  var l = M3U.ler(texto); if (!l.length) return avisar('Nenhum canal encontrado.', ' A lista precisa ter links que começam com http ou https.');
+function achar(texto) { var l = M3U.ler(texto); if (!l.length) return avisar('Nenhum canal encontrado.', ' A lista precisa ter links que começam com http ou https.'); conferirLista(l); }
+/* ---------- addons do Stremio: os canais de TV entram como os de uma lista. O link do vídeo é pedido de novo ao addon a cada vez que o canal abre, porque muitos vencem ---------- */
+var vezAddon = 0;
+function carregarStremio() { return biblioteca('stremio.js').then(function () { return window.Stremio; }); }
+var ERROS_ADDON = { rede: 'Ele pode estar fora do ar ou não deixar outros sites lerem. Confira se o link abre no navegador.', demora: 'Ele demorou demais para responder. Tente de novo daqui a pouco.', servidor: 'O servidor dele respondeu com erro. Tente de novo daqui a pouco.', naoaddon: 'Esse link não é de um addon do Stremio. O certo termina em manifest.json ou começa com stremio://.',
+  semtv: 'Ele só tem filmes e séries. O Zapeia é de TV ao vivo e importa addons que têm canais.', semcatalogo: 'Ele não traz uma lista de canais.', sobusca: 'Ele só mostra canais por pesquisa, então não dá para trazer a lista.', semcanal: 'A lista de canais dele está vazia agora.', configurar: 'Ele precisa ser configurado antes. Abra a página do addon, faça a configuração e cole aqui o link que ela gera.' };
+function lerAddons(t) {
+  var minha = ++vezAddon; avisar('Abrindo o addon');
+  return carregarStremio().then(function (S) {
+    var us = S.enderecos(t); if (!us.length) return /\S\s+\S/.test(t.trim()) && t.split(/\s+/).some(S.endereco) ? avisar('Cole os addons separados dos outros links.', ' Cada um no seu pedido: primeiro os addons, depois a lista.') : avisar('Esse link não é de um addon do Stremio.', ' O certo termina em manifest.json ou começa com stremio://.');
+    var l = [], nomes = [], fora = {}, dificeis = 0, erros = [], k = 0;
+    return (function proximo() {
+      if (minha !== vezAddon) return; if (k >= us.length) return fim(); var u = us[k++];
+      if (location.protocol === 'https:' && semCadeado(u) && !/^http:\/\/(127\.0\.0\.1|localhost)[:\/]/i.test(u)) { erros.push(['', 'Ele não tem conexão segura (http), e o navegador não deixa ler. Veja se existe o mesmo link com https.']); return proximo(); }
+      return S.ler(u, function (n, tot) { if (minha === vezAddon && (n % 5 === 0 || n === tot)) progressoAddon(n, tot); }, function () { return minha !== vezAddon; }).then(function (r) {
+        nomes.push(r.nome); dificeis += r.dificeis; Object.keys(r.fora).forEach(function (m) { fora[m] = (fora[m] || 0) + r.fora[m]; });
+        r.canais.forEach(function (c) { var n = M3U.nome(c.n); if (n) l.push({ i: M3U.id(u + '|' + c.t + '|' + c.id), n: n, u: c.u.slice(), lg: c.lg, gt: c.g, t: '', g: [M3U.categoria(c.g, n)], st: [u, c.t, c.id], ad: r.nome }); });
+      }, function (e) { if (e.tipo !== 'parou') erros.push([e.nome, ERROS_ADDON[e.tipo] || ERROS_ADDON.rede]); }).then(proximo);
+    })();
+    function fim() {
+      var sobra = contarFora(fora); if (!l.length) return erros.length ? avisar(erros[0][0] ? 'O addon ' + erros[0][0] + ' não entrou.' : 'O addon não abriu.', ' ' + erros[0][1]) : avisar('Nenhum canal de ' + nomes.join(' e ') + ' toca no navegador.', ' ' + sobra);
+      l.ruins = 0; return conferirLista(l, { nomes: nomes, sobra: sobra, dificeis: dificeis, erros: erros });
+    }
+  }, function () { avisar('Sem internet agora.', ' Tente de novo quando a conexão voltar.'); });
+}
+function progressoAddon(n, tot) { var b = $('.achou .passo', vistas.importar); if (!b) { $('.achou', vistas.importar).innerHTML = '<div class="vazio"><strong>Lendo os canais do addon</strong><p class="passo"></p><span class="anda"><i></i></span><button class="botao leve" data-imp="cancelar">Cancelar</button></div>'; b = $('.achou .passo', vistas.importar); } b.textContent = n.toLocaleString('pt-BR') + ' de ' + tot.toLocaleString('pt-BR'); $('.achou .anda i', vistas.importar).style.width = n / tot * 100 + '%'; }
+function contarFora(f) {
+  var t = { torrent: ['é por torrent', 'são por torrent'], youtube: ['é do YouTube', 'são do YouTube'], fora: ['só abre em outro site', 'só abrem em outro site'], vazio: ['está sem transmissão agora', 'estão sem transmissão agora'], mudo: ['não respondeu', 'não responderam'] }, n = 0, p = [];
+  Object.keys(t).forEach(function (k) { if (f[k]) { n += f[k]; p.push(f[k].toLocaleString('pt-BR') + ' ' + t[k][f[k] === 1 ? 0 : 1]); } });
+  return n ? (n === 1 ? 'Ficou 1 canal de fora: ' : 'Ficaram ' + n.toLocaleString('pt-BR') + ' canais de fora: ') + p.join(', ') + '.' : '';
+}
+/* pede ao addon os links de agora. true = vieram, false = o canal está sem transmissão, null = o addon não respondeu */
+function renovarLinks(c, ms, serve) {
+  if (!c.st) return Promise.resolve(null); if (c._quando && Date.now() - c._quando < (serve || 45000)) return Promise.resolve(true);
+  return noMaximo(carregarStremio().then(function (S) { return S.links(c.st[0], null, c.st[1], c.st[2], ms || 7000); }).then(function (l) { if (!l.length) return false; c._u = l.slice(); c._quando = Date.now(); return true; }, function () { return null; }), (ms || 7000) + 1500, null);
+}
+/* os addons são descobertos pelos próprios canais, então acompanham a coleção em todos os navegadores */
+function meusAddons() { var a = {}, l = []; meus.forEach(function (c) { if (!c.st) return; var x = a[c.st[0]]; if (!x) { x = a[c.st[0]] = { u: c.st[0], n: c.ad || 'Addon', q: 0 }; l.push(x); } x.q++; }); return l; }
+function pintarAddons() {
+  var l = meusAddons(); return l.length ? '<div class="addons"><h2>Addons do Stremio</h2>' + l.map(function (x, i) { return '<div class="lin"><span class="q">' + esc(x.n) + '<small>' + conta(x.q, 'canal', 'canais') + '</small></span><button class="ficha acao" data-imp="addonver" aria-label="Procurar canais novos em ' + esc(x.n) + '" data-k="' + i + '">Procurar novos</button><button class="ficha acao" data-imp="addontirar" aria-label="Remover ' + esc(x.n) + '" data-k="' + i + '">Remover</button></div>'; }).join('') + '</div>' : '';
+}
+function conferirLista(l, addon) {
   avisar('Conferindo a lista');
   Promise.all([carregarMundo().catch(function () {}), organizador().catch(function () {})]).then(function () {
     if (org) org.todos(l).forEach(function (r, i) { l[i].r = l[i].z ? { g: l[i].g[0], o: l[i].z === 'br' ? '' : l[i].z, certo: true } : r; });
-    achados = { lista: l, ruins: l.ruins, o: undefined, auto: !!org, grupos: [] }; organizar();
+    achados = { lista: l, ruins: l.ruins, o: undefined, auto: !!org, grupos: [], addon: addon }; organizar();
     rolar(vistas.importar, 'top', $('.achou', vistas.importar).offsetTop - 20);
   });
 }
@@ -499,16 +541,18 @@ function achar(texto) {
 function organizar() {
   var a = achados, links = {}, ids = {}, nomes = {}, logos = {}, antigos = {};
   a.grupos.forEach(function (g) { antigos[g.nome] = g; });
+  var deAddon = {}; meus.forEach(function (c) { if (c.st) deAddon[c.i] = 1; });
   meus.concat(base.br, base.mundo).forEach(function (c) {
     c.u.forEach(function (u) { links[u] = 1; }); var k = chaveNome(c.n); if (c.l && !logos[k]) logos[k] = c;
     (c.o || ['']).forEach(function (o) { nomes[o + '|' + k] = 1; var t = c.m ? c.t : c.i.split('~')[0]; if (t) ids[o + '|' + t] = 1; });
   });
   a.pulados = []; var novos = [], porChave = {};
   a.lista.forEach(function (c) {
-    var o = a.auto ? c.r.o : a.o ? a.o[0] : '', nk = chaveNome(c.n), k = o + '|' + nk; if (links[c.u[0]] || (c.t && ids[o + '|' + c.t]) || nomes[k]) return a.pulados.push(c.n);
+    var o = a.auto ? c.r.o : a.o ? a.o[0] : '', nk = chaveNome(c.n), k = o + '|' + nk; if (deAddon[c.i] || links[c.u[0]] || (c.t && ids[o + '|' + c.t]) || nomes[k]) return a.pulados.push(c.n);
     /* o mesmo canal repetido na lista vira um só, com os outros links de reserva */
     if (porChave[k]) { if (porChave[k].u.length < 5) porChave[k].u.push(c.u[0]); a.juntos = 1; return; }
-    var x = porId[c.t] || porId[c.t + '~BR'] || logos[nk], n = { i: c.i, n: c.n, u: c.u.slice(0, 1), lg: c.lg, t: c.t, g: c.r ? [c.r.g] : c.g.slice(), gt: c.gt, m: 1 }; if (o) n.o = [o]; if (a.auto && !c.r.certo && !c.r.vizinho) n.d = 1; if (x && x.l) { n.l = x.l; if (x.f) n.f = 1; }
+    var x = porId[c.t] || porId[c.t + '~BR'] || logos[nk], n = { i: c.i, n: c.n, u: c.st ? c.u.slice(0, 5) : c.u.slice(0, 1), lg: c.lg, t: c.t, g: c.r ? [c.r.g] : c.g.slice(), gt: c.gt, m: 1 }; if (o) n.o = [o]; if (a.auto && !c.r.certo && !c.r.vizinho) n.d = 1; if (x && x.l) { n.l = x.l; if (x.f) n.f = x.f; if (x.k) n.k = x.k; }
+    if (c.st) { n.st = c.st; n.ad = c.ad; }
     porChave[k] = n; novos.push(n);
   });
   a.total = novos.length; a.soltos = novos.length <= 25; var gs = {}, ordem = [];
@@ -523,7 +567,7 @@ function pintarAchados() {
   var n = a.grupos.reduce(function (s, g) { return s + (g.sim ? g.canais.length : 0); }, 0), fora = 0; a.grupos.forEach(function (g) { if (g.sim) g.canais.forEach(function (c) { if (soFora(c)) fora++; }); });
   var p = a.pulados.length, detalhe = p ? '<details><summary>' + conta(p, 'canal que já existe foi pulado', 'canais que já existem foram pulados') + '</summary><p>' + esc(a.pulados.slice(0, 400).join(', ')) + (p > 400 ? ' e mais ' + (p - 400) : '') + '.</p></details>' : '';
   if (!a.total) { cx.innerHTML = '<h2>Nada novo para importar</h2><p>' + (p === 1 ? 'Esse canal já existe' : 'Todos os ' + p.toLocaleString('pt-BR') + ' canais já existem') + (a.auto ? '' : ' em ' + esc(nomeLugar(a.o))) + '.</p>' + detalhe + '<div class="botoes"><button class="botao leve" data-imp="lugar">Mostrar em outro lugar</button><button class="botao leve" data-imp="cancelar">Fechar</button></div>'; return; }
-  cx.innerHTML = '<h2>' + conta(a.total, 'canal novo', 'canais novos') + '</h2>' + detalhe + '<p>' + (org ? 'O Zapeia já escolheu ' + (a.auto ? 'a categoria e o idioma' : 'a categoria') + ' de cada canal. Mude o que quiser.' : 'Confira onde cada ' + (a.soltos ? 'um' : 'grupo') + ' vai entrar.') + '</p>' + (a.auto && a.total > 1 ? '<p class="destinos">' + a.lugares.slice(0, 6).map(function (l) { return '<span>' + bandeira(l[0] ? bandeiraDoIdioma(l[0]) : 'BR') + esc(nomeLugar(l[0] ? [l[0]] : 0)) + ' ' + l[1].toLocaleString('pt-BR') + '</span>'; }).join('') + (a.lugares.length > 6 ? '<span>e mais ' + (a.lugares.length - 6) + ' idiomas</span>' : '') + '</p>' : '') +
+  cx.innerHTML = '<h2>' + conta(a.total, 'canal novo', 'canais novos') + (a.addon ? ' de ' + esc(a.addon.nomes.join(' e ')) : '') + '</h2>' + (a.addon ? [a.addon.sobra, a.addon.dificeis ? conta(a.addon.dificeis, 'canal pede', 'canais pedem') + ' um acesso que o navegador não faz e ' + (a.addon.dificeis === 1 ? 'pode' : 'podem') + ' não tocar.' : ''].concat(a.addon.erros.map(function (e) { return 'O addon ' + e[0] + ' não entrou. ' + e[1]; })).filter(Boolean).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') : '') + detalhe + '<p>' + (org ? 'O Zapeia já escolheu ' + (a.auto ? 'a categoria e o idioma' : 'a categoria') + ' de cada canal. Mude o que quiser.' : 'Confira onde cada ' + (a.soltos ? 'um' : 'grupo') + ' vai entrar.') + '</p>' + (a.auto && a.total > 1 ? '<p class="destinos">' + a.lugares.slice(0, 6).map(function (l) { return '<span>' + bandeira(l[0] ? bandeiraDoIdioma(l[0]) : 'BR') + esc(nomeLugar(l[0] ? [l[0]] : 0)) + ' ' + l[1].toLocaleString('pt-BR') + '</span>'; }).join('') + (a.lugares.length > 6 ? '<span>e mais ' + (a.lugares.length - 6) + ' idiomas</span>' : '') + '</p>' : '') +
     (fora ? '<div class="alerta"><p>' + (fora === n ? (n === 1 ? 'Este link não tem' : 'Estes links não têm') : conta(fora, 'link não tem', 'links não têm')) + ' conexão segura (http). ' + (podeLiberar() ? 'Para tocarem aqui dentro, libere uma vez no navegador.' : 'Se algum não tocar aqui dentro, o Zapeia mostra como criar a sua ponte.') + '</p>' + (podeLiberar() ? '<button class="botao leve" data-imp="liberar">Como liberar</button>' : '') + '</div>' : '') +
     '<div class="tabela"><div class="lin topo"><span class="q">Mostrar em</span><button class="ficha" data-imp="lugar">' + (a.auto ? 'Automático' : bandeira(a.o ? bandeiraDoIdioma(a.o[0]) : 'BR') + esc(nomeLugar(a.o))) + '</button></div>' +
     a.grupos.map(function (g, i) { return '<div class="lin' + (g.sim ? '' : ' nao') + '"><button class="caixa' + (g.sim ? ' sim' : '') + '" data-imp="marcar" data-k="' + i + '" aria-pressed="' + g.sim + '" aria-label="Incluir ' + esc(g.nome) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button><span class="q">' + esc(g.nome) + (a.soltos ? (a.auto ? ' <small>' + esc(nomeLugar(g.canais[0].o)) + '</small>' : '') : ' <small>' + conta(g.canais.length, 'canal', 'canais') + '</small>') + '</span><button class="ficha" data-imp="grupo" data-k="' + i + '">' + (g.g >= 0 ? GRUPOS[g.g][1] : a.soltos ? GRUPOS[g.canais[0].g[0]][1] : 'Automática') + '</button></div>'; }).join('') +
@@ -537,17 +581,18 @@ function pintarMeus() {
   meus.forEach(function (c) { var o = ondeFica(c); onde[o] = (onde[o] || 0) + 1; if (o) fora++; if (c.d) duvidas++; }); if (lugarMeus !== null && !onde[lugarMeus]) lugarMeus = null;
   meus.forEach(function (c) { if (lugarMeus === null || ondeFica(c) === lugarMeus) usados[c.g[0]] = (usados[c.g[0]] || 0) + 1; }); if ((filtroMeus >= 0 && !usados[filtroMeus]) || (filtroMeus === -2 && !duvidas)) filtroMeus = -1;
   var l = visiveisMeus(), qs = marcados ? Object.keys(marcados).length : 0, ficha = function (sim, imp, k, t) { return '<button class="ficha' + (sim ? ' sim' : '') + '" data-imp="' + imp + '" data-k="' + k + '">' + t + '</button>'; }, lugares = Object.keys(onde).sort(function (x, y) { return onde[y] - onde[x]; });
-  cx.innerHTML = '<h2>Seus canais <span>' + meus.length.toLocaleString('pt-BR') + '</span></h2>' +
-    (antes ? '<div class="alerta"><p>' + conta(antes.n, 'canal mudou', 'canais mudaram') + ' de lugar. Agora são ' + (meus.length - fora).toLocaleString('pt-BR') + ' no Brasil e ' + fora.toLocaleString('pt-BR') + ' em outros idiomas. Nenhum foi apagado.</p><button class="botao leve" data-imp="manter">Está bom</button><button class="botao leve" data-imp="desfazer">Desfazer</button></div>' : '<p>Já aparecem nas categorias, na busca e em Início.</p>') +
+  cx.innerHTML = pintarAddons() + '<h2>Seus canais <span>' + meus.length.toLocaleString('pt-BR') + '</span></h2>' +
+    (antes ? '<div class="alerta"><p>' + conta(antes.n, 'canal mudou', 'canais mudaram') + ' de lugar. Agora são ' + (meus.length - fora).toLocaleString('pt-BR') + ' no Brasil e ' + fora.toLocaleString('pt-BR') + ' em outros idiomas. Nenhum foi apagado.</p><button class="botao leve" data-imp="manter">Está bom</button><button class="botao leve" data-imp="desfazer">Desfazer</button></div>' : '<p>Já aparecem nas categorias, na busca e em Início.</p>') + '<p class="passoconf" hidden></p>' +
     (lugares.length > 1 ? '<div class="filtros soltos">' + ficha(lugarMeus === null, 'onde', '*', 'Todos os idiomas') + lugares.map(function (o) { return ficha(lugarMeus === o, 'onde', o, bandeira(o ? bandeiraDoIdioma(o) : 'BR') + esc(nomeLugar(o ? [o] : 0)) + ' ' + onde[o]); }).join('') + '</div>' : '') +
     '<div class="filtros soltos">' + ficha(filtroMeus === -1, 'filtro', -1, 'Todas as categorias') + (duvidas ? ficha(filtroMeus === -2, 'filtro', -2, 'Conferir ' + duvidas) : '') + GRUPOS.map(function (g, i) { return usados[i] ? ficha(filtroMeus === i, 'filtro', i, g[1] + ' ' + usados[i]) : ''; }).join('') + '</div>' +
     (filtroMeus === -2 ? '<p>O nome destes canais não deixa claro o idioma. Toque no lápis para corrigir algum.</p>' : '') +
     '<div class="botoes juntos">' + (marcados ? '<button class="botao leve" data-imp="todos">Marcar todos</button><button class="botao forte" data-imp="mover"' + (qs ? '' : ' disabled') + '>Mudar categoria</button><button class="botao leve" data-imp="levar"' + (qs ? '' : ' disabled') + '>Mudar lugar</button><button class="botao leve" data-imp="apagar"' + (qs ? '' : ' disabled') + '>Apagar ' + (qs || '') + '</button><button class="botao leve" data-imp="pronto">Pronto</button>'
       : (filtroMeus === -2 ? '<button class="botao forte" data-imp="certos">Estão certos</button>' : '<button class="botao leve" data-imp="organizar">Organizar</button>') + '<button class="botao leve" data-imp="selecionar">Selecionar vários</button><button class="botao leve" data-imp="copiar">Copiar lista</button>') + '</div><div class="tabela lista" data-lista="' + guardarLista('Seus canais', l) + '"></div>';
+  passoConf();
   encherGrade($('.lista', cx), l, function (c) {
     var m = marcados && marcados[c.i];
     return '<div class="lin">' + (marcados ? '<button class="caixa' + (m ? ' sim' : '') + '" data-imp="um" data-k="' + c.i + '" aria-pressed="' + !!m + '" aria-label="Marcar ' + esc(c.n) + '"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-9"/></svg></button>' : '') +
-      '<button class="abre" ' + (marcados ? 'data-imp="um" data-k' : 'data-i') + '="' + c.i + '"><span class="vidro' + (c.f ? ' placa' : '') + (c.lg && !c.l ? ' solto' : '') + '">' + (c.l || c.lg ? marca(c) : '<b>' + esc(c.n.slice(0, 3)) + '</b>') + '</span><span class="q">' + esc(c.n) + '<small>' + GRUPOS[c.g[0]][1] + (c.o ? ', em ' + esc(nomeLugar(c.o)) : '') + (soFora(c) ? ', abre fora' : '') + '</small></span></button>' +
+      '<button class="abre" ' + (marcados ? 'data-imp="um" data-k' : 'data-i') + '="' + c.i + '">' + placaDe(c) + '<span class="q">' + esc(c.n) + '<small>' + GRUPOS[c.g[0]][1] + (c.o ? ', em ' + esc(nomeLugar(c.o)) : '') + (c.st ? ', de ' + esc(c.ad || 'um addon') : '') + (soFora(c) ? ', abre fora' : !visivel(c) ? ', fora do ar agora' : '') + '</small></span></button>' +
       (marcados ? '' : '<button class="editar" data-imp="editar" data-k="' + c.i + '" aria-label="Editar ' + esc(c.n) + '"><svg viewBox="0 0 24 24"><path d="M5 19h3.500L19 8.500 15.500 5 5 15.500z"/></svg></button>') + '</div>';
   }, v);
 }
@@ -568,7 +613,9 @@ function acaoImportar(a, d, b) {
   if (a === 'arquivo') return $('#arquivo', v).click();
   if (a === 'fechar') return fecharEscolha();
   if (a === 'liberar') return comoLiberar();
-  if (a === 'cancelar') { achados = null; return pintarAchados(); }
+  if (a === 'cancelar') { vezAddon++; achados = null; return pintarAchados(); }
+  if (a === 'addonver') { var ax = meusAddons()[k]; if (!ax) return; rolar(v, 'top', $('.achou', v).offsetTop - 20); return lerAddons(ax.u); }
+  if (a === 'addontirar') { var at = meusAddons()[k]; return at && escolher('Remover ' + at.n + ' e ' + (at.q === 1 ? 'o canal dele' : 'os ' + at.q.toLocaleString('pt-BR') + ' canais dele') + '?', [[1, 'Remover'], [0, 'Manter']], null, function (s) { if (!s) return; var tirar = {}; meus = meus.filter(function (c) { if (c.st && c.st[0] === at.u) { tirar[c.i] = 1; return false; } return true; }); guardado.fav = guardado.fav.filter(function (i) { return !tirar[i]; }); guardado.rec = guardado.rec.filter(function (i) { return !tirar[i]; }); marcados = null; salvar(); mudouMeus(); recado(at.n + ' removido'); }); }
   if (a === 'marcar') { achados.grupos[k].sim = !achados.grupos[k].sim; pintarAchados(); return refocar('.achou [data-imp=marcar][data-k="' + k + '"]'); }
   if (a === 'grupo') return escolherGrupo(achados.grupos[k].g < 0 && achados.soltos ? achados.grupos[k].canais[0].g[0] : achados.grupos[k].g, function (g) { achados.grupos[k].g = g; pintarAchados(); refocar('.achou [data-imp=grupo][data-k="' + k + '"]'); }, org && !achados.soltos);
   if (a === 'lugar') return escolherLugar(achados.auto ? ['auto'] : achados.o, function (o) { achados.auto = !!o && o[0] === 'auto'; achados.o = achados.auto ? undefined : o; organizar(); refocar('.achou [data-imp=lugar]'); }, !!org);
@@ -577,7 +624,7 @@ function acaoImportar(a, d, b) {
     if (org && !meus.length) { guardado.org = 1; salvar(); }
     var n = novos.length; meus = novos.concat(meus); achados = null; filtroMeus = -1; lugarMeus = null; marcados = null; $('#cola').value = ''; pintarAchados();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-    return mudouMeus().then(function () { recado(conta(n, 'canal importado', 'canais importados')); rolar(v, 'top', $('.meus', v).offsetTop - 20); });
+    return mudouMeus().then(function () { recado(conta(n, 'canal importado', 'canais importados')); rolar(v, 'top', $('.meus', v).offsetTop - 20); setTimeout(conferirMeus, 1500); });
   }
   if (a === 'filtro') { filtroMeus = +k; pintarMeus(); return refocar('.meus [data-imp=filtro][data-k="' + k + '"]'); }
   if (a === 'onde') { lugarMeus = d.k === '*' ? null : d.k; pintarMeus(); return refocar('.meus [data-imp=onde][data-k="' + d.k + '"]'); }
@@ -690,12 +737,12 @@ function sintonizar(c, lista) {
   }
   var minha = vez;
   /* zapear rápido não dispara um carregamento por canal que passou */
-  clearTimeout(relogio); relogio = setTimeout(function () { (window.MediaSource || window.ManagedMediaSource ? carregarHls() : Promise.resolve()).then(function () { return conferirMisto(c); }).then(function () { if (minha === vez) tentar(roteiro(c), 0, minha); }); }, sintonizar._rapido ? 260 : 0);
+  clearTimeout(relogio); relogio = setTimeout(function () { (window.MediaSource || window.ManagedMediaSource ? carregarHls() : Promise.resolve()).then(function () { return c.st ? renovarLinks(c, 7000, 3000) : null; }).then(function () { return conferirMisto(c); }).then(function () { if (minha === vez) tentar(roteiro(c), 0, minha); }); }, sintonizar._rapido ? 260 : 0);
   sintonizar._rapido = true; clearTimeout(sintonizar._t); sintonizar._t = setTimeout(function () { sintonizar._rapido = false; }, 700);
 }
 /* descobre se a pessoa liberou "conteúdo não seguro" para este site: o navegador recusa na hora quando não liberou */
 function conferirMisto(c) {
-  var u = c.u.filter(semCadeado)[0]; if (!u || naTV || (c.u.some(function (x) { return !semCadeado(x); }) && !guardado.misto)) return Promise.resolve();
+  var us = enderecos(c), u = us.filter(semCadeado)[0]; if (!u || naTV || (us.some(function (x) { return !semCadeado(x); }) && !guardado.misto)) return Promise.resolve();
   var corte = window.AbortController && new AbortController(), antes = guardado.misto, t0 = Date.now();
   return Promise.race([fetch(u, { mode: 'no-cors', credentials: 'omit', signal: corte ? corte.signal : undefined }).then(function () { return true; }, function () { return Date.now() - t0 > 400 && !!antes; }), new Promise(function (ok) { setTimeout(function () { ok(true); }, 3000); })])
     .then(function (sim) { if (corte) corte.abort(); if (sim !== !!antes) { guardado.misto = sim; salvar(); sujo = true; } });
@@ -971,6 +1018,7 @@ function previa() {
   pararPrevia(); var minha = vezPrevia;
   tPrevia = setTimeout(function () {
     if (!podePrevia()) return;
+    if (previa.canal.st && !(previa.canal._quando && Date.now() - previa.canal._quando < 45000)) { renovarLinks(previa.canal).then(function (r) { if (r && minha === vezPrevia) previa(); }); return; }
     var capa = palcoPrevia(), v = capa && $('video', capa), c = previa.canal, s = guardado.sabe[c.i], u = s && s[1] && c.u.indexOf(s[2]) >= 0 ? s[2] : enderecos(c)[0]; if (!v) return;
     v.muted = true; v.onplaying = function () { if (minha === vezPrevia) capa.classList.add('passando'); };
     var toca = function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); };
@@ -1369,7 +1417,10 @@ function tvNota(t) { var e = $('.nota', caixaTV); e.textContent = t; e.hidden = 
 
 /* ---------- Modo TV: conferir em silêncio. Canal que caiu some antes de a pessoa chegar nele, e o que voltou reaparece ---------- */
 function sondar(c) {
-  var us = enderecos(c).filter(function (u) { return !semCadeado(u) && /m3u8|jmp2\.uk/i.test(u); }).slice(0, 3), pode = !!window.AbortController, pior = us.length ? 0 : 2, bom = '';
+  if (c.st && !(c._quando && Date.now() - c._quando < 45000)) return renovarLinks(c, 9000).then(function (r) { return r === null ? [2, ''] : r === false ? [0, ''] : sondar(c); });
+  var es = enderecos(c), us = es.filter(function (u) { return !semCadeado(u) && /m3u8|jmp2\.uk/i.test(u); }).slice(0, 3), de = us.slice();
+  if (guardado.ponte && c.m) es.slice(0, 3).forEach(function (u) { var x = emLista(u); if (/m3u8/i.test(x)) { us.push(pelaPonte(x)); de.push(u); } });
+  var pode = !!window.AbortController, pior = us.length ? 0 : 2, bom = '';
   function busca(u, soCabeca) {
     var corte = pode ? new AbortController() : null, t = setTimeout(function () { if (corte) corte.abort(); }, 9000);
     return noMaximo(fetch(u, { credentials: 'omit', cache: 'no-store', signal: corte ? corte.signal : undefined }).then(function (r) { if (soCabeca) { if (corte) corte.abort(); return { ok: r.ok }; } return r.text().then(function (x) { return { ok: r.ok, url: r.url || u, x: x }; }); }), 9500, null)
@@ -1381,7 +1432,7 @@ function sondar(c) {
     return busca(us[i]).then(function (r) {
       if (!r.ok || r.x.indexOf('#EXTM3U') < 0) return 0; var v = depois(r, '#EXT-X-STREAM-INF');
       return (v ? busca(v) : Promise.resolve(r)).then(function (m) { var p = m.ok && depois(m, '#EXTINF'); if (!p) return 0; if (!pode) return 1; return busca(p, true).then(function (s) { return s.ok ? 1 : 0; }, function () { return apple ? 1 : 2; }); });
-    }).catch(function () { return 2; }).then(function (x) { if (x === 1) { bom = us[i]; return 1; } if (x === 2) pior = 2; return um(i + 1); });
+    }).catch(function () { return 2; }).then(function (x) { if (x === 1) { bom = de[i]; return 1; } if (x === 2) pior = 2; return um(i + 1); });
   }
   return Promise.resolve(um(0)).then(function (x) { return [x, x === 1 ? bom : '']; });
 }
@@ -1406,16 +1457,66 @@ function proximoATestar() {
 }
 function rondar() {
   if (!brasil.length || ronda.n >= (naTV ? 1 : viva && viva === vistas.idioma ? 4 : 2) || document.hidden || navigator.onLine === false || (!player.hidden && player.classList.contains('sintonizando'))) return;
-  var c = proximoATestar(); if (!c) return; var id = c.i, antes = visivel(c), antesTV = estaNoAr(c); ronda.n++; ronda.curso[id] = 1;
-  sondar(c).then(function (r) {
-    var x = r[0]; ronda.n--; delete ronda.curso[id]; var s = guardado.sabe[id]; c = porId[id] || c;
+  var c = proximoATestar(); if (!c) return; ronda.n++; ronda.curso[c.i] = 1;
+  sondar(c).then(function (r) { ronda.n--; anotar(c, r); setTimeout(rondar, naTV ? 700 : 150); });
+  setTimeout(rondar, 60);
+}
+function anotar(c, r) {
+    var id = c.i, x = r[0], s = guardado.sabe[id]; delete ronda.curso[id]; c = porId[id] || c; var antes = visivel(c), antesTV = estaNoAr(c);
     guardado.dev[id] = x === 1 && r[1] !== c.u[0] ? [Date.now(), x, r[1]] : [Date.now(), x];
     /* o aparelho não conseguiu perguntar: vale o teste do robô, se for mais novo que a falha */
     if (s && !s[1] && (x === 1 || (x === 2 && !(c.e > 1) && Date.parse((info.atualizado || '').replace('Z', ':00Z')) > s[0]))) delete guardado.sabe[id];
-    salvar(); if (visivel(c) !== antes || estaNoAr(c) !== antesTV) mudouNoAr(c); setTimeout(rondar, naTV ? 700 : 150);
-  });
-  setTimeout(rondar, 60);
+    salvar(); if (visivel(c) !== antes || estaNoAr(c) !== antesTV) mudouNoAr(c);
 }
+/* ---------- conferência dos canais importados, em segundo plano: testa cada um e procura o logo de quem não tem. Começa ao importar e ao puxar a tela; avisa no fim ---------- */
+var conf = null, nomesDeLogo = null;
+function paisesDe(c) { if (!c.o) return ['BR']; for (var i = 0; i < info.idiomas.length; i++) if (info.idiomas[i][0] === c.o[0]) return info.idiomas[i][5] || []; return []; }
+function testadoHa(c) { var d = guardado.dev[c.i], s = guardado.sabe[c.i]; return Date.now() - Math.max(d ? d[0] : 0, s && s[1] ? s[0] : 0); }
+function faltaTestar(c) { return !(foraDaqui(c) && !guardado.ponte) && testadoHa(c) > (visivel(c) ? 36e5 : 6e5); }
+function faltaLogo(c) { return c.l ? false : c.lg && !(c._lv < 0) ? c._lv !== 1 : Date.now() + (c._lv || 0) > 2 * 864e5; }
+/* logos do próprio Zapeia, por nome e país */
+function logosDaCasa() { var m = {}; base.br.concat(base.mundo).forEach(function (c) { if (!c.l) return; var k = chaveNome(c.n) + '|' + (c.p || 'BR'); if (!m[k]) m[k] = c; m[c.l] = c; }); return m; }
+function conferirMeus() {
+  if (conf) { conf.outra = true; return true; }
+  var testar = meus.filter(faltaTestar).sort(function (a, b) { return testadoHa(b) - testadoHa(a); }), logos = meus.filter(faltaLogo), total = testar.length + logos.length;
+  if (!total || navigator.onLine === false) { if (!total) delete guardado.conferir; return false; }
+  conf = { n: 0, total: total, logos: 0, mudou: false }; guardado.conferir = Date.now(); salvar(); passoConf(); var minha = conf;
+  var fila = function (l, quantos, fazer) { return new Promise(function (ok) {
+    var i = 0, indo = 0; (function mais() {
+      if (i >= l.length && !indo) return ok(); var max = player.hidden ? quantos : Math.min(2, quantos);
+      while (i < l.length && indo < max) { indo++; noMaximo(Promise.resolve(fazer(l[i++])), 45000).catch(function () {}).then(function () { indo--; minha.n++; passoConf(); mais(); }); }
+    })();
+  }); };
+  var t1 = fila(testar, naTV ? 2 : 6, function (c) { c = porId[c.i]; if (!c || ronda.curso[c.i] || (atual && atual.i === c.i)) return; ronda.curso[c.i] = 1; return sondar(c).then(function (r) { if (navigator.onLine !== false && porId[c.i]) anotar(c, r); else delete ronda.curso[c.i]; }); });
+  var t2 = !logos.length ? null : Promise.all([biblioteca('achalogo.js'), carregarMundo().catch(function () {}), nomesDeLogo || pegar('dados/logos.json').then(function (d) { nomesDeLogo = d; }, function () {})]).then(function () {
+    var casa = logosDaCasa(); return fila(logos, naTV ? 2 : 4, function (c) { c = porId[c.i]; return c && c.m ? procurarLogo(c, casa, minha) : null; });
+  }).catch(function () {});
+  Promise.all([t1, t2]).then(function () {
+    var outra = conf.outra, n = conf.logos, mudou = conf.mudou; conf = null; if (navigator.onLine === false) { passoConf(); return; }
+    delete guardado.conferir; salvar(); nomesDeLogo = null; if (mudou) gravarMeus().catch(function () {}); pintarMeus();
+    if (outra && conferirMeus()) return; if (meus.length) recado(resumoConf(n), 6500);
+  }); return true;
+}
+function resumoConf(n) {
+  var fora = 0, bons = 0; meus.forEach(function (c) { var d = guardado.dev[c.i], s = guardado.sabe[c.i]; if ((d && d[1] === 1) || (!d && s && s[1])) bons++; else if (!visivel(c)) fora++; });
+  return 'Tudo atualizado. ' + [conta(bons, 'canal importado no ar', 'canais importados no ar'), fora ? conta(fora, 'fora do ar', 'fora do ar') : '', n ? conta(n, 'logo novo', 'logos novos') : ''].filter(Boolean).join(', ') + '.';
+}
+function procurarLogo(c, casa, minha) {
+  var A = window.AchaLogo, ps = paisesDe(c);
+  function vale(u, r, novo) { var era = [c.lg, c.k, c.f].join(); c.lg = u; c._lv = 1; if (r.k) { c.k = r.k; if (r.f) c.f = r.f; else delete c.f; } else { delete c.k; delete c.f; } if (novo) { c.lb = 1; minha.logos++; } if (novo || [c.lg, c.k, c.f].join() !== era) { minha.mudou = true; trocarLogo(c); } }
+  return (c.lg && !(c._lv < 0) ? A.ver(c.lg) : Promise.resolve({ ok: false })).then(function (r) {
+    if (r.ok) return vale(c.lg, r); if (r.ok === null && !r.wiki) return;
+    var duvida = false, p = A.pistas(c.n), x = null; (p.pais ? [p.pais] : []).concat(ps.slice(0, 14)).some(function (pais) { return p.chaves.some(function (k) { return (x = casa[k + '|' + pais]); }); });
+    if (x) { c.l = x.l; if (x.f) c.f = x.f; else delete c.f; if (x.k) c.k = x.k; else delete c.k; c.lb = 1; minha.logos++; minha.mudou = true; return trocarLogo(c); }
+    var us = nomesDeLogo ? A.procurar(nomesDeLogo, c.n, ps, c.t) : [];
+    return (function tenta(i) { if (i >= us.length) { if (nomesDeLogo && !duvida) { c._lv = -Date.now(); minha.mudou = true; } return; } return A.ver(us[i]).then(function (r) { if (r.ok) return vale(us[i], r, true); if (r.ok === null) duvida = true; return tenta(i + 1); }); })(0);
+  });
+}
+/* troca o logo onde o canal estiver na tela, sem redesenhar nem mexer na rolagem */
+function trocarLogo(c) {
+  $$('[data-i="' + c.i.replace(/["\\]/g, '\\$&') + '"] .vidro').forEach(function (v) { var t = document.createElement('div'), e = $('.estrela', v); t.innerHTML = v.closest('.abre') ? placaDe(c) : quadro(c); var n = t.firstChild; if (e) n.appendChild(e); v.parentNode.replaceChild(n, v); });
+}
+function passoConf() { var x = $('.passoconf'); if (x) { x.hidden = !conf; if (conf) x.textContent = 'Conferindo os canais e procurando logos: ' + conf.n.toLocaleString('pt-BR') + ' de ' + conf.total.toLocaleString('pt-BR'); } }
 setInterval(rondar, 4000);
 (function () { var t = Date.now() - 4 * 864e5; Object.keys(guardado.dev).forEach(function (k) { if (guardado.dev[k][0] < t) delete guardado.dev[k]; }); })();
 /* um canal caiu ou voltou: as listas acompanham sem tirar a pessoa do lugar */
@@ -1575,9 +1676,10 @@ function atualizar() {
     .then(function () { if (guardado.nuvem && !falhou) return noMaximo(sincronizar(), 12000); })
     .then(function () {
       if (novos < 0 && !falhou) { if (viva === vistas.inicio) { telaInicio(); previa(); } else if (viva === vistas.favoritos) telaFavoritos(); }
-      if (versao && podeRecarregar()) { recado('Abrindo a versão nova', 9000); if (versaoNova) location.reload(); return new Promise(function (ok) { setTimeout(ok, 8000); }); }
+      if (versao && meus.length) guardado.conferir = Date.now();
+      if (versao && podeRecarregar()) { salvar(); recado('Abrindo a versão nova', 9000); if (versaoNova) location.reload(); return new Promise(function (ok) { setTimeout(ok, 8000); }); }
       return new Promise(function (ok) { setTimeout(ok, Math.max(0, 700 - (Date.now() - ini))); }).then(function () {
-        recado(falhou ? 'Sem internet agora. Seus canais continuam aqui' : versao ? 'Versão nova pronta. Ela entra quando você abrir o Zapeia de novo' : novos > 0 ? 'Atualizado, com ' + conta(novos, 'canal novo', 'canais novos') : 'Tudo atualizado', falhou || versao ? 4000 : 0);
+        var fundo = !falhou && conferirMeus(); recado(falhou ? 'Sem internet agora. Seus canais continuam aqui' : versao ? 'Versão nova pronta. Ela entra quando você abrir o Zapeia de novo' : novos > 0 ? 'Atualizado, com ' + conta(novos, 'canal novo', 'canais novos') : fundo ? 'Conferindo seus canais em segundo plano' : 'Tudo atualizado', falhou || versao ? 4000 : fundo ? 3200 : 0);
       });
     }).catch(function () {}).then(function () { atualizando = false; });
 }
@@ -1621,6 +1723,7 @@ Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), no
   if (naTV) focar($('.capa .botao'));
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();
   var quieto = window.requestIdleCallback || function (f) { return setTimeout(f, 1200); };
+  if (meus.length && !naTV) setTimeout(function () { if (guardado.conferir || meus.some(function (c) { return !c.l && !c._lv && !guardado.dev[c.i] && !guardado.sabe[c.i]; })) conferirMeus(); }, 6000);
   quieto(function () { carregarHls(); carregarGrade(); carregarMundo().then(function () { if (guardado.rec.concat(guardado.fav).some(function (i) { return porId[i] && porId[i].o; }) && viva === vistas.inicio && viva.scrollTop < 10 && !atual) telaInicio(); }).catch(function () {}); });
 }).catch(function () { palco.innerHTML = '<div class="vista viva"><div class="cabeca"><h1>Zapeia</h1></div><div class="vazio"><strong>A lista de canais não carregou.</strong>Confira a internet e abra de novo.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div></div>'; });
 

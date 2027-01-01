@@ -180,6 +180,12 @@ textarea:focus{box-shadow:inset 0 0 0 2px var(--roxo),0 0 44px -10px rgba(139,69
 .lin.nao .q,.lin.nao .ficha{opacity:.4}
 .lin .ficha{margin:0;max-width:52%;overflow:hidden;text-overflow:ellipsis}
 .lin .ficha::after{content:"";display:inline-block;width:7px;height:7px;border:solid var(--lilas);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 2px 3px 11px}
+.lin .ficha.acao{flex:none;margin-left:8px}.lin .ficha.acao::after{display:none}
+.addons{margin-bottom:34px}.addons .lin:first-of-type{border-top:0;margin-top:8px}
+.addons .lin .q small{display:block;margin:2px 0 0}
+.meus .passoconf{color:var(--lilas);font-variant-numeric:tabular-nums}
+.achou .anda{display:block;height:6px;border-radius:3px;background:rgba(198,166,255,.16);margin:16px 0 20px;max-width:420px;overflow:hidden}
+.achou .anda i{display:block;height:100%;width:0;border-radius:3px;background:var(--roxo,#a855f7);transition:width .3s}
 .caixa{flex:none;width:44px;height:44px;margin:0 10px 0 -8px;display:flex;align-items:center;justify-content:center;border-radius:14px}
 .caixa svg{width:26px;height:26px;padding:3px;border-radius:9px;box-shadow:inset 0 0 0 2px #6a5594;color:transparent;stroke-width:3}
 .caixa.sim svg{background:var(--roxo);box-shadow:none;color:#fff}

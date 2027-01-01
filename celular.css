@@ -200,6 +200,7 @@
   .cel .mini #mini{left:98px;height:64px;padding:0 6px 0 12px}
   .cel #mini .nome{height:auto;line-height:1.25;font-size:15px}
   .cel #mini em{display:block;font-style:normal;font-weight:400;font-size:13px;color:#b3a5cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cel .addons .lin{flex-wrap:wrap;padding:12px 0}.cel .addons .lin .q{flex:1 0 100%;padding:0 0 10px}.cel .addons .lin .ficha.acao{margin:0 10px 0 0}
   .cel #recado{bottom:calc(var(--pe) + 22px)}.cel.min>#recado{bottom:calc(var(--pe) + 94px)}
 }
 

@@ -4,12 +4,12 @@
 
 /* ---------- logos ---------- */
 /* a cor do bloco vem medida do servidor: é a que dá contraste ao logo. Logo escuro ganha bloco claro */
-.canal .vidro,.linha .vidro,#tv .vidro,.cel .cartao .de .vidro,.cel #passagem .vidro{background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,0) 48%,rgba(0,0,0,.16)),var(--cor,#1d0d40);box-shadow:inset 0 0 0 1px rgba(236,224,255,.1)}
+.canal .vidro,.linha .vidro,#tv .vidro,.cel .cartao .de .vidro,.cel #passagem .vidro,.abre .vidro{background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,0) 48%,rgba(0,0,0,.16)),var(--cor,#1d0d40);box-shadow:inset 0 0 0 1px rgba(236,224,255,.1)}
 .logo.chapa{background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,0) 48%,rgba(0,0,0,.12)),var(--cor)}
 .vidro.arteira,#tv .vidro.arteira{overflow:hidden;background:var(--cor)}
-.canal .vidro.arteira::before,.linha .vidro.arteira::before,#tv .vidro.arteira::before{content:"";position:absolute;left:-18%;right:-18%;top:-18%;bottom:-18%;background:var(--logo) center/cover;-webkit-filter:blur(14px) brightness(.86);filter:blur(14px) brightness(.86)}
-.canal .vidro.arteira img,.linha .vidro.arteira img{left:0;top:0;width:100%;height:100%;object-fit:contain;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0) 21%,#000 32%,#000 68%,rgba(0,0,0,0) 79%);mask-image:linear-gradient(90deg,rgba(0,0,0,0) 21%,#000 32%,#000 68%,rgba(0,0,0,0) 79%)}
-.canal .vidro.arteira.larga img,.linha .vidro.arteira.larga img{-webkit-mask-image:none;mask-image:none}
+.canal .vidro.arteira::before,.linha .vidro.arteira::before,#tv .vidro.arteira::before,.abre .vidro.arteira::before{content:"";position:absolute;left:-18%;right:-18%;top:-18%;bottom:-18%;background:var(--logo) center/cover;-webkit-filter:blur(14px) brightness(.86);filter:blur(14px) brightness(.86)}
+.canal .vidro.arteira img,.linha .vidro.arteira img,.abre .vidro.arteira img{left:0;top:0;width:100%;height:100%;object-fit:contain;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0) 21%,#000 32%,#000 68%,rgba(0,0,0,0) 79%);mask-image:linear-gradient(90deg,rgba(0,0,0,0) 21%,#000 32%,#000 68%,rgba(0,0,0,0) 79%)}
+.canal .vidro.arteira.larga img,.linha .vidro.arteira.larga img,.abre .vidro.arteira.larga img{-webkit-mask-image:none;mask-image:none}
 .canal.icone .vidro.arteira img,.canal.lin2 .vidro.arteira img,.cel .linha .vidro.arteira img{left:0!important;top:0!important;width:100%!important;height:100%!important}
 .icone .vidro.arteira:not(.larga) img,.lin2 .vidro.arteira:not(.larga) img,.passa.logo .vidro.arteira:not(.larga) img,.cel .linha .vidro.arteira:not(.larga) img{object-fit:cover;-webkit-mask-image:none;mask-image:none}
 #tv .vidro{position:relative}

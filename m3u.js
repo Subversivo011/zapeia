@@ -51,5 +51,5 @@ function ehCanal(texto) { return /#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUEN
 function escreverM3U(canais, grupos) {
   return '#EXTM3U\n' + canais.map(function (c) { return '#EXTINF:-1' + (c.t ? ' tvg-id="' + c.t.replace(/"/g, '') + '"' : '') + (c.lg ? ' tvg-logo="' + c.lg.replace(/"/g, '') + '"' : '') + ' zapeia="' + (c.o ? c.o[0] : 'br') + '" group-title="' + grupos[c.g[0]][1] + '",' + c.n + '\n' + c.u[0]; }).join('\n') + '\n';
 }
-raiz.M3U = { ler: lerM3U, linkDeLista: linkDeLista, ehCanal: ehCanal, escrever: escreverM3U, categoria: categoria };
+raiz.M3U = { id: id, nome: nomeLimpo, ler: lerM3U, linkDeLista: linkDeLista, ehCanal: ehCanal, escrever: escreverM3U, categoria: categoria };
 })(typeof window === 'undefined' ? module.exports : window);

@@ -66,7 +66,7 @@ function gravar(n, dados, sal) { return trancar(dados, n.cod, sal).then(function
 
 /* ---------- juntar duas coleções: nada se perde. Vale a mudança mais nova de cada canal; só some o que foi apagado depois ----------
    l = {c: [canais, cada um com q = quando mudou], x: {id: quando foi apagado}} */
-function marca(c) { return JSON.stringify([c.n, c.g, c.o || 0, c.u, c.x || 0, c.d || 0]); }
+function marca(c) { return JSON.stringify([c.n, c.g, c.o || 0, c.u, c.x || 0, c.d || 0].concat(c.lb ? [c.l || c.lg] : [])); }
 function juntar(a, b) {
   var x = {}, pos = {}, c = [], k;
   [a.x || {}, b.x || {}].forEach(function (m) { for (k in m) if (!(x[k] >= m[k])) x[k] = m[k]; });
