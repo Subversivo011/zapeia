@@ -1,0 +1,23 @@
+/* ajustes à mão do modo claro; entram no fim do claro.css */
+.dia .botao.forte{color:#fff!important}
+/* menu lateral: um painel branco, para não sumir em cima das imagens */
+@media(min-width:761px){.dia #menu{background:#fff;box-shadow:1px 0 0 rgba(88,36,190,.12)}.dia .semmenu #menu{box-shadow:none}}
+/* imagens do alto: escuras, com a borda de baixo arredondada sobre a folha branca */
+.dia .agora .quadrov,.dia .destaque,.dia .faixa .fundof{overflow:hidden;border-radius:0 0 28px 28px}
+.dia .agora .quadrov,.dia .destaque{background:#000}
+.dia .faixa .fundof{bottom:0;height:auto}.dia .faixa .fundof::after{background:linear-gradient(rgba(14,4,38,0),rgba(14,4,38,.72))}
+.dia .faixa{padding-bottom:22px!important;margin-bottom:6px}
+.dia .agora .redondo,.dia .faixa .redondo,.dia .alto.claro .redondo,.dia .pg-inicio>.alto .redondo{background:rgba(14,4,38,.6);color:#fff}
+/* página do filme: a imagem em cima e, das notas para baixo, uma folha branca */
+.dia .fundot:not(.baixo){background:#0b0518}.dia .fundot.baixo img{opacity:.16}
+.dia .fichac .placar{position:relative;margin-top:46px}
+.dia .fichac .placar::before{content:"";position:absolute;z-index:-1;left:calc(var(--margem)*-1);width:100vw;top:-24px;height:72vh;border-radius:28px 28px 0 0;background:#fff}
+@media(min-width:761px){.dia .fichac .placar::before{left:calc(var(--margem)*-1);width:calc(100vw - var(--lado))}}
+.dia .estr i{background:linear-gradient(90deg,#f5a800 var(--q),rgba(40,15,90,.16) var(--q))}
+/* capas e logos ganham um contorno leve para não flutuar no branco */
+.dia .canal .vidro,.dia .poster .foto,.dia .cont .foto,.dia .epi .foto{box-shadow:0 6px 18px -10px rgba(46,16,104,.5)}
+.dia .teclado .canal:focus .vidro,.dia .teclado .poster:focus .foto,.dia .teclado .cont:focus .foto{box-shadow:0 0 0 3px #fff,0 0 0 7px #6a25dc,0 16px 40px -10px rgba(106,37,220,.6)}
+/* iPhone com o app na Tela de Início: o relógio é sempre branco, então ganha uma faixa escura quando o alto da tela é claro */
+.dia body::before{content:"";position:fixed;z-index:5;left:0;right:0;top:0;height:var(--topo);background:linear-gradient(100deg,#5b24c4,#24104f 78%);pointer-events:none;transition:opacity .2s}.dia body.altoescuro::before{opacity:0}
+.dia .dica{background:linear-gradient(120deg,#ece3fd,#f6f2fd)}
+.dia .cel #player.mini{background:rgba(29,14,58,.93)!important;box-shadow:0 14px 30px -12px rgba(46,16,104,.6)}

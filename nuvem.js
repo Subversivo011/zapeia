@@ -62,7 +62,7 @@ function criar(tok, cod, dados, dono, arq) {
   return pedir('GET', '/user', tok).then(function (u) {
     if (u.login.toLowerCase() !== dono.toLowerCase()) throw erro('outra', u.login);
     return trancar(dados, cod);
-  }).then(function (t) { var f = {}; f[arq || ARQUIVO] = { content: t }; return pedir('POST', '/gists', tok, { description: arq ? 'Zapeia da família, trancado com senha' : 'Canais do Zapeia, trancados com código', public: true, files: f }); }).then(function (g) { return g.id; });
+  }).then(function (t) { var f = {}; f[arq || ARQUIVO] = { content: t }; return pedir('POST', '/gists', tok, { description: arq ? 'Fêstiflix da família, trancado com senha' : 'Canais do Fêstiflix, trancados com código', public: true, files: f }); }).then(function (g) { return g.id; });
 }
 function gravar(n, dados, sal, arq) { return trancar(dados, n.cod, sal).then(function (t) { var f = {}; f[arq || ARQUIVO] = { content: t }; return pedir('PATCH', '/gists/' + n.id, n.t, { files: f }); }); }
 

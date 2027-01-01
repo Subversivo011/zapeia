@@ -1,4 +1,6 @@
-# Zapeia
+# Fêstiflix
+
+O nome e o logo são uma homenagem à Fê, amiga que amava cinema: o triângulo é o da bandeira de Minas Gerais, com o play dentro. Por dentro, o código e as chaves guardadas ainda usam o nome antigo, Zapeia, para ninguém perder canais, perfis e favoritos.
 
 TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-org](https://github.com/iptv-org/iptv): o Brasil na frente, o resto do mundo separado por idioma.
 
@@ -10,7 +12,7 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha com sinopse, notas e direção, temporadas, legendas e continuar assistindo. Os vídeos vêm dos addons da pessoa, e só tocam os que entregam link direto. Torrent não toca no navegador.
 
-- **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Zapeia mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
+- **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Fêstiflix mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
 - **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.
 

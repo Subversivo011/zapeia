@@ -1,6 +1,6 @@
 /* Deixa o app abrir na hora: a casca vem do aparelho e se atualiza por trás. O vídeo nunca passa por aqui. */
-var CASCA = 'zapeia-casca-33', LOGOS = 'zapeia-logos-4';
-var ARQUIVOS = ['./', 'app.css', 'visual.css', 'celular.css', 'm3u.js', 'app.js', 'hls.min.js', 'fontes/redhat.woff2', 'fontes/onest.woff2', 'icones/icone.svg', 'icones/icone-512.png', 'manifest.webmanifest'];
+var CASCA = 'zapeia-casca-35', LOGOS = 'zapeia-logos-4';
+var ARQUIVOS = ['./', 'app.css', 'visual.css', 'celular.css', 'claro.css', 'm3u.js', 'app.js', 'hls.min.js', 'fontes/redhat.woff2', 'fontes/onest.woff2', 'icones/icone.svg', 'icones/marca.svg', 'icones/icone-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CASCA).then(function (c) { return c.addAll(ARQUIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CASCA && k !== LOGOS; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
