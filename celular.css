@@ -215,6 +215,11 @@
   .cel #recado{bottom:calc(var(--pe) + 22px)}.cel.min>#recado{bottom:calc(var(--pe) + 94px)}
 }
 
+/* aberto pela Tela de Início no iPhone: tudo se mede pela tela inteira, até o último ponto embaixo */
+.telatoda,.telatoda body{height:var(--altura,100vh);overscroll-behavior:none}
+.telatoda body{position:absolute;left:0;top:0;width:100%}
+.telatoda #menu,.telatoda #player,.telatoda #escolha,.telatoda #recado,.telatoda #puxar,.telatoda #abre{position:absolute!important}
+
 /* ---------- abertura pela Tela de Início: continua a imagem que o sistema já mostrou ---------- */
 #abre{display:none}
 .noapp.cel #abre{display:flex;position:fixed;z-index:40;left:0;top:0;right:0;bottom:0;align-items:center;justify-content:center;background:#000;transition:opacity .4s,visibility 0s .4s}

@@ -1072,6 +1072,13 @@ var telaCel = window.matchMedia('(max-width:760px)'), noApp = window.navigator.s
 function celular() { return !naTV && (telaCel.matches || ('ontouchstart' in window && Math.min(screen.width, screen.height) <= 500)); }
 var cel = celular(), cenas = null, esperaCenas = null, tVitrine;
 corpo.classList.toggle('cel', cel); corpo.classList.toggle('noapp', noApp);
+/* iPhone, aberto pela Tela de Início: o sistema informa uma altura sem a faixa do relógio, e sobrava um vão embaixo do menu. Vale a altura da tela */
+function alturaReal() { var h = window.innerHeight, t = window.innerWidth > h ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); return noApp && iphone && t > h && t - h < 130 ? t : h; }
+function ajustarAltura() { document.documentElement.style.setProperty('--altura', alturaReal() + 'px'); }
+if (noApp && iphone) {
+  document.documentElement.classList.add('telatoda'); ajustarAltura(); window.addEventListener('resize', ajustarAltura); window.addEventListener('orientationchange', function () { setTimeout(ajustarAltura, 250); });
+  document.addEventListener('focusout', function () { setTimeout(function () { window.scrollTo(0, 0); ajustarAltura(); }, 60); });
+}
 if (telaCel.addListener) telaCel.addListener(function () { var c = celular(); if (c === cel) return; cel = c; corpo.classList.toggle('cel', c); if (base.br.length) { if (c) carregarCenas(); repintar(); } });
 function carregarCenas(denovo) {
   if (!esperaCenas || denovo) esperaCenas = (denovo ? pegarNovo : pegar)('dados/fotos.json').then(function (d) { cenas = d; }, function () { if (!cenas) esperaCenas = null; });
@@ -1270,7 +1277,7 @@ function tvCheia() { var r = document.documentElement, pedir = r.requestFullscre
 function tvTrocaCheia() { if (cheia()) { tv.cheia = false; sairDaTelaCheia(); } else tvCheia(); }
 /* no celular em pé a imagem deita sozinha: é só virar o aparelho, mesmo com o giro de tela travado */
 function tvMedir() {
-  if (!tv) return; var w = window.innerWidth, h = window.innerHeight, deita = h > w && 'ontouchstart' in window && w <= 820 && !naTV; if (deita) { var t = w; w = h; h = t; }
+  if (!tv) return; var w = window.innerWidth, h = alturaReal(), deita = h > w && 'ontouchstart' in window && w <= 820 && !naTV; if (deita) { var t = w; w = h; h = t; }
   player.classList.toggle('deitado', deita); player.classList.toggle('estreita', w < 760); player.style.width = w + 'px'; player.style.height = h + 'px'; player.style.setProperty('--tvh', Math.round(h * (h < 430 ? .3 : .34)) + 'px');
   caixaTV.style.fontSize = Math.max(13, Math.min(34, h * .026)).toFixed(1) + 'px'; if (tv.guia) tvRolar();
 }
