@@ -180,6 +180,32 @@ function htmlFeGrande(id) {
 }
 function pintarFe() { $$('.fe[data-fe]', vista).forEach(function (x) { if (!x.firstChild) x.innerHTML = htmlFe(x.dataset.fe); }); $$('.fezona[data-fe]', vista).forEach(function (x) { if (!x.firstChild) x.innerHTML = htmlFeGrande(x.dataset.fe); }); }
 fetch('acervo/fe.json').then(function (r) { return r.json(); }).then(function (d) { Object.keys(d).forEach(function (v) { d[v].split(' ').forEach(function (i) { notaFe['tt' + i] = +v; }); }); pintarFe(); }).catch(function () {});
+/* Fê recomenda: os filmes que ela avaliou com 3,5 estrelas ou mais, dos favoritos para baixo */
+var esperaFe;
+function recomendaFe() {
+  if (!esperaFe) esperaFe = fetch('acervo/fe-recomenda.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (l) { return l.map(function (x) { return { id: 'tt' + x[0], t: 'movie', n: x[1], a: x[2], g: x[3] ? x[3].split(',') : [], r: x[4], p: 'https://images.metahub.space/poster/small/tt' + x[0] + '/img', f: '', l: '', d: '' }; }); }).catch(function () { esperaFe = null; return []; });
+  return esperaFe;
+}
+function daFe(l, g) { return !g ? l : /^\d{4}$/.test(g) ? l.filter(function (m) { return m.a === g; }) : l.filter(function (m) { return m.g.some(function (x) { return pt(x) === pt(g); }); }); }
+/* na fileira, a ordem muda a cada dia entre os filmes de mesma nota, para não mostrar sempre os mesmos */
+function ordemDoDia(l) { var d = Math.floor(Date.now() / 864e5); function s(m) { var h = d, i; for (i = 2; i < m.id.length; i++) h = (h * 31 + m.id.charCodeAt(i)) % 100003; return h; } return l.map(function (m) { return [-(notaFe[m.id] || 7), s(m), m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); }
+function rostoFe() { return '<img class="rostofe" src="icones/fe/aprova.svg" alt="" decoding="async">'; }
+function linhaFe(lugar, g) {
+  var s = estante(lugar, 'Fê recomenda', '', 'fe' + (g ? '/' + g : '')), b = $('h2 button', s); s.classList.add('defe'); b.insertAdjacentHTML('afterbegin', rostoFe());
+  recomendaFe().then(function (l) {
+    var f = $('.fileira', s), ms; if (!s.parentNode) return; l = daFe(l, g); if (!l.length) { s.parentNode.removeChild(s); return; } ms = ordemDoDia(l).slice(0, 30); f.removeAttribute('aria-busy');
+    f.innerHTML = ms.map(htmlPoster).join('') + (l.length > 30 ? '<button class="poster todos" data-cine="ir" data-k="fe' + (g ? '/' + esc(g) : '') + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : ''); emPortugues(ms); olharNotas(f);
+  }); return s;
+}
+function telaFe(pg, g) {
+  pg.innerHTML = topo('Fê recomenda', true) + '<div class="filtros soltos"></div><div class="gradec"></div>'; $('.alto h1', pg).insertAdjacentHTML('beforebegin', rostoFe());
+  recomendaFe().then(function (l) {
+    var ops = Object.keys(GENEROS).filter(function (x, i, o) { return o.map(pt).indexOf(pt(x)) === i && daFe(l, x).length; }), ver = daFe(l, g), gr = $('.gradec', pg), n = 0; if (g && ops.map(pt).indexOf(pt(g)) < 0) ops.unshift(g);
+    $('.filtros', pg).innerHTML = [''].concat(ops).map(function (x) { return '<button class="ficha' + (pt(x) === pt(g) ? ' sim' : '') + '" data-cine="trocar" data-k="fe' + (x ? '/' + esc(x) : '') + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join(''); var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft = f.offsetLeft - 60;
+    if (!ver.length) { gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>' + (l.length ? 'Nada da Fê aqui.' : 'Não carregou.') + '</strong>' + (l.length ? '' : 'Confira a internet e tente de novo.') + '</div>'); return; }
+    (function mais() { var p = ver.slice(n, n += 60); gr.insertAdjacentHTML('beforeend', p.map(htmlPoster).join('')); emPortugues(p); olharNotas(gr); if (n < ver.length) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); mais(); }); } })();
+  });
+}
 function htmlPlacar(id, r, t) {
   var n = notasDe(id, r), tt = /^tt\d+$/.test(id); if (!tt && !n.i) return '';
   function cela(u, d, v, nome) { var vazio = v === '' || v === undefined; if (vazio && d === 'lb') return celaLetterboxd(id, u); return '<a href="' + u + '" target="_blank" rel="noopener"' + (vazio ? ' class="nada"' : '') + '><span>' + desenho(d) + '<b>' + (vazio ? '–' : v) + '</b></span><small>' + nome + '</small></a>'; }
@@ -298,6 +324,7 @@ function abrir(caminho) {
   else if (nome === 'biblioteca') telaBiblioteca(pg);
   else if (nome === 'streaming') { if (!volta || p[2]) telaStreaming(pg, p[1], p[2]); }
   else if (nome === 'lista') { if (!volta) telaLista(pg, p[1], p[2] || ''); }
+  else if (nome === 'fe') { if (!volta) telaFe(pg, p[1] || ''); }
   else if (nome === 'titulo') telaTitulo(pg, p[1], p[2]);
   else if (nome === 'fontes') telaFontes(pg, p[1], p[2], p[3] || p[2]);
   else { Z.enderecar('#cinema'); return abrir(''); }
@@ -333,10 +360,10 @@ function telaInicio(pg) {
     tipos.forEach(function (tp) {
       var destes = itens.filter(function (k) { return k.c.type === tp; }); if (tipos.length > 1) cx.insertAdjacentHTML('beforeend', '<h2 class="secao">' + esc(maiuscula(nomeTipo(tp, true))) + '</h2>');
       destes.forEach(function (k, i) {
-        if (i === 2) generos(cx, tp);
+        if (i === 2) { if (tp === 'movie') linhaFe(cx, ''); generos(cx, tp); }
         var alvo = 'lista/' + k.k + (k.g ? '/' + k.g : ''), s = estante(cx, k.t, '', alvo); Z.aparecer(s, vista, function () { encherLinha(s, k, alvo); });
       });
-      if (destes.length < 3) generos(cx, tp);
+      if (destes.length < 3) { if (tp === 'movie') linhaFe(cx, ''); generos(cx, tp); }
     });
     if (fs.some(function (x) { return !principal(x); })) cx.insertAdjacentHTML('beforeend', '<section class="editcat">' + htmlEditarCat(fs, false) + '</section>'), $('.editcat', cx)._fs = fs;
     cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço. O Top 10 segue a ordem de procura que o addon informa.</p>');
@@ -506,6 +533,7 @@ function telaLista(pg, chave, g) {
     if (!k.ks && gen && gen.isRequired && !g) g = ops[0];
     pg.innerHTML = topo(k.ks ? k.t : ano || !g ? tituloCat(k.a, k.c, g) : pt(g) + ', ' + nomeTipo(k.c.type, true), true) + (ops.length ? '<div class="filtros soltos">' + (tudo ? [''] : []).concat(ops).map(function (x) { return '<button class="ficha' + (x === (g || '') ? ' sim' : '') + '" data-cine="trocar" data-k="' + esc('lista/' + (x ? dono.k + '/' + x : tudo)) + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join('') + '</div>' : '') + '<div class="gradec"></div>';
     var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft = f.offsetLeft - 60;
+    if (k.c.type === 'movie') { var d = document.createElement('div'); d.className = 'topofe'; pg.insertBefore(d, $('.gradec', pg)); linhaFe(d, g || ''); }
     encherGradec($('.gradec', pg), k, g);
   });
 }

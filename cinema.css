@@ -48,6 +48,7 @@
 .cine .des{--a:var(--d,18px);display:block;flex:none;width:auto;height:var(--a)}.cine .d-im{height:calc(var(--a)*.76)}.cine .d-lb{height:calc(var(--a)*.56)}
 .cine .notas{display:flex;flex-wrap:wrap;margin-top:5px;min-height:19px}
 .cine .notas i{display:inline-flex;align-items:center;font-style:normal;font-size:13.500px;font-weight:700;line-height:19px;margin-right:11px;white-space:nowrap;color:#f3edfc;font-variant-numeric:tabular-nums}.cine .notas i:last-child{margin-right:0}.cine .notas .des{margin-right:4px}
+.rostofe{flex:none;width:36px;height:36px;border-radius:50%;margin-right:10px}.cine .alto .rostofe{width:44px;height:44px;margin:0 10px 0 4px}.topofe:empty{display:none}.cine .gradec{align-items:start}.cine .fileira{align-items:flex-start}.topofe{margin-bottom:22px}.topofe .estante{padding-top:10px}
 /* selo da Fê: embaixo das notas, nunca por cima da capa */
 .cine .fe{display:flex;align-items:center;width:-webkit-fit-content;width:fit-content;max-width:100%;margin-top:7px;padding:2px 9px 2px 2px;border-radius:13px;background:rgba(198,166,255,.15);white-space:nowrap}.cine .fe:empty{display:none}.cine .fe img{flex:none;width:22px;height:22px;border-radius:50%;margin-right:6px}.cine .fe b{font-size:12px;line-height:22px;font-weight:650;color:#efe8fb;overflow:hidden;text-overflow:ellipsis}
 .cine .palco .fe{margin-top:14px;padding:3px 14px 3px 3px;border-radius:18px;background:rgba(20,8,44,.62)}.cine .palco .fe img{width:30px;height:30px;margin-right:9px}.cine .palco .fe b{font-size:15px;line-height:30px}
