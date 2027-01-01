@@ -21,7 +21,19 @@ function num(n) { return n.toLocaleString('pt-BR'); }
 var S = { addons: [], conta: null, prog: {}, lib: {}, oculto: {}, leg: 'pob', ritmo: 1, fonte: null }, tSalva;
 try { var lido = JSON.parse(localStorage.getItem('zapeia-cinema') || '{}'); Object.keys(lido).forEach(function (k) { S[k] = lido[k]; }); } catch (e) {}
 function salvar() { clearTimeout(tSalva); tSalva = setTimeout(salvarJa, 300); }
-function salvarJa() { try { localStorage.setItem('zapeia-cinema', JSON.stringify(S)); } catch (e) {} }
+var travado = false, marcaFam = '';
+function salvarJa() {
+  if (travado) return; try { localStorage.setItem('zapeia-cinema', JSON.stringify(S)); } catch (e) {}
+  /* addon, streaming oculto ou categoria mudou: avisa quem cuida do compartilhamento */
+  var m = JSON.stringify([S.addons.map(function (a) { return [a.u, a.on, a.m ? a.m.name : '']; }), S.semServ, S.verCat]); if (m !== marcaFam) { marcaFam = m; Z.familiaMudou(); }
+}
+/* o que veio de quem compartilhou: addons, streamings ocultos e categorias. O que a pessoa mudou por conta própria fica */
+function juntarFamilia() {
+  var d; try { d = JSON.parse(localStorage.getItem('zapeia-familia') || 'null'); } catch (e) {} if (!d || d.q === S.famq) return false; S.famq = d.q;
+  if (!S.addons.length) S.addons = PADRAO.map(function (u) { return { u: u, base: 1 }; }); var era = {}, tem = {}; S.addons.forEach(function (a) { if (a.fam) era[a.u] = a; }); S.addons = S.addons.filter(function (a) { return !a.fam; }); S.addons.forEach(function (a) { tem[a.u] = 1; });
+  (d.ad || []).forEach(function (a) { if (!a || typeof a.u !== 'string' || !/^https:\/\//i.test(a.u) || tem[a.u]) return; tem[a.u] = 1; var v = era[a.u] || {}; S.addons.push({ u: a.u, m: v.m, q: v.q, on: v.on, fam: 1 }); });
+  if (!S.meuServ) S.semServ = d.sv || {}; if (!S.meuCat) S.verCat = d.vc || {}; pronto = null; guardados = {}; ordemGuardados = []; salvarJa(); return true;
+}
 window.addEventListener('pagehide', salvarJa);
 
 /* ---------- addons ---------- */
@@ -41,7 +53,7 @@ function lerManifesto(a) { return P.pegar(a.u, 12000).then(function (m) { if (!m
 var pronto = null;
 function preparar() {
   if (pronto) return pronto;
-  if (!S.addons.length) S.addons = PADRAO.map(function (u) { return { u: u, base: 1 }; });
+  juntarFamilia(); if (!S.addons.length) S.addons = PADRAO.map(function (u) { return { u: u, base: 1 }; });
   /* o endereço do acervo muda se o site mudar de lugar */
   S.addons.forEach(function (a) { if (/\/acervo\/manifest\.json$/.test(a.u) && a.base) a.u = PADRAO[1]; });
   var novos = S.addons.filter(function (a) { return !a.m && !barrado(a); }), velhos = S.addons.filter(function (a) { return a.m && !barrado(a) && Date.now() - (a.q || 0) > 864e5; });
@@ -627,7 +639,7 @@ function telaAddons(pg) {
   pintarConta(); pintarChave(); preparar().then(function () {
     var c = $('.listadd', pg); if (!c) return; c.innerHTML = S.addons.map(function (a, i) {
       var m = a.m || { name: a.u.replace(/^https?:\/\//, '').split('/')[0], resources: [], catalogs: [], types: [] }, r = m.resources.map(function (x) { return typeof x === 'string' ? x : x.name; }), f = [r.indexOf('catalog') >= 0 && m.catalogs.length && 'capas', r.indexOf('stream') >= 0 && 'vídeos', r.indexOf('subtitles') >= 0 && 'legendas', r.indexOf('meta') >= 0 && 'fichas'].filter(Boolean), tv = !barrado(a) && m.catalogs.some(P.ehDeTV);
-      return '<div class="add' + (a.on === false || barrado(a) ? ' off' : '') + '"><span class="logoadd">' + (m.logo ? '<img src="' + esc(m.logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + ico('pecas') + '</span><span class="q"><b>' + esc(m.name) + '</b><small>' + esc(barrado(a) || (a.m ? maiuscula(f.join(', ') || 'sem conteúdo que o Zapeia use') + (a.conta ? ', da sua conta' : '') : 'Não respondeu')) + '</small></span>' + (tv ? '<button class="ficha" data-cine="canais" data-k="' + i + '">Importar canais</button>' : '') + (a.conta || a.base ? '' : botaoR('tirar" data-k="' + i, 'lixo', 'Remover ' + esc(m.name))) + '' + (barrado(a) ? '' : '<button class="chavinha" role="switch" aria-checked="' + (a.on !== false) + '" data-cine="ligar" data-k="' + i + '" aria-label="' + esc(m.name) + '"><i></i></button>') + '</div>'; }).join('');
+      return '<div class="add' + (a.on === false || barrado(a) ? ' off' : '') + '"><span class="logoadd">' + (m.logo ? '<img src="' + esc(m.logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + ico('pecas') + '</span><span class="q"><b>' + esc(m.name) + '</b><small>' + esc(barrado(a) || (a.m ? maiuscula(f.join(', ') || 'sem conteúdo que o Zapeia use') + (a.conta ? ', da sua conta' : a.fam ? ', da família' : '') : 'Não respondeu')) + '</small></span>' + (tv ? '<button class="ficha" data-cine="canais" data-k="' + i + '">Importar canais</button>' : '') + (a.conta || a.base || a.fam ? '' : botaoR('tirar" data-k="' + i, 'lixo', 'Remover ' + esc(m.name))) + '' + (barrado(a) ? '' : '<button class="chavinha" role="switch" aria-checked="' + (a.on !== false) + '" data-cine="ligar" data-k="' + i + '" aria-label="' + esc(m.name) + '"><i></i></button>') + '</div>'; }).join('');
   });
 }
 function pintarConta() {
@@ -789,13 +801,13 @@ var CL = {
   }, chaveabrir: function () { window.open('https://mdblist.com/preferences/', '_blank', 'noopener'); }, chavetirar: function () { Z.guardarChave(''); velho = 'tudo'; pintarChave(); Z.recado('Chave removida'); },
   lertudo: function (d, b) { $('.sinopse', paginas[aqui]).classList.remove('curta'); b.parentNode.removeChild(b); }, original: function (d, b) { var pg = paginas[aqui], x = pg._textos, en = pg._en = !pg._en; $('.sinopse', pg).textContent = en ? x[1] : x[0]; $('.sinopse', pg).classList.remove('curta'); b.textContent = en ? 'Ver em português' : 'Ver a sinopse em inglês'; var l = $('[data-cine=lertudo]', pg); if (l) l.parentNode.removeChild(l); },
   editarserv: function (d, b) { var h = b.closest('.hub'), e = !h.classList.contains('editando'); pintarMenu(h, e); if (Z.corpo.classList.contains('teclado')) Z.focar($(e ? '.bloco' : '.titulohub .ficha', h), true); },
-  ocultaserv: function (d, b) { var fora = S.semServ, n = document.createElement('div'); if (fora[d.k]) delete fora[d.k]; else fora[d.k] = 1; salvar(); n.innerHTML = blocoEditar(d.k, !fora[d.k]); n = n.firstChild; b.parentNode.replaceChild(n, b); if (Z.corpo.classList.contains('teclado')) Z.focar(n, true); },
+  ocultaserv: function (d, b) { var fora = S.semServ, n = document.createElement('div'); if (fora[d.k]) delete fora[d.k]; else fora[d.k] = 1; S.meuServ = 1; salvar(); n.innerHTML = blocoEditar(d.k, !fora[d.k]); n = n.firstChild; b.parentNode.replaceChild(n, b); if (Z.corpo.classList.contains('teclado')) Z.focar(n, true); },
   servico: function (d, b) { var h = b.closest('.hub'), i = selServ.indexOf(d.k), v; if (i < 0) selServ.push(d.k); else selServ.splice(i, 1); mostrarSel(h); v = $('.painels', h).getBoundingClientRect(); if (i < 0 && v.top > window.innerHeight * .62) Z.rolar(vista, 'top', vista.scrollTop + v.top - window.innerHeight * .34); },
   limparserv: function (d, b) { var h = b.closest('.hub'); selServ = []; mostrarSel(h); if (Z.corpo.classList.contains('teclado')) Z.focar($('.bloco', h), true); },
   editarcat: function (d, b) { var x = b.closest('.editcat'), abrir = !$('.cats10', x); if (!abrir) { telaInicio(paginas.inicio); return; } x.innerHTML = htmlEditarCat(x._fs, true); if (Z.corpo.classList.contains('teclado')) Z.focar($('.cats10 .ficha', x), true); },
-  vercat: function (d, b) { var v = S.verCat || (S.verCat = {}), s = !v[d.k]; if (s) v[d.k] = 1; else delete v[d.k]; salvar(); b.classList.toggle('sim', s); b.setAttribute('aria-pressed', s); }, aba: function (d) { var pg = paginas[aqui]; abaDoServico(pg, +d.k); if (Z.corpo.classList.contains('teclado')) Z.focar($('.tira.sim', pg), true); },
+  vercat: function (d, b) { var v = S.verCat || (S.verCat = {}), s = !v[d.k]; if (s) v[d.k] = 1; else delete v[d.k]; S.meuCat = 1; salvar(); b.classList.toggle('sim', s); b.setAttribute('aria-pressed', s); }, aba: function (d) { var pg = paginas[aqui]; abaDoServico(pg, +d.k); if (Z.corpo.classList.contains('teclado')) Z.focar($('.tira.sim', pg), true); },
   canaistodos: function () { Z.importarAddon(comCanais().map(function (a) { return a.u; }).join('\n')); }, canais: function (d) { Z.importarAddon(S.addons[+d.k].u); }
 };
 function partes(k) { var p = k.split('/'); return p[0] === 'lista' ? ['lista', p[1]].concat(p.length > 2 ? [p.slice(2).join('/')] : []) : p; }
-window.Cinema = { abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
+window.Cinema = { salvar: salvarJa, travar: function () { travado = true; }, familia: function () { if (juntarFamilia()) { mudou(); if (aqui === 'addons' && paginas.addons) telaAddons(paginas.addons); } }, abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
 })(window.Zapeia);

@@ -2,7 +2,7 @@
    O arquivo é público, mas só abre com o código: chave PBKDF2, conteúdo AES-GCM. O código nunca sai do aparelho. */
 (function (raiz) {
 'use strict';
-var API = 'https://api.github.com', CRU = 'https://gist.githubusercontent.com', ARQUIVO = 'zapeia-canais.txt', LETRAS = '23456789ABCDEFGHJKMNPQRSTVWXYZ', VOLTAS = 120000;
+var API = 'https://api.github.com', CRU = 'https://gist.githubusercontent.com', ARQUIVO = 'zapeia-canais.txt', FAMILIA = 'zapeia-familia.txt', LETRAS = '23456789ABCDEFGHJKMNPQRSTVWXYZ', VOLTAS = 120000;
 var cr = raiz.crypto, chaves = {};
 
 function erro(tipo, detalhe) { var e = new Error(detalhe || tipo); e.tipo = tipo; return e; }
@@ -15,11 +15,13 @@ function novoCodigo() { var r = '', b; while (r.length < 12) { b = aleatorio(1)[
 function lerCodigo(t) { t = String(t || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, 'Q').replace(/U/g, 'V'); return t.length === 12 && t.split('').every(function (l) { return LETRAS.indexOf(l) >= 0; }) ? t : ''; }
 function mostrarCodigo(c) { return c.replace(/(.{4})(?=.)/g, '$1-'); }
 
+/* senha escolhida por gente é mais fácil de adivinhar que o código sorteado: dá mais voltas */
+function voltasDe(cod) { return cod.indexOf('familia:') === 0 ? 300000 : VOLTAS; }
 function chave(cod, sal) {
   var k = cod + sal; if (chaves[k]) return chaves[k];
   if (!cr || !cr.subtle) return Promise.reject(erro('velho'));
   return (chaves[k] = cr.subtle.importKey('raw', new TextEncoder().encode(cod), { name: 'PBKDF2' }, false, ['deriveKey']).then(function (b) {
-    return cr.subtle.deriveKey({ name: 'PBKDF2', salt: de64(sal), iterations: VOLTAS, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return cr.subtle.deriveKey({ name: 'PBKDF2', salt: de64(sal), iterations: voltasDe(cod), hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }));
 }
 function trancar(dados, cod, sal) {
@@ -35,34 +37,36 @@ function abrir(t, cod) {
 function pedir(metodo, caminho, tok, corpo) {
   var h = { Accept: 'application/vnd.github+json' }; if (tok) h.Authorization = 'Bearer ' + tok; if (corpo) h['Content-Type'] = 'application/json';
   return fetch(API + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store', credentials: 'omit' }).catch(function () { throw erro('rede'); }).then(function (r) {
-    if (r.ok) return r.json();
+    if (r.status === 204) return null; if (r.ok) return r.json();
     if (r.status === 401) throw erro('chave'); if (r.status === 404) throw erro(metodo === 'GET' ? 'sumiu' : 'permissao');
     if (r.status === 403 || r.status === 429) throw erro(r.headers.get('x-ratelimit-remaining') === '0' || r.status === 429 || metodo === 'GET' ? 'cheio' : 'permissao');
     throw erro('github', 'GitHub ' + r.status);
   });
 }
 function texto(u) { return fetch(u, { cache: 'no-store', credentials: 'omit' }).catch(function () { throw erro('rede'); }).then(function (r) { if (!r.ok) throw erro(r.status === 404 ? 'sumiu' : 'github'); return r.text(); }); }
-function cru(dono, id) { return texto(CRU + '/' + dono + '/' + id + '/raw/' + ARQUIVO); }
-function conteudo(g) { var a = g.files && g.files[ARQUIVO]; if (!a) throw erro('sumiu'); return a.truncated || a.content === undefined ? texto(a.raw_url) : a.content; }
+function cru(dono, id, arq) { return texto(CRU + '/' + dono + '/' + id + '/raw/' + (arq || ARQUIVO)); }
+function conteudo(g, arq) { var a = g.files && g.files[arq || ARQUIVO]; if (!a) throw erro('sumiu'); return a.truncated || a.content === undefined ? texto(a.raw_url) : a.content; }
 /* n = {cod, id, t: chave de escrita}. Com a chave vencida, ainda dá para ler */
-function ler(n, dono) {
-  return pedir('GET', '/gists/' + n.id, n.t).catch(function (e) { if (e.tipo === 'chave' && n.t) return pedir('GET', '/gists/' + n.id); throw e; }).then(conteudo).catch(function (e) { if (e.tipo === 'cheio') return cru(dono, n.id); throw e; }).then(function (t) { return abrir(t, n.cod); });
+function ler(n, dono, arq) {
+  return pedir('GET', '/gists/' + n.id, n.t).catch(function (e) { if (e.tipo === 'chave' && n.t) return pedir('GET', '/gists/' + n.id); throw e; }).then(function (g) { return conteudo(g, arq); }).catch(function (e) { if (e.tipo === 'cheio') return cru(dono, n.id, arq); throw e; }).then(function (t) { return abrir(t, n.cod); });
 }
 /* acha, entre os textos públicos do dono, o que abre com este código */
-function achar(cod, dono, id) {
+function achar(cod, dono, id, arq) {
   var tentar = function (ids) {
-    var i = 0, prox = function (ult) { if (i >= ids.length) throw ult || erro('codigo'); var x = ids[i++]; return ler({ cod: cod, id: x }, dono).then(function (d) { return { id: x, dados: d }; }, function (e) { if (e.tipo === 'codigo' || e.tipo === 'sumiu' || e.tipo === 'estragado') return prox(erro('codigo')); throw e; }); };
+    var i = 0, prox = function (ult) { if (i >= ids.length) throw ult || erro('codigo'); var x = ids[i++]; return ler({ cod: cod, id: x }, dono, arq).then(function (d) { return { id: x, dados: d }; }, function (e) { if (e.tipo === 'codigo' || e.tipo === 'sumiu' || e.tipo === 'estragado') return prox(erro('codigo')); throw e; }); };
     return Promise.resolve().then(prox);
-  }, lista = function () { return pedir('GET', '/users/' + dono + '/gists?per_page=100').then(function (l) { return tentar(l.filter(function (g) { return g.files && g.files[ARQUIVO]; }).map(function (g) { return g.id; })); }); };
+  }, lista = function () { return pedir('GET', '/users/' + dono + '/gists?per_page=100').then(function (l) { return tentar(l.filter(function (g) { return g.files && g.files[arq || ARQUIVO]; }).map(function (g) { return g.id; })); }); };
   return id ? tentar([id]).catch(function (e) { if (e.tipo === 'codigo') return lista(); throw e; }) : lista();
 }
-function criar(tok, cod, dados, dono) {
+function criar(tok, cod, dados, dono, arq) {
   return pedir('GET', '/user', tok).then(function (u) {
     if (u.login.toLowerCase() !== dono.toLowerCase()) throw erro('outra', u.login);
     return trancar(dados, cod);
-  }).then(function (t) { var f = {}; f[ARQUIVO] = { content: t }; return pedir('POST', '/gists', tok, { description: 'Canais do Zapeia, trancados com código', public: true, files: f }); }).then(function (g) { return g.id; });
+  }).then(function (t) { var f = {}; f[arq || ARQUIVO] = { content: t }; return pedir('POST', '/gists', tok, { description: arq ? 'Zapeia da família, trancado com senha' : 'Canais do Zapeia, trancados com código', public: true, files: f }); }).then(function (g) { return g.id; });
 }
-function gravar(n, dados, sal) { return trancar(dados, n.cod, sal).then(function (t) { var f = {}; f[ARQUIVO] = { content: t }; return pedir('PATCH', '/gists/' + n.id, n.t, { files: f }); }); }
+function gravar(n, dados, sal, arq) { return trancar(dados, n.cod, sal).then(function (t) { var f = {}; f[arq || ARQUIVO] = { content: t }; return pedir('PATCH', '/gists/' + n.id, n.t, { files: f }); }); }
+
+function apagar(tok, id) { return pedir('DELETE', '/gists/' + id, tok); }
 
 /* ---------- juntar duas coleções: nada se perde. Vale a mudança mais nova de cada canal; só some o que foi apagado depois ----------
    l = {c: [canais, cada um com q = quando mudou], x: {id: quando foi apagado}} */
@@ -79,5 +83,5 @@ function igual(a, b) {
   for (k in ax) if (ax[k] !== bx[k]) return false;
   a.c.forEach(function (c) { m[c.i] = c; }); return b.c.every(function (c) { var o = m[c.i]; return o && (o.q || 0) === (c.q || 0) && marca(o) === marca(c); });
 }
-raiz.Nuvem = { novoCodigo: novoCodigo, lerCodigo: lerCodigo, mostrarCodigo: mostrarCodigo, ler: ler, achar: achar, criar: criar, gravar: gravar, juntar: juntar, igual: igual, marca: marca, trancar: trancar, abrir: abrir };
+raiz.Nuvem = { FAMILIA: FAMILIA, apagar: apagar, novoCodigo: novoCodigo, lerCodigo: lerCodigo, mostrarCodigo: mostrarCodigo, ler: ler, achar: achar, criar: criar, gravar: gravar, juntar: juntar, igual: igual, marca: marca, trancar: trancar, abrir: abrir };
 })(typeof window === 'undefined' ? global : window);
