@@ -148,8 +148,8 @@ function fundoDaMarca(i) { return MARCAS[i] ? ' style="--a:' + MARCAS[i][1].spli
 function fundoDe(c) { return c.l || (c.lg && c.k) ? c.f === 1 ? ' placa' : c.f === 2 ? ' chapa' : c.f ? ' arteira' + (c.f === 4 ? ' larga' : '') : '' : c.lg ? ' solto' : ' sologo'; }
 function corDe(c) { if (c.k) return '#' + c.k; if (c.l || c.lg) return '#1d0d40'; var t = TONS[temaDe(c)]; return t ? t.split(',')[0] : '#6328cf'; }
 function estiloDe(c) { return ' style="--cor:' + corDe(c) + (c.f > 2 ? ';--logo:url(' + (c.l ? 'logos/' + c.l + '.webp' : c.lg.replace(/["'()<>\\\s;]/g, function (x) { return '%' + x.charCodeAt(0).toString(16); })) + ')' : '') + '"'; }
-/* no celular Brasil e Idiomas dividem uma aba só */
-var PAR_CANAIS = '<div class="par"><button data-vai="brasil" class="sim">Brasil</button><button data-vai="idiomas">Idiomas</button></div>';
+/* no celular Brasil e Mundo dividem uma aba só */
+var PAR_CANAIS = '<div class="par"><button data-vai="brasil" class="sim">Brasil</button><button data-vai="idiomas">Mundo</button></div>';
 function marca(c) { return c.l ? '<img src="logos/' + c.l + '.webp" alt="" decoding="async">' : c.lg ? '<img src="' + esc(c.lg) + '" data-nome="' + esc(c.n) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '<b>' + esc(c.n) + '</b>' + icone(temaDe(c)); }
 /* logo de fora que não carregou vira o nome do canal */
 document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.dataset.nome) { var b = document.createElement('b'); b.textContent = i.dataset.nome; var v = i.parentNode, d = v && v.closest && v.closest('[data-i]'), c = d && porId[d.dataset.i]; if (!v) return; ['solto', 'chapa', 'arteira', 'larga'].forEach(function (k) { v.classList.remove(k); }); if (v.classList.contains('vidro')) { v.classList.add('sologo'); } v.replaceChild(b, i); if (c && v.classList.contains('sologo') && !$('.ic', v)) b.insertAdjacentHTML('afterend', icone(temaDe(c))); } }, true);
@@ -173,7 +173,7 @@ var palco = $('#palco'), vistas = {}, viva = null, listas = {}, nLista = 0;
 var DESENHOS = {
   lupa: '<circle cx="10.600" cy="10.600" r="6"/><path d="m15.200 15.200 5 5"/>', volta: '<path d="m14.500 5-7 7 7 7"/>', vai: '<path d="m9.500 5 7 7-7 7"/>', toca: '<path d="M8 5.500v13l11-6.500z" fill="currentColor" stroke="none"/>', tv: '<path d="M4 5.500h16v11H4zM9 20h6"/>',
   engrenagem: '<path d="M10.10 5.16L10.27 2.66L13.73 2.66L13.90 5.16L15.50 5.82L17.38 4.17L19.83 6.62L18.18 8.50L18.84 10.10L21.34 10.27L21.34 13.73L18.84 13.90L18.18 15.50L19.83 17.38L17.38 19.83L15.50 18.18L13.90 18.84L13.73 21.34L10.27 21.34L10.10 18.84L8.50 18.18L6.62 19.83L4.17 17.38L5.82 15.50L5.16 13.90L2.66 13.73L2.66 10.27L5.16 10.10L5.82 8.50L4.17 6.62L6.62 4.17L8.50 5.82z"/><circle cx="12" cy="12" r="3"/>',
-  surpresa: '<path d="M4 7h3.500l9 10H20M4 17h3.500l2.600-2.900M13.600 10l2.900-3H20M17.600 4.600 20 7l-2.400 2.400M17.600 14.600 20 17l-2.400 2.400"/>', estrela: '<path d="m12 4.300 2.400 5 5.400.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z"/>', balao: '<path d="M4 5h16v11.400h-8.600L7 20.200v-3.800H4zM8 9.200h8M8 12.400h5"/>',
+  surpresa: '<path d="M4 7h3.500l9 10H20M4 17h3.500l2.600-2.900M13.600 10l2.900-3H20M17.600 4.600 20 7l-2.400 2.400M17.600 14.600 20 17l-2.400 2.400"/>', estrela: '<path d="m12 4.300 2.400 5 5.400.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z"/>', globo: '<circle cx="12" cy="12" r="8.200"/><path d="M3.800 12h16.400M12 3.800c2.500 2.300 3.700 5 3.700 8.200s-1.200 5.900-3.700 8.200c-2.500-2.300-3.700-5-3.700-8.200s1.200-5.900 3.700-8.200z"/>',
   baixar: '<path d="M12 4v10M8 10.500l4 4 4-4M4.500 15.500V20h15v-4.500"/>', canais: '<path d="M4 6.500h3M10 6.500h10M4 12h3M10 12h10M4 17.500h3M10 17.500h10"/>', aparelhos: '<path d="M3.500 5.500h12v8.500h-12zM7 17.500h4M17 9.500h4v10h-5.500v-5"/>', pecas: '<path d="M4.500 8h4a2.200 2.200 0 1 1 4 0h4v4a2.200 2.200 0 1 1 0 4v4h-12z"/>', gira: '<path d="M19 12a7 7 0 1 1-2.100-5M19 4v4h-4"/>'
 };
 function risco(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + DESENHOS[k] + '</svg>'; }
@@ -279,7 +279,7 @@ function telaLista(nome, titulo, sub, canais, volta, ps) {
 }
 function telaIdiomas() {
   var v = vistas.idiomas || criarVista('idiomas');
-  v.innerHTML = faixa(coresDe(-1), '<div class="tituloc"><h1><span class="so-pc">Idiomas</span><span class="so-cel">Canais</span></h1><p>' + conta(info.mundo_no_ar || info.mundo || 0, 'canal', 'canais') + ' do resto do mundo no ar, separados pela língua que se fala neles.</p></div>' + PAR_CANAIS.replace('" class="sim', '').replace('"idiomas', '"idiomas" class="sim')) + '<div class="grade larga"></div>';
+  v.innerHTML = faixa(coresDe(-1), '<div class="tituloc"><h1><span class="so-pc">Mundo</span><span class="so-cel">Canais</span></h1><p>' + conta(info.mundo_no_ar || info.mundo || 0, 'canal', 'canais') + ' do resto do mundo no ar, separados pela língua que se fala neles.</p></div>' + PAR_CANAIS.replace('" class="sim', '').replace('"idiomas', '"idiomas" class="sim')) + '<div class="grade larga"></div>';
   encherGrade($('.grade', v), info.idiomas.filter(quantos), htmlLingua, v);
 }
 function telaIdioma(k) {
@@ -707,8 +707,8 @@ var esperaCinema = null;
 function resto(p) { return p[0] === 'cinema' ? p.slice(1).join('/') : p[1]; }
 function abrirCinema(caminho) {
   if (window.Cinema) return window.Cinema.abrir(caminho);
-  var v = vistas.cinema || criarVista('cinema'); v.innerHTML = '<div class="cabeca"><h1>On demand</h1></div><div class="vazio">Abrindo</div>';
-  if (!esperaCinema) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'cinema.css'; document.head.appendChild(l); esperaCinema = new Promise(function (ok) { l.onload = l.onerror = ok; setTimeout(ok, 4000); }).then(carregarStremio).then(function () { return biblioteca('cinema.js'); }); esperaCinema.then(function () { v.innerHTML = ''; if (/^#cinema/.test(location.hash)) rota(); }, function () { esperaCinema = null; v.innerHTML = '<div class="cabeca"><h1>On demand</h1></div><div class="vazio"><strong>Não carregou.</strong>Confira a internet.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div>'; }); }
+  var v = vistas.cinema || criarVista('cinema'); v.innerHTML = '<div class="cabeca"></div><div class="vazio">Abrindo</div>';
+  if (!esperaCinema) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'cinema.css'; document.head.appendChild(l); esperaCinema = new Promise(function (ok) { l.onload = l.onerror = ok; setTimeout(ok, 4000); }).then(carregarStremio).then(function () { return biblioteca('cinema.js'); }); esperaCinema.then(function () { v.innerHTML = ''; if (/^#cinema/.test(location.hash)) rota(); }, function () { esperaCinema = null; v.innerHTML = '<div class="cabeca"></div><div class="vazio"><strong>Não carregou.</strong>Confira a internet.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div>'; }); }
 }
 var abrirGrupo = -1;   /* tema ou serviço que a aba Brasil deve abrir já filtrado */
 function mostrar(nome, extra) {
@@ -1267,7 +1267,7 @@ function telaInicio() {
   pararPrevia(); var v = vistas.inicio || criarVista('inicio'), topo = v.scrollTop; v.innerHTML = ''; v._quando = Date.now();
   var noAr = brasil.filter(estaNoAr), d = destaques(noAr), s = document.createElement('section'); if (!noAr.length) noAr = brasil; if (!d.length) d = brasil.slice(0, 1);
   s.className = 'agora'; s.innerHTML = '<div class="luzes"></div><header><h1>Ao vivo <time>' + agoraHora() + '</time></h1>' + NO_ALTO + '</header><div class="quadrov"><div class="vitrine"></div>' + (d.length > 1 ? '<div class="pontos" aria-hidden="true">' + d.map(function () { return '<i></i>'; }).join('') + '</div>' : '') + '</div>' +
-    '<div class="filtros soltos"><button class="ficha tvja" data-faz="tv">' + risco('tv') + 'Modo TV</button><button class="ficha" data-faz="surpresa">' + risco('surpresa') + 'Canal surpresa</button><button class="ficha" data-vai="favoritos">' + risco('estrela') + (cel ? 'Minha lista' : 'Favoritos') + '</button><button class="ficha" data-vai="idiomas">' + risco('balao') + 'Outros idiomas</button></div>';
+    '<div class="filtros soltos"><button class="ficha tvja" data-faz="tv">' + risco('tv') + 'Modo TV</button><button class="ficha" data-faz="surpresa">' + risco('surpresa') + 'Canal surpresa</button><button class="ficha" data-vai="favoritos">' + risco('estrela') + (cel ? 'Minha lista' : 'Favoritos') + '</button><button class="ficha" data-vai="idiomas">' + risco('globo') + 'Mundo</button></div>';
   var vi = $('.vitrine', s); vi.dataset.lista = guardarLista('Agora na TV', d.concat(doGrupo(noAr, 0).filter(function (c) { return d.indexOf(c) < 0; }))); vi.innerHTML = d.map(htmlCartao).join(''); v.appendChild(s);
   vi.addEventListener('scroll', function () { clearTimeout(tVitrine); tVitrine = setTimeout(function () { ativar(vi, d, v); }, 70); }, { passive: true });
   function porTema(t) { return noAr.filter(function (c) { return c.g.indexOf(t) >= 0; }); }

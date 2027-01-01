@@ -5,6 +5,8 @@
 .escondido{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .cine .alto{position:relative;z-index:3;display:flex;align-items:center;padding:calc(34px + var(--topo)) var(--margem) 16px}
 .cine .alto h1{flex:1;min-width:0;font-size:46px;font-weight:850;letter-spacing:-.03em;line-height:1.06;overflow-wrap:anywhere}
+/* na abertura do On demand o título só existe para leitores de tela: a cena ocupa o alto */
+.pg-inicio .alto h1{opacity:0;pointer-events:none}
 .cine .alto.claro{position:absolute;left:var(--lado);right:0;top:0}
 .cine .redondo{flex:none;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(255,255,255,.13);transition:background-color .15s,transform .15s}
 .cine .alto .redondo+.redondo{margin-left:10px}.cine .alto .redondo+h1{margin-left:16px}.cine .alto.claro .redondo{background:rgba(8,3,18,.55)}

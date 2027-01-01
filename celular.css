@@ -70,6 +70,8 @@
 .cel .vista[data-vista=brasil] .cabeca .paises{display:none}
 .cel .par{display:flex;margin-top:16px;padding:3px;border-radius:23px;background:var(--vidro)}
 .cel .par button{flex:1;height:40px;border-radius:20px;font-size:15px;font-weight:600;color:#c9bbe2}
+/* a barra de filtros começa mais alto, por causa da faixa do relógio do iPhone, e cobria estes botões */
+.cel .vista:not(.colado) .par{position:relative;z-index:4}
 .cel .par .sim{color:#fff;background:rgba(198,166,255,.24);box-shadow:inset 0 0 0 .5px rgba(226,208,255,.3)}
 .cel .filtros{padding-top:calc(10px + var(--topo));padding-bottom:14px}
 .cel .colado .filtros{background:linear-gradient(#000 82%,rgba(0,0,0,0))}
