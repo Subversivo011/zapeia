@@ -285,6 +285,13 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
 .opcoes button.sim{background:var(--roxo);color:#fff}
 .opcoes button.sim i{color:#e9dcff}
 @media(hover:hover) and (pointer:fine){.opcoes button:not(.sim):hover,.linha:not(.agora):hover{background:rgba(198,166,255,.1)}}
+#puxar{position:fixed;z-index:5;left:50%;top:var(--topo);width:42px;height:42px;border-radius:50%;background:var(--placa);box-shadow:0 0 0 1px rgba(198,166,255,.22),0 10px 34px -4px rgba(124,56,246,.75);display:flex;align-items:center;justify-content:center;color:var(--lilas);opacity:0;transform:translate3d(-50%,-50px,0);pointer-events:none}
+#puxar svg{width:22px;height:22px}
+#puxar.pronto{background:var(--roxo);color:#fff}
+#puxar.girando svg{animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.vista.puxada{-webkit-mask-image:linear-gradient(transparent,#000 36px);mask-image:linear-gradient(transparent,#000 36px)}
+.vista.voltando,#puxar.voltando{transition:transform .24s cubic-bezier(.2,.8,.3,1),opacity .24s}
 #recado{position:fixed;z-index:30;left:50%;bottom:calc(var(--pe) + 26px);transform:translate(-50%,20px);background:#fff;color:#170a30;font-weight:600;padding:13px 24px;border-radius:26px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;width:-webkit-max-content;width:max-content;max-width:90vw}
 .min>#recado{bottom:calc(var(--pe) + 96px)}
 #recado.sim{opacity:1;transform:translate(-50%,0)}

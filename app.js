@@ -206,6 +206,7 @@ function telaLista(nome, titulo, sub, canais, volta, ps) {
     var c = $('.cabeca', v).offsetHeight; if (v.scrollTop > c) v.scrollTop = c;
   };
   v._grupo = function (g) { grupo = g; pintar(); v.scrollTop = 0; };
+  v._estado = function (e) { if (e && (e[0] >= 0 || e[1])) { grupo = e[0]; pais = e[1]; pintar(); } return [grupo, pais]; };
   /* a barra de filtros só ganha fundo quando gruda no topo */
   if (!v._cola) { v._cola = true; v.addEventListener('scroll', function () { var c = $('.cabeca', v), g = c && v.scrollTop > c.offsetHeight - 4; if (g !== v._g) { v._g = g; v.classList.toggle('colado', !!g); } }, { passive: true }); }
   pintar(); return v;
@@ -1041,6 +1042,82 @@ volume(guardado.vol, guardado.mudo);
 window.addEventListener('hashchange', rota); window.addEventListener('popstate', function () { if (location.hash.slice(0, 5) === '#ver/' || !player.hidden) rota(); });
 window.addEventListener('online', function () { if (atual && player.classList.contains('semsinal')) FAZ.denovo(); });
 
+/* ---------- atualizar: canais novos, versão nova do Zapeia e a coleção guardada no site. No celular, é só puxar a tela para baixo ---------- */
+var atualizando = false, registro = null, versaoNova = false;
+/* recarregar a página só quando não atrapalha: nada tocando, nenhuma janela aberta e nenhuma lista colada esperando */
+function podeRecarregar() { var c = $('#cola'); return !atual && folha.hidden && !achados && !(c && c.value.trim()); }
+function pegarNovo(u) {
+  return new Promise(function (ok, erro) { var t = setTimeout(function () { erro(new Error('demora')); }, 15000); fetch(u, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { clearTimeout(t); ok(d); }, function (e) { clearTimeout(t); erro(e); }); });
+}
+/* redesenha a tela em que a pessoa está, com a mesma busca e os mesmos filtros */
+function repintar() {
+  var p = antesDoPlayer.split('/'), b = $('#busca'), q = viva === vistas.buscar && b ? b.value : '', e = viva && viva._estado && viva._estado(); pararPrevia();
+  refazerTelas(); if (vistas.importar) { pintarMeus(); pintarPonte(); } mostrar(p[0], p[1]);
+  if (q) { $('#busca').value = q; $('#busca').oninput(); }
+  if (e) setTimeout(function () { if (viva && viva._estado) viva._estado(e); }, 0);
+}
+function buscarCanais() {
+  return pegarNovo('dados/info.json').then(function (i) {
+    if (i.atualizado === info.atualizado) return -1;
+    return Promise.all([pegarNovo('dados/brasil.json'), base.mundo.length ? pegarNovo('dados/mundo.json') : null]).then(function (r) {
+      var tinha = porId, novos = 0; base.br = r[0]; if (r[1]) base.mundo = r[1]; info = i; base.idiomas = i.idiomas; recompor();
+      Object.keys(porId).forEach(function (k) { if (!tinha[k]) novos++; }); repintar(); return novos;
+    });
+  });
+}
+/* nada aqui pode deixar a pessoa esperando para sempre */
+function noMaximo(p, ms, senao) { return new Promise(function (ok, erro) { var t = setTimeout(function () { ok(senao); }, ms); p.then(function (x) { clearTimeout(t); ok(x); }, function (e) { clearTimeout(t); erro(e); }); }); }
+function buscarVersao() {
+  if (!registro) return Promise.resolve(false);
+  return Promise.resolve().then(function () { return registro.update(); }).then(function () { return versaoNova || !!(registro.installing || registro.waiting); }, function () { return versaoNova; });
+}
+function atualizar() {
+  if (atualizando) return Promise.resolve(); atualizando = true; var ini = Date.now(), falhou = false, novos = -1, versao = false;
+  return noMaximo(buscarVersao(), 8000, false).then(function (v) { versao = v; return buscarCanais().then(function (n) { novos = n; }, function () { falhou = true; }); })
+    .then(function () { if (guardado.nuvem && !falhou) return noMaximo(sincronizar(), 12000); })
+    .then(function () {
+      if (novos < 0 && !falhou) { if (viva === vistas.inicio) { telaInicio(); previa(); } else if (viva === vistas.favoritos) telaFavoritos(); }
+      if (versao && podeRecarregar()) { recado('Abrindo a versão nova', 9000); if (versaoNova) location.reload(); return new Promise(function (ok) { setTimeout(ok, 8000); }); }
+      return new Promise(function (ok) { setTimeout(ok, Math.max(0, 700 - (Date.now() - ini))); }).then(function () {
+        recado(falhou ? 'Sem internet agora. Seus canais continuam aqui' : versao ? 'Versão nova pronta. Ela entra quando você abrir o Zapeia de novo' : novos > 0 ? 'Atualizado, com ' + conta(novos, 'canal novo', 'canais novos') : 'Tudo atualizado', falhou || versao ? 4000 : 0);
+      });
+    }).catch(function () {}).then(function () { atualizando = false; });
+}
+(function () {
+  if (naTV || !('ontouchstart' in window)) return;
+  var PASSOU = 74, bola = document.createElement('div'), seta, v = null, x0, y0, d = 0, indo = false;
+  bola.id = 'puxar'; bola.setAttribute('aria-hidden', 'true'); bola.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.300-5.200M17 3.200v4h-4"/></svg>'; corpo.appendChild(bola); seta = bola.firstChild;
+  function por(n) {
+    d = n; v.style.transform = n ? 'translate3d(0,' + n * .8 + 'px,0)' : ''; bola.style.transform = 'translate3d(-50%,' + (n * .8 - 50) + 'px,0)'; bola.style.opacity = Math.min(1, n / 50);
+    seta.style.transform = 'rotate(' + Math.round(n * 3.2) + 'deg)';
+  }
+  function voltar() { var e = v; e.classList.add('voltando'); bola.className = 'voltando'; por(0); setTimeout(function () { e.classList.remove('voltando'); e.classList.remove('puxada'); bola.className = ''; }, 260); v = null; indo = false; }
+  palco.addEventListener('touchstart', function (e) {
+    if (atualizando || v) { if (v && !atualizando && e.touches.length > 1) voltar(); return; }
+    if (e.touches.length !== 1 || !viva || !viva.contains(e.target) || viva.scrollTop > 0 || !folha.hidden || e.target.closest('textarea') || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    v = viva; indo = false; d = 0; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  palco.addEventListener('touchmove', function (e) {
+    if (!v || atualizando) return; var x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+    if (!indo) {
+      if (y < 3 && y > -3 && Math.abs(x) < 3) return;
+      /* de lado é prateleira, para cima é rolagem: nos dois casos a tela segue normal */
+      if (y < 3 || y < Math.abs(x) * 1.3 || v.scrollTop > 0 || !e.cancelable) { v = null; return; }
+      indo = true; v.classList.add('puxada'); y0 += y; y = 0; pararPrevia();
+    }
+    if (e.cancelable) e.preventDefault(); var antes = d >= PASSOU; y = Math.max(0, y); por(130 * (1 - Math.exp(-y / 170)));
+    if (d >= PASSOU !== antes) { bola.classList.toggle('pronto', !antes); if (!antes && navigator.vibrate) navigator.vibrate(8); }
+  }, { passive: false });
+  function soltar(e) {
+    if (!v || atualizando) return; if (!indo) { v = null; return; }
+    if (e.type === 'touchcancel' || d < PASSOU) { voltar(); if (viva === vistas.inicio) previa(); return; }
+    var e1 = v; e1.classList.add('voltando'); bola.className = 'voltando girando'; por(PASSOU); seta.style.transform = '';
+    /* a tela pode ser redesenhada no meio: quem volta ao lugar é a que estiver aberta */
+    atualizar().then(function () { if (viva !== e1) { e1.style.transform = ''; e1.classList.remove('puxada'); e1.classList.remove('voltando'); } v = viva; voltar(); });
+  }
+  palco.addEventListener('touchend', soltar, { passive: true }); palco.addEventListener('touchcancel', soltar, { passive: true });
+})();
+
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus()]).then(function (r) {
   base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); rota();
   if (naTV) focar($('.capa .botao'));
@@ -1051,7 +1128,7 @@ Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus()]).t
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var jaTinha = !!navigator.serviceWorker.controller, recarregou = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (jaTinha && !atual && !recarregou) { recarregou = true; location.reload(); } });
-  navigator.serviceWorker.register('sw.js').catch(function () {});
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (recarregou) return; if (!jaTinha) { jaTinha = true; return; } if (!podeRecarregar()) { versaoNova = true; return; } recarregou = true; location.reload(); });
+  navigator.serviceWorker.register('sw.js').then(function (r) { registro = r; }, function () {});
 }
 })();

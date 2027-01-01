@@ -1,5 +1,5 @@
 /* Deixa o app abrir na hora: a casca vem do aparelho e se atualiza por trás. O vídeo nunca passa por aqui. */
-var CASCA = 'zapeia-casca-10', LOGOS = 'zapeia-logos-3';
+var CASCA = 'zapeia-casca-11', LOGOS = 'zapeia-logos-3';
 var ARQUIVOS = ['./', 'app.css', 'm3u.js', 'app.js', 'hls.min.js', 'fontes/redhat.woff2', 'fontes/onest.woff2', 'icones/icone.svg', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CASCA).then(function (c) { return c.addAll(ARQUIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
@@ -12,6 +12,8 @@ self.addEventListener('fetch', function (e) {
   if (/\/(logos|bandeiras)\//.test(u.pathname)) return e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request).then(function (n) { return guardar(LOGOS, e.request, n); }); }));
   if (/\.m3u$/.test(u.pathname)) return;
   /* lista de canais: tenta a nova; se a internet demorar, usa a guardada */
+  /* quem puxou a tela para atualizar quer a lista nova de verdade, não a guardada */
+  if (/\/dados\//.test(u.pathname) && e.request.cache === 'no-cache') return e.respondWith(fetch(e.request).then(function (n) { return guardar(CASCA, e.request.url, n); }));
   if (/\/dados\//.test(u.pathname)) return e.respondWith(new Promise(function (ok, erro) {
     var pronto = false, da = function (r) { if (r && !pronto) { pronto = true; ok(r); } };
     var t = setTimeout(function () { caches.match(e.request).then(da); }, 1800);
