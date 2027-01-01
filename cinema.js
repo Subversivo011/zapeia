@@ -306,30 +306,32 @@ function pintarMenu(s, editar) {
     !g ? '<p class="dicac">Todos os streamings estão ocultos. Toque em Editar para mostrar algum.</p>' : '<div class="blocos' + (ver.length > 9 ? ' muitos' : '') + '" role="tablist">' + ver.map(function (x) { return bloco(x.s, x === g); }).join('') + '</div><div class="painels"><div class="toposerv"></div><div class="fileira"></div></div>');
   if (!editar && g) abrirServico(s, g, 0);
 }
-function blocoEditar(x, mostra) { return '<button class="bloco' + (SERVICOS[x][4] === 'q' ? ' chapado' : '') + (mostra ? '' : ' fora') + '"' + coresS(x) + ' data-cine="ocultaserv" data-k="' + x + '" aria-pressed="' + mostra + '" aria-label="' + esc(SERVICOS[x][0]) + (mostra ? ', aparecendo' : ', oculto') + '">' + logoS(x) + '<i class="marca">' + ico(mostra ? 'feito' : 'oculto') + '</i></button>'; }
+function blocoEditar(x, mostra) { return '<button class="bloco' + (SERVICOS[x][4] === 'q' ? ' chapado' : '') + (mostra ? '' : ' fora') + '"' + coresS(x) + ' data-cine="ocultaserv" data-k="' + x + '" aria-pressed="' + mostra + '" aria-label="' + esc(SERVICOS[x][0]) + (mostra ? ', aparecendo' : ', oculto') + '">' + logoS(x) + '<i class="selinho">' + ico(mostra ? 'feito' : 'oculto') + '</i></button>'; }
 function abrirServico(s, g, i) {
   var p = $('.painels', s), k = g.ks[i] || g.ks[0], alvo = 'streaming/' + g.s + (i ? '/' + i : ''), f; p._g = g; p.setAttribute('style', coresS(g.s).slice(8, -1)); $$('.bloco', s).forEach(function (b) { var eu = b.dataset.k === g.s; b.classList.toggle('sim', eu); b.setAttribute('aria-selected', eu); });
   $('.toposerv', p).innerHTML = '<div class="nomeserv">' + logoS(g.s) + '<button class="vertudo" data-cine="ir" data-k="' + alvo + '">Ver tudo' + ico('vai') + '</button></div>' + abasDe(g, 'abaS', i); f = $('.fileira', p); f.className = 'fileira'; f.setAttribute('aria-busy', 'true'); f.innerHTML = new Array(9).join('<i class="vaga"></i>'); encherLinha(p, k, alvo);
 }
 /* número grande atrás da capa, na ordem do ranking */
 function htmlRank(m, i) { return htmlPoster(m).replace('class="poster', 'class="rk poster').replace('<span class="foto">', '<em aria-hidden="true">' + (i + 1) + '</em><span class="foto">'); }
+/* página do serviço: o logo toma o cabeçalho inteiro. Largura dividida pela altura de cada logo, para o cabeçalho já nascer do tamanho certo; ícone quadrado é 1 */
+var LARGURA = { nfx: 3.7, hbm: 1.386, dnp: 1.828, amp: 3.18, atp: 2.636, pmp: 1.607, gop: 4.592, cru: 5.827, hlu: 3.036, pcp: 4.018, mbi: 3.263, stz: 4.323, sst: 4.283, shd: 6.165, dpe: 4.966 };
 function telaStreaming(pg, x, qual) {
   preparar().then(function () {
     var g = SERVICOS[x] && streamings(catalogos()).filter(function (y) { return y.s === x; })[0]; if (!g) { pg.innerHTML = topo('Streaming', true) + '<div class="vazio"><strong>Esse serviço não está mais nos seus addons.</strong></div>'; return; }
     pg._g = g; qual = g.ks[qual] ? +qual : 0; if (filtro && !qual) g.ks.some(function (k, i) { if (k.c.type === filtro) { qual = i; return true; } });
-    pg.innerHTML = '<section class="capamarca"' + coresS(x) + '><img class="cenam" alt="" hidden><header class="alto claro">' + botaoR('volta', 'volta', 'Voltar') + '</header><h1 class="escondido">' + esc(SERVICOS[x][0]) + '</h1><div class="logomarca">' + logoS(x) + '</div></section><div class="abas"></div><div class="gradec"></div>'; abaDoServico(pg, qual);
+    pg.innerHTML = '<section class="capamarca"' + coresS(x) + '><header class="alto claro">' + botaoR('volta', 'volta', 'Voltar') + '</header><h1 class="escondido">' + esc(SERVICOS[x][0]) + '</h1><div class="logomarca" style="--r:' + (LARGURA[x] || 1) + '">' + logoS(x) + '</div></section><div class="abas"></div><div class="gradec"></div>'; abaDoServico(pg, qual);
   });
 }
 function abaDoServico(pg, i) {
   var g = pg._g, k = g.ks[i], gr = $('.gradec', pg), novo = document.createElement('div'); novo.className = 'gradec' + (ehTop10(k.c) ? ' ranking' : ''); gr.parentNode.replaceChild(novo, gr); var v = $('.vazio', pg); if (v) pg.removeChild(v); $('.abas', pg).innerHTML = abasDe(g, 'aba', i);
-  encherGradec(novo, k, k.g, function (ms) { var c = $('.cenam', pg), m = ms.filter(function (y) { return y.f; })[0]; if (m && c.hidden) { c.onload = function () { c.hidden = false; }; c.src = m.f; } });
+  encherGradec(novo, k, k.g);
 }
-function encherGradec(gr, k, g, primeira) {
+function encherGradec(gr, k, g) {
   var n = 0, tem = {}, salto = !!extra(k.c, 'skip'), top = ehTop10(k.c);
   (function mais() {
     var fim = document.createElement('i'); fim.className = 'fim'; gr.appendChild(fim);
     pedirCatalogo(k, g, n).then(function (ms) {
-      if (fim.parentNode) gr.removeChild(fim); if (!document.contains(gr)) return; if (!n && primeira) primeira(ms); var novos = ms.filter(function (m) { return tem[m.id] ? false : (tem[m.id] = 1); }); n += ms.length; gr.insertAdjacentHTML('beforeend', novos.map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('')); emPortugues(novos); olharNotas(gr);
+      if (fim.parentNode) gr.removeChild(fim); if (!document.contains(gr)) return; var novos = ms.filter(function (m) { return tem[m.id] ? false : (tem[m.id] = 1); }); n += ms.length; gr.insertAdjacentHTML('beforeend', novos.map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('')); emPortugues(novos); olharNotas(gr);
       if (!n) { gr.innerHTML = ''; gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>Nada aqui agora.</strong></div>'); return; }
       if (salto && novos.length && n < 2000) { var e = document.createElement('i'); e.className = 'fim'; gr.appendChild(e); Z.aparecer(e, vista, function () { if (e.parentNode) gr.removeChild(e); mais(); }); }
     }, function () { if (fim.parentNode) gr.removeChild(fim); if (!n && document.contains(gr)) gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>O addon não respondeu.</strong>Tente de novo daqui a pouco.</div>'); });
