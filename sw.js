@@ -1,5 +1,5 @@
 /* Deixa o app abrir na hora: a casca vem do aparelho e se atualiza por trás. O vídeo nunca passa por aqui. */
-var CASCA = 'zapeia-casca-12', LOGOS = 'zapeia-logos-3';
+var CASCA = 'zapeia-casca-13', LOGOS = 'zapeia-logos-3';
 var ARQUIVOS = ['./', 'app.css', 'm3u.js', 'app.js', 'hls.min.js', 'fontes/redhat.woff2', 'fontes/onest.woff2', 'icones/icone.svg', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CASCA).then(function (c) { return c.addAll(ARQUIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {

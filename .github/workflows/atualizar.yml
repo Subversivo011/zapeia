@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 8 * * *'
+    - cron: '17 8 * * *'      # todos os canais do mundo, uma vez por dia
+    - cron: '17 2,14,20 * * *'  # só os canais do Brasil e a programação do Modo TV
   workflow_dispatch:
 permissions:
   contents: write
@@ -44,12 +45,16 @@ jobs:
         if: github.event_name != 'push'
         with: { python-version: '3.12' }
       - name: Atualizar os canais
-        if: github.event_name != 'push'
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 8 * * *'
         run: |
           pip install -q aiohttp pillow cairosvg numpy scipy
           python3 scripts/montar.py || echo "Falhou hoje. O site segue com a lista anterior."
+      - name: Programação e números do Modo TV
+        run: |
+          if [ "${{ github.event.schedule }}" = "17 2,14,20 * * *" ]; then pip install -q aiohttp; T=--testar; fi
+          python3 scripts/grade.py $T || echo "Falhou agora. O Modo TV segue com a programação anterior."
       - name: Marcar a data
-        if: github.event_name == 'schedule'
+        if: github.event.schedule == '17 8 * * *'
         run: |
           date -u +%F > ultima-atualizacao.txt
           git config user.name "github-actions[bot]"
