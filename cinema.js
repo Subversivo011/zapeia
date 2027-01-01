@@ -88,11 +88,16 @@ function fileiras(l) {
   var por = {}, r = [], peso = function (x) { return x.cat === 'populares' ? 0 : x.cat === 'lancamentos' ? 1 : 2; };
   l.forEach(function (k) { var c = categoriaDe(k), ch = k.c.type + '~' + c; if (por[ch]) por[ch].ks.push(k); else r.push(por[ch] = { cat: c, ch: ch, tp: k.c.type, ks: [k] }); });
   return r.map(function (x, i) {
-    var tit = nomeDaCategoria(x.cat, x.tp) || x.ks[0].t; if (x.ks.length === 1) { var k = x.ks[0]; return [peso(x), i, { k: k.k, a: k.a, c: k.c, g: k.g, t: tit, ch: x.ch }]; }
+    var tit = nomeDaCategoria(x.cat, x.tp) || x.ks[0].t; if (x.ks.length === 1) { var k = x.ks[0]; return [peso(x), i, { k: k.k, a: k.a, c: k.c, g: k.g, t: tit, ch: x.ch, cat: x.cat }]; }
     /* quem já vem em português fica na frente: as capas e os nomes dele valem quando a produção aparece nos dois */
     x.ks = x.ks.map(function (k, j) { return [emPortuguesJa(k), j, k]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (y) { return y[2]; });
-    return [peso(x), i, { k: 'junto~' + x.ch, ch: x.ch, ks: x.ks, a: x.ks[0].a, c: { type: x.tp, id: x.ch, name: tit }, g: '', t: tit }];
+    return [peso(x), i, { k: 'junto~' + x.ch, ch: x.ch, cat: x.cat, ks: x.ks, a: x.ks[0].a, c: { type: x.tp, id: x.ch, name: tit }, g: '', t: tit }];
   }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+}
+/* principais: populares, lançamentos, em alta, destaque, mais bem avaliados. O resto é coisa de cada addon e só aparece se a pessoa pedir */
+function principal(x) { return !!nomeDaCategoria(x.cat, x.c.type); }
+function htmlEditarCat(fs, aberto) {
+  var ver = S.verCat || {}; return '<button class="ficha' + (aberto ? ' sim' : '') + '" data-cine="editarcat">' + (aberto ? 'Pronto' : 'Editar categorias') + '</button>' + (aberto ? '<p class="dicac">Toque nas categorias dos seus addons que você quer ver no On demand.</p><div class="cats10">' + fs.filter(function (x) { return !principal(x); }).map(function (x) { var s = !!ver[x.ch]; return '<button class="ficha' + (s ? ' sim' : '') + '" data-cine="vercat" data-k="' + esc(x.ch) + '" aria-pressed="' + s + '">' + esc(x.t) + '</button>'; }).join('') + '</div>' : '');
 }
 function semServico(l) { return l.filter(function (k) { return !servicoDe(k.a, k.c); }); }
 /* marcas de uma produção: o código e, para quem usa outro tipo de código, nome com ano */
@@ -299,7 +304,7 @@ function telaInicio(pg) {
     if (!S.conta && !S.semConvite) cx.insertAdjacentHTML('beforeend', '<section class="convite"><div><h2>Tem conta no Stremio?</h2><p>Conecte para trazer os seus addons, a sua biblioteca e o que você estava assistindo.</p></div><button class="botao forte" data-cine="conectar">Conectar</button><button class="botao leve" data-cine="semconvite">Agora não</button></section>');
     linhasDaPessoa(pg);
     if (!l.length) return cx.insertAdjacentHTML('beforeend', '<div class="vazio"><strong>' + (ativos().length ? 'Nenhum addon seu tem catálogo' + (filtro ? ' de ' + nomeTipo(filtro, true) : '') + '.' : 'Os addons não responderam.') + '</strong>Confira a internet ou veja os addons.<br><button class="botao leve" data-cine="addons">Ver addons</button></div>');
-    var gs = streamings(l), itens = fileiras(semServico(l)); pg.classList.toggle('comhub', gs.length > 0);
+    var gs = streamings(l), fs = fileiras(semServico(l)), ver = S.verCat || {}, itens = fs.filter(function (x) { return principal(x) || ver[x.ch]; }); if (!itens.length) itens = fs; pg.classList.toggle('comhub', gs.length > 0);
     if (gs.length) { var h = menuDeStreamings(gs); cx.insertBefore(h, cx.firstChild); }
     /* tudo de filmes junto, depois tudo de séries; cada parte com as fileiras e os gêneros dela */
     var tipos = []; itens.forEach(function (k) { if (tipos.indexOf(k.c.type) < 0) tipos.push(k.c.type); }); tipos = porTipo(tipos, function (x) { return x; });
@@ -311,17 +316,18 @@ function telaInicio(pg) {
       });
       if (destes.length < 3) generos(cx, tp);
     });
-    cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço.</p>');
+    if (fs.some(function (x) { return !principal(x); })) cx.insertAdjacentHTML('beforeend', '<section class="editcat">' + htmlEditarCat(fs, false) + '</section>'), $('.editcat', cx)._fs = fs;
+    cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço. O Top 10 segue a ordem de procura que o addon informa.</p>');
     destaque($('.destaque', pg), l);
   });
 }
 function encherLinha(s, k, alvo) {
-  var f = $('.fileira', s), vez = s._vez = (s._vez || 0) + 1, cx = s.parentNode, top = ehTop10(k.c);
-  return (k.ks ? pedirJunto(k, {}) : pedirCatalogo(k, k.g)).then(function (ms) {
+  var f = $('.fileira', s), vez = s._vez = (s._vez || 0) + 1, cx = s.parentNode, top = k.rk || ehTop10(k.c), fixa = s.classList.contains('linhat');
+  return (k.rk ? pedirDez(k) : k.ks ? pedirJunto(k, {}) : pedirCatalogo(k, k.g)).then(function (ms) {
     if (vez !== s._vez) return; f.removeAttribute('aria-busy'); f.classList.toggle('ranking', top); f.scrollLeft = 0;
-    if (!ms.length) { if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">Nada aqui agora.</p>'; else if (cx) { cx.removeChild(s); semSecaoVazia(cx); } return; }
+    if (!ms.length) { if (fixa) { if ($$('.linhat', cx).length > 1) cx.removeChild(s); else f.innerHTML = '<p class="dicac">Nada aqui agora.</p>'; } else if (cx) { cx.removeChild(s); semSecaoVazia(cx); } return; }
     f.innerHTML = ms.slice(0, top ? 10 : 30).map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('') + (!top && ms.length > 20 ? '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : ''); emPortugues(ms.slice(0, 30)); olharNotas(f);
-  }, function () { if (vez !== s._vez) return; if (s.classList.contains('painels')) f.innerHTML = '<p class="dicac">O addon não respondeu agora.</p>'; else if (cx && cx.contains(s)) { cx.removeChild(s); semSecaoVazia(cx); } });
+  }, function () { if (vez !== s._vez) return; if (fixa) f.innerHTML = '<p class="dicac">O addon não respondeu agora.</p>'; else if (cx && cx.contains(s)) { cx.removeChild(s); semSecaoVazia(cx); } });
 }
 /* ---------- streamings: filmes e séries de cada serviço ficam juntos, com o logo e as cores dele ----------
    código do addon Streaming Catalogs: [nome, logo, cor de cima, cor de baixo, pintura]. Pintura: b branco, i invertido, a logo mais alto, q ícone quadrado */
@@ -336,7 +342,7 @@ Object.keys(SERVICOS).forEach(function (k) { var v = SERVICOS[k]; if (v.length =
 function soLetras(n) { n = String(n || '').toLowerCase(); return (n.normalize ? n.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : n).replace(/\b(movies?|series|shows?|tv shows?|filmes?|popular(es)?|trending|em alta|catalog(o|ue)?)\b/g, ' ').replace(/[^a-z0-9+]/g, ''); }
 function ehTop10(c) { return /top.?10/i.test(c.id + ' ' + (c.name || '')); }
 /* o addon Streaming Catalogs traz o código do serviço; em outros, vale o nome do catálogo quando é só o nome de um streaming */
-function servicoDe(a, c) { if (/netflix-catalog|streaming.?catalogs/i.test(a.m.id + ' ' + a.m.name)) { if (/^netflix-top10/.test(c.id)) return 'nfx'; if (SERVICOS[c.id]) return c.id; } return PELO_NOME[soLetras(c.name)] || ''; }
+function servicoDe(a, c) { if (/netflix-catalog|streaming.?catalogs/i.test(a.m.id + ' ' + a.m.name)) { if (/^netflix-top10/.test(c.id)) return 'nfx'; if (SERVICOS[c.id]) return c.id; } return PELO_NOME[soLetras(ehTop10(c) ? String(c.name || '').replace(/top.?10|bra[sz]il|global|world|mundo|hoje|today|[()\[\]|·:-]/gi, ' ') : c.name)] || ''; }
 function streamings(l) { var g = [], por = {}; l.forEach(function (k) { var x = servicoDe(k.a, k.c); if (!x) return; if (!por[x]) g.push(por[x] = { s: x, ks: [] }); por[x].ks.push(k); }); g.forEach(function (x) { x.ks = porTipo(x.ks, function (k) { return k.c.type; }); }); return g; }
 function rotulo(k, g) { var r = (ehTop10(k.c) ? 'Top 10 ' : '') + nomeTipo(k.c.type, true), igual = g.ks.filter(function (x) { return x !== k && x.c.type === k.c.type && ehTop10(x.c) === ehTop10(k.c); }).length; return maiuscula(r) + (igual ? ', ' + k.a.m.name : ''); }
 function logoS(x) { var v = SERVICOS[x]; return '<img class="ls' + (v[4] ? ' ls-' + v[4].split('').join(' ls-') : '') + '" src="marcas/s/' + v[1] + '" alt="" decoding="async">'; }
@@ -349,13 +355,25 @@ function pintarMenu(s, editar) {
   var gs = s._gs, fora = S.semServ || (S.semServ = {}), ver = gs.filter(function (x) { return !fora[x.s]; }), g = ver.filter(function (x) { return x.s === S.serv; })[0] || ver[0];
   s.classList.toggle('editando', editar);
   s.innerHTML = '<div class="titulohub"><h2>Streamings</h2><button class="ficha' + (editar ? ' sim' : '') + '" data-cine="editarserv">' + (editar ? 'Pronto' : 'Editar') + '</button></div>' + (editar ? '<p class="dicac">Toque para ocultar ou mostrar.</p><div class="blocos">' + gs.map(function (x) { return blocoEditar(x.s, !fora[x.s]); }).join('') + '</div>' :
-    !g ? '<p class="dicac">Todos os streamings estão ocultos. Toque em Editar para mostrar algum.</p>' : '<div class="blocos' + (ver.length > 9 ? ' muitos' : '') + '" role="tablist">' + ver.map(function (x) { return bloco(x.s, x === g); }).join('') + '</div><div class="painels"><div class="toposerv"></div><div class="fileira"></div></div>');
-  if (!editar && g) abrirServico(s, g, 0);
+    !g ? '<p class="dicac">Todos os streamings estão ocultos. Toque em Editar para mostrar algum.</p>' : '<div class="blocos' + (ver.length > 9 ? ' muitos' : '') + '" role="tablist">' + ver.map(function (x) { return bloco(x.s, x === g); }).join('') + '</div><div class="painels"><div class="toposerv"></div><div class="linhast"></div></div>');
+  if (!editar && g) abrirServico(s, g);
 }
 function blocoEditar(x, mostra) { return '<button class="bloco' + (SERVICOS[x][4] === 'q' ? ' chapado' : '') + (mostra ? '' : ' fora') + '"' + coresS(x) + ' data-cine="ocultaserv" data-k="' + x + '" aria-pressed="' + mostra + '" aria-label="' + esc(SERVICOS[x][0]) + (mostra ? ', aparecendo' : ', oculto') + '">' + logoS(x) + '<i class="selinho">' + ico(mostra ? 'feito' : 'oculto') + '</i></button>'; }
-function abrirServico(s, g, i) {
-  var p = $('.painels', s), k = g.ks[i] || g.ks[0], alvo = 'streaming/' + g.s + (i ? '/' + i : ''), f; p._g = g; p.setAttribute('style', coresS(g.s).slice(8, -1)); $$('.bloco', s).forEach(function (b) { var eu = b.dataset.k === g.s; b.classList.toggle('sim', eu); b.setAttribute('aria-selected', eu); });
-  $('.toposerv', p).innerHTML = '<div class="nomeserv">' + logoS(g.s) + '<button class="vertudo" data-cine="ir" data-k="' + alvo + '">Ver tudo' + ico('vai') + '</button></div>' + abasDe(g, 'abaS', i); f = $('.fileira', p); f.className = 'fileira'; f.setAttribute('aria-busy', 'true'); f.innerHTML = new Array(9).join('<i class="vaga"></i>'); encherLinha(p, k, alvo);
+/* a lista oficial, se algum addon trouxer, de preferência a do Brasil; senão os dez primeiros do catálogo, que já vem por ordem de procura */
+function top10De(g, tp) {
+  var ks = g.ks.filter(function (k) { return k.c.type === tp; }), of = ks.filter(function (k) { return ehTop10(k.c); }), cat = ks.filter(function (k) { return !ehTop10(k.c); })[0], k = of.filter(function (x) { return /bra[sz]il|\bbr\b/i.test(x.c.id + ' ' + x.c.name); })[0] || of[0] || cat;
+  return k && { k: k.k, a: k.a, c: k.c, g: k.g, rk: 1, mais: k !== cat && cat, i: g.ks.indexOf(cat || k) };
+}
+/* os dez: tenta de novo se o addon engasgar, e completa a lista oficial quando ela vem com buracos */
+function pedirDez(k) {
+  var pede = function (q) { return pedirCatalogo(q, q.g).catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return pedirCatalogo(q, q.g); }); }); };
+  return pede(k).then(function (ms) { ms = ms.slice(0, 10); if (ms.length > 9 || !k.mais) return ms; return pede(k.mais).then(function (o) { var tem = {}; ms.forEach(function (m) { guardarMarcas(tem, m); }); o.some(function (m) { if (ms.length > 9) return true; if (!jaTem(tem, m)) { guardarMarcas(tem, m); ms.push(m); } return false; }); return ms; }, function () { return ms; }); });
+}
+function abrirServico(s, g) {
+  var p = $('.painels', s), cx = $('.linhast', p), tipos = []; p.setAttribute('style', coresS(g.s).slice(8, -1)); $$('.bloco', s).forEach(function (b) { var eu = b.dataset.k === g.s; b.classList.toggle('sim', eu); b.setAttribute('aria-selected', eu); });
+  $('.toposerv', p).innerHTML = '<div class="nomeserv">' + logoS(g.s) + '<button class="vertudo" data-cine="ir" data-k="streaming/' + g.s + '">Ver tudo' + ico('vai') + '</button></div>'; cx.innerHTML = '';
+  g.ks.forEach(function (k) { if (tipos.indexOf(k.c.type) < 0) tipos.push(k.c.type); });
+  tipos.forEach(function (tp) { var k = top10De(g, tp), l = document.createElement('section'), alvo = 'streaming/' + g.s + (k.i ? '/' + k.i : ''); l.className = 'linhat'; l.innerHTML = '<h3><button data-cine="ir" data-k="' + alvo + '">Top 10 ' + nomeTipo(tp, true) + ico('vai') + '</button></h3><div class="fileira" aria-busy="true">' + new Array(9).join('<i class="vaga"></i>') + '</div>'; cx.appendChild(l); encherLinha(l, k, alvo); });
 }
 /* número grande atrás da capa, na ordem do ranking */
 function htmlRank(m, i) { return htmlPoster(m).replace('class="poster', 'class="rk poster').replace('<span class="foto">', '<em aria-hidden="true">' + (i + 1) + '</em><span class="foto">'); }
@@ -732,8 +750,9 @@ var CL = {
   lertudo: function (d, b) { $('.sinopse', paginas[aqui]).classList.remove('curta'); b.parentNode.removeChild(b); }, original: function (d, b) { var pg = paginas[aqui], x = pg._textos, en = pg._en = !pg._en; $('.sinopse', pg).textContent = en ? x[1] : x[0]; $('.sinopse', pg).classList.remove('curta'); b.textContent = en ? 'Ver em português' : 'Ver a sinopse em inglês'; var l = $('[data-cine=lertudo]', pg); if (l) l.parentNode.removeChild(l); },
   editarserv: function (d, b) { var h = b.closest('.hub'), e = !h.classList.contains('editando'); pintarMenu(h, e); if (Z.corpo.classList.contains('teclado')) Z.focar($(e ? '.bloco' : '.titulohub .ficha', h), true); },
   ocultaserv: function (d, b) { var fora = S.semServ, n = document.createElement('div'); if (fora[d.k]) delete fora[d.k]; else fora[d.k] = 1; salvar(); n.innerHTML = blocoEditar(d.k, !fora[d.k]); n = n.firstChild; b.parentNode.replaceChild(n, b); if (Z.corpo.classList.contains('teclado')) Z.focar(n, true); },
-  servico: function (d, b) { var h = b.closest('.hub'), g = h._gs.filter(function (x) { return x.s === d.k; })[0], v; if (!g) return; S.serv = g.s; salvar(); abrirServico(h, g, 0); v = $('.painels', h).getBoundingClientRect(); if (v.top > window.innerHeight * .62) Z.rolar(vista, 'top', vista.scrollTop + v.top - window.innerHeight * .34); },
-  abaS: function (d, b) { var h = b.closest('.hub'), g = $('.painels', h)._g; abrirServico(h, g, +d.k); if (Z.corpo.classList.contains('teclado')) Z.focar($('.tira.sim', h), true); }, aba: function (d) { var pg = paginas[aqui]; abaDoServico(pg, +d.k); if (Z.corpo.classList.contains('teclado')) Z.focar($('.tira.sim', pg), true); },
+  servico: function (d, b) { var h = b.closest('.hub'), g = h._gs.filter(function (x) { return x.s === d.k; })[0], v; if (!g) return; S.serv = g.s; salvar(); abrirServico(h, g); v = $('.painels', h).getBoundingClientRect(); if (v.top > window.innerHeight * .62) Z.rolar(vista, 'top', vista.scrollTop + v.top - window.innerHeight * .34); },
+  editarcat: function (d, b) { var x = b.closest('.editcat'), abrir = !$('.cats10', x); if (!abrir) { telaInicio(paginas.inicio); return; } x.innerHTML = htmlEditarCat(x._fs, true); if (Z.corpo.classList.contains('teclado')) Z.focar($('.cats10 .ficha', x), true); },
+  vercat: function (d, b) { var v = S.verCat || (S.verCat = {}), s = !v[d.k]; if (s) v[d.k] = 1; else delete v[d.k]; salvar(); b.classList.toggle('sim', s); b.setAttribute('aria-pressed', s); }, aba: function (d) { var pg = paginas[aqui]; abaDoServico(pg, +d.k); if (Z.corpo.classList.contains('teclado')) Z.focar($('.tira.sim', pg), true); },
   canaistodos: function () { Z.importarAddon(comCanais().map(function (a) { return a.u; }).join('\n')); }, canais: function (d) { Z.importarAddon(S.addons[+d.k].u); }
 };
 function partes(k) { var p = k.split('/'); return p[0] === 'lista' ? ['lista', p[1]].concat(p.length > 2 ? [p.slice(2).join('/')] : []) : p; }
