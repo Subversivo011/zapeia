@@ -539,18 +539,47 @@ function guardarPerfil(id) { if (window.Cinema) window.Cinema.salvar(); localSto
 /* perfil novo começa sem nada assistido, mas com os addons da casa */
 function cinemaNovo() { var S = cinemaGuardado(); return JSON.stringify({ addons: (S.addons || []).filter(function (a) { return !a.conta; }), semServ: S.semServ || {}, verCat: S.verCat || {}, famq: S.famq, leg: S.leg || 'pob', semConvite: S.semConvite }); }
 function abrirPerfil(id, ir2) {
-  var p = perfis(), d = null; if (p.at === id) { try { sessionStorage.setItem('zapeia-p', id); } catch (e) {} return ir(ir2 || 'inicio'); }
+  var p = perfis(), d = null; if (p.at === id) { try { sessionStorage.setItem('zapeia-p', id); } catch (e) {} return chegar(ir2); }
   try { if (p.at) guardarPerfil(p.at); var novo = cinemaNovo(); d = JSON.parse(localStorage.getItem('zapeia-p-' + id) || 'null'); guardado.fav = d && d.fav || []; guardado.rec = d && d.rec || []; travado = true; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', d && d.cine || novo); p.at = id; gravarPerfis(p); localStorage.setItem('zapeia-tema', aparenciaDe(p.l.filter(function (y) { return y.id === id; })[0])); sessionStorage.setItem('zapeia-p', id); } catch (e) { travado = false; return recado('O navegador não deixou guardar'); }
   location.hash = ir2 || 'inicio'; location.reload();
 }
 /* o primeiro perfil fica com o que já havia no aparelho; os outros começam limpos */
 function criarPerfil(n, a, ir2) {
   var p = perfis(), x = { id: 'p' + Date.now().toString(36), n: n.trim().slice(0, 18), a: a, m: temaAtual() }; if (!x.n) return; if (p.l.length > 7) return recado('Cabem 8 perfis por aparelho'); p.l.push(x);
-  if (!p.at) { p.at = x.id; if (gravarPerfis(p)) { try { sessionStorage.setItem('zapeia-p', x.id); } catch (e) {} ir(ir2 || 'inicio'); recado('Oi, ' + x.n); } return; } if (gravarPerfis(p)) abrirPerfil(x.id, ir2);
+  if (!p.at) { p.at = x.id; if (gravarPerfis(p)) { try { sessionStorage.setItem('zapeia-p', x.id); } catch (e) {} chegar(ir2, x.n); } return; } if (gravarPerfis(p)) abrirPerfil(x.id, ir2);
 }
+/* ---------- abertura: quem aceita o convite e entra no perfil vê o nome ser escrito e virar o logo ---------- */
+var somA = null;
+function prepararAbertura() {
+  var C = window.AudioContext || window.webkitAudioContext; if (!somA) { somA = {}; if (C) try {
+    var c = somA.c = new C(); somA.p = fetch('icones/abertura.m4a').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, erro) { var q = c.decodeAudioData(b, ok, erro); if (q && q.catch) q.catch(function () {}); }); }).then(function (b) { somA.b = b; }).catch(function () {}); } catch (e) {} }
+  return Promise.all([biblioteca('icones/abertura.js'), noMaximo(somA.p || Promise.resolve(), 1200)]);
+}
+/* vai: troca a tela por baixo; fim: depois que o app apareceu. Devolve false se não for para tocar */
+function tocarAbertura(vai, fim, jaCoberto) {
+  if (!guardado.abertura) return false; delete guardado.abertura; salvar(); if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  var cx = document.createElement('div'), c, src, ganho, t0 = 0, desde = Date.now(), acabou = false, pronta = prepararAbertura(); pronta.catch(function () {}); c = somA.c; cx.id = 'abertura'; cx.setAttribute('role', 'img'); cx.setAttribute('aria-label', 'Fêstiflix'); cx.style.background = '#0d0522'; if (jaCoberto) cx.className = 'sim'; document.body.appendChild(cx);
+  /* o som só é liberado dentro do toque */
+  try { if (c && c.state !== 'running') { var q = c.resume(); if (q && q.catch) q.catch(function () {}); } } catch (e) {}
+  function acabar() { if (acabou) return; acabou = true; window.removeEventListener('keydown', tecla, true); if (cx.parentNode) cx.parentNode.removeChild(cx); setTimeout(function () { try { if (c) c.close(); } catch (e) {} }, 1800); somA = null; if (fim) fim(); if (naTV && viva && !viva.contains(document.activeElement)) { var b = viva === vistas.inicio && $('.vitrine .ativa') || visiveis(viva)[0]; if (b) focar(b); } }
+  function pular() { if (acabou || Date.now() - desde < 900) return; if (ganho) try { ganho.gain.setValueAtTime(1, c.currentTime); ganho.gain.linearRampToValueAtTime(0, c.currentTime + .3); } catch (e) {} cx.classList.remove('sim'); setTimeout(acabar, 280); }
+  function tecla(e) { if (e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) pular(); }
+  window.addEventListener('keydown', tecla, true); cx.addEventListener('click', pular);
+  function comecar() {
+    if (acabou) return; var A = window.Abertura.montar(cx), atraso = .05; window.Abertura.quadro(A, 0);
+    if (c && c.state === 'running' && somA && somA.b) try { src = c.createBufferSource(); ganho = c.createGain(); src.buffer = somA.b; src.connect(ganho); ganho.connect(c.destination); src.start(c.currentTime + atraso); atraso += Math.min(.3, c.outputLatency || 0); } catch (e) {}
+    t0 = performance.now() + atraso * 1000;
+    (function passo() { if (acabou) return; var t = (performance.now() - t0) / 1000; if (t >= window.Abertura.DUR) return acabar(); window.Abertura.quadro(A, Math.max(0, t)); requestAnimationFrame(passo); })();
+  }
+  setTimeout(function () { cx.classList.add('sim'); }, 20);
+  setTimeout(function () { if (vai) vai(); pronta.then(function () { setTimeout(function () { try { comecar(); } catch (e) { acabar(); } }, 350); }, acabar); }, jaCoberto ? 0 : 300);
+  return true;
+}
+function chegar(d, nome) { function vai() { ir(d || 'inicio'); } function oi() { if (nome) recado('Oi, ' + nome); } if (!tocarAbertura(vai, oi)) { vai(); oi(); } }
 function telaPerfis() {
+  if (guardado.abertura) prepararAbertura().catch(function () {});
   var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: gatoLivre(p) })); v.classList.toggle('editap', editandoP && !f);
-  if (!f) { v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="84" height="74"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
+  if (!f) { v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
   v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
     '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><div class="palcog"><i class="bolap grande" data-gato="' + f.a + '">' + miolo(f.a) + '</i><button type="button" class="sorte" data-perfil="sorte" aria-label="Sortear um gatinho">' + risco('dado') + '</button></div><div class="abag" role="tablist"></div><div class="opsg"></div>' +
     '<div class="peg"><p class="errop" role="alert"></p><div><button class="botao leve" type="button" data-perfil="pular">' + (p.l.length ? 'Voltar' : 'Agora não') + '</button><button class="botao forte" type="submit">' + (f.id ? 'Salvar' : 'Começar') + '</button></div></div></form>' + (f.id ? '<button class="ligacao ruim" data-perfil="apagar">Apagar perfil</button>' : '') + '</div>';
@@ -599,11 +628,11 @@ function tocarPerfil(k) {
 /* porta de entrada de quem recebeu o link */
 function telaFamilia() {
   var v = vistas.familia || criarVista('familia'), fone = iphone && !noApp;
-  v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="108" height="95">' + NOME + '<h1>Entre com a senha da família</h1><p>Digite a senha que você recebeu para abrir os canais, os filmes e as séries.</p><form class="campop"><input id="senhaf" type="text" maxlength="80" placeholder="Senha" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Senha da família"><button class="botao forte" type="submit">Entrar</button></form><p class="errop" role="alert"></p>' +
+  v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="98" height="107">' + NOME + '<h1>Entre com a senha da família</h1><p>Digite a senha que você recebeu para abrir os canais, os filmes e as séries.</p><form class="campop"><input id="senhaf" type="text" maxlength="80" placeholder="Senha" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Senha da família"><button class="botao forte" type="submit">Entrar</button></form><p class="errop" role="alert"></p>' +
     (fone ? '<div class="dicap"><b>Quer como aplicativo no iPhone?</b> Antes de digitar, toque em Compartilhar, depois em Adicionar à Tela de Início. Abra por lá e digite a senha.</div>' : '') + '<button class="ligacao" data-perfil="semsenha">Entrar sem senha, só com os canais abertos</button></div>';
   $('form', v).onsubmit = function (e) {
     e.preventDefault(); var b = $('[type=submit]', v), c = $('#senhaf', v); b.disabled = true; b.textContent = 'Abrindo'; $('.errop', v).textContent = ''; c.blur();
-    entrarFamilia(c.value).then(function (er) { b.disabled = false; b.textContent = 'Entrar'; if (er) { $('.errop', v).textContent = er; if (!('ontouchstart' in window)) c.focus(); return; } destinoP = 'inicio'; ir('perfis'); });
+    entrarFamilia(c.value).then(function (er) { b.disabled = false; b.textContent = 'Entrar'; if (er) { $('.errop', v).textContent = er; if (!('ontouchstart' in window)) c.focus(); return; } guardado.abertura = 1; salvar(); destinoP = 'inicio'; ir('perfis'); });
   };
   if (!naTV && !('ontouchstart' in window)) $('#senhaf', v).focus();
 }
@@ -1895,7 +1924,7 @@ window.addEventListener('online', function () { if (atual && player.classList.co
 /* ---------- atualizar: canais novos, versão nova do Fêstiflix e a coleção guardada no site. No celular, é só puxar a tela para baixo ---------- */
 var atualizando = false, registro = null, versaoNova = false;
 /* recarregar a página só quando não atrapalha: nada tocando, nenhuma janela aberta e nenhuma lista colada esperando */
-function podeRecarregar() { var c = $('#cola'); return !atual && folha.hidden && !achados && !(c && c.value.trim()); }
+function podeRecarregar() { var c = $('#cola'); return !atual && !$('#abertura') && folha.hidden && !achados && !(c && c.value.trim()); }
 function pegarNovo(u) {
   return new Promise(function (ok, erro) { var t = setTimeout(function () { erro(new Error('demora')); }, 15000); fetch(u, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { clearTimeout(t); ok(d); }, function (e) { clearTimeout(t); erro(e); }); });
 }
@@ -1983,7 +2012,7 @@ function porta() {
 }
 if (/[?&]familia\b/.test(location.search)) { var lm = $('link[rel=manifest]'); if (lm) lm.href = 'icones/familia.webmanifest'; }
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500)]).then(function (r) {
-  base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); porta(); rota(); corpo.classList.add('pronto');
+  base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); porta(); rota(); if (guardado.abertura && perfilAtual() && viva !== vistas.perfis && viva !== vistas.familia) tocarAbertura(null, null, true); corpo.classList.add('pronto');
   if (naTV) focar($('.vitrine .ativa') && viva === vistas.inicio ? $('.vitrine .ativa') : visiveis(viva)[0]);
   if (guardado.familia) setTimeout(function () { if (guardado.familia.dono) enviarFamilia(); else buscarFamilia(); }, 4000);
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();

@@ -6,7 +6,7 @@
   "start_url": "../?familia",
   "scope": "../",
   "display": "standalone",
-  "background_color": "#000000",
+  "background_color": "#2b0d6e",
   "theme_color": "#000000",
   "icons": [
     {

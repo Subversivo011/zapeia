@@ -9,7 +9,7 @@ Ajuste fino à mão fica em scripts/claro_extra.css, que entra no fim.
 import math, os, re
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 FOLHAS = ['app.css', 'visual.css', 'celular.css', 'cinema.css']
-ILHAS = '#player,#filme,#tv,.cartao,.palco,.capamarca,.painels,.bloco,.genero,.lingua .vidro,.canal .vidro,.poster .foto,.cont .foto,.epi .foto,.selos,.ilha,.agora>header,.agora .quadrov,.faixa,.destaque,.pg-inicio>.alto,.alto.claro,.explorar button,.fundot:not(.baixo),.fichac>h1,.fichac>.embr,.fichac>.dados'
+ILHAS = '#player,#filme,#tv,.cartao,.palco,.capamarca,.painels,.bloco,.genero,.lingua .vidro,.canal .vidro,.poster .foto,.cont .foto,.epi .foto,.selos,.ilha,#abre,.agora>header,.agora .quadrov,.faixa,.destaque,.pg-inicio>.alto,.alto.claro,.explorar button,.fundot:not(.baixo),.fichac>h1,.fichac>.embr,.fichac>.dados'
 
 # ---------- cor ----------
 def le_cor(t):

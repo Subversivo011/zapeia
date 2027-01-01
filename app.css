@@ -439,3 +439,6 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
 }
 @media(min-width:761px) and (max-height:640px){#menu .marca{display:none}#menu button{height:58px;margin:1px 0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;-webkit-animation:none!important;animation:none!important}}
+/* abertura de quem acabou de entrar pelo convite */
+#abertura{position:fixed;z-index:50;left:0;top:0;right:0;bottom:0;overflow:hidden;opacity:0;transition:opacity .26s;-webkit-user-select:none;user-select:none;touch-action:none}
+#abertura.sim{opacity:1}

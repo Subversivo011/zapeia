@@ -1,6 +1,6 @@
 # Fêstiflix
 
-O nome e o logo são uma homenagem à Fê, amiga que amava cinema: o triângulo é o da bandeira de Minas Gerais, com o play dentro. Por dentro, o código e as chaves guardadas ainda usam o nome antigo, Zapeia, para ninguém perder canais, perfis e favoritos.
+O nome e o logo são uma homenagem à Fê, amiga que amava cinema: é um play branco com o triângulo da bandeira de Minas Gerais dentro. Por dentro, o código e as chaves guardadas ainda usam o nome antigo, Zapeia, para ninguém perder canais, perfis e favoritos.
 
 TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-org](https://github.com/iptv-org/iptv): o Brasil na frente, o resto do mundo separado por idioma.
 

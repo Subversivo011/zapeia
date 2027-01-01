@@ -21,3 +21,6 @@
 .dia body::before{content:"";position:fixed;z-index:5;left:0;right:0;top:0;height:var(--topo);background:linear-gradient(100deg,#5b24c4,#24104f 78%);pointer-events:none;transition:opacity .2s}.dia body.altoescuro::before{opacity:0}
 .dia .dica{background:linear-gradient(120deg,#ece3fd,#f6f2fd)}
 .dia .cel #player.mini{background:rgba(29,14,58,.93)!important;box-shadow:0 14px 30px -12px rgba(46,16,104,.6)}
+/* o play do logo é branco: no claro ele ganha uma sombra roxa para aparecer na folha */
+.dia #menu .marca img,.dia .entrada>.simbolo{filter:drop-shadow(0 3px 9px rgba(46,16,104,.42))}
+.dia #abre{background:#2b0d6e}
