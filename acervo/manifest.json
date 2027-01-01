@@ -1,0 +1,1 @@
+{"id": "zapeia.acervo", "version": "1.0.0", "name": "Acervo livre", "description": "Filmes em domínio público e curtas abertos, guardados no Internet Archive.", "types": ["movie"], "resources": ["catalog", "stream"], "idPrefixes": ["tt"], "catalogs": [{"type": "movie", "id": "livres", "name": "Clássicos livres"}]}

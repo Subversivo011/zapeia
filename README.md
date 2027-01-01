@@ -6,9 +6,19 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 Às 5h17 (Brasília) a rotina em `.github/workflows` baixa a lista nova do iptv-org, testa cada link, tira os que morreram e publica de novo. Se algo falhar, o site continua com a última lista boa. Para rodar na hora: aba **Actions**, **Zapeia**, **Run workflow**.
 
+## On demand
+
+Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha com sinopse, notas e direção, temporadas, legendas e continuar assistindo. Os vídeos vêm dos addons da pessoa, e só tocam os que entregam link direto. Torrent não toca no navegador.
+
+- **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Zapeia mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
+- **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
+- **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.
+
+Arquivos: `cinema.js`, `cinema.css` e `stremio.js` (protocolo dos addons).
+
 ## Importar canais
 
-Na aba **Importar**, cole uma lista M3U, o link de uma lista ou links soltos, um por linha. Canal que já existe (mesmo link, mesmo código ou mesmo nome) é pulado. Os importados ficam guardados só no aparelho, não vão para este repositório.
+Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o link de um addon do Stremio que tenha canais de TV. Canal que já existe (mesmo link, mesmo código ou mesmo nome) é pulado. Os importados ficam guardados só no aparelho, não vão para este repositório.
 
 ## Instalar na TV Samsung
 
