@@ -10,7 +10,10 @@ No navegador do Windows e do Mac, o site oferece um programa para baixar: um íc
 
 - O programa fica em `pc/` (Electron). Ele abre o site que está no ar, então as novidades chegam sem baixar de novo.
 - `.github/workflows/programa.yml` monta o `.exe` e o `.dmg`, instala em uma máquina Windows e em um Mac, testa com `pc/testar.mjs` e põe os arquivos na versão `programa`, em Releases. O endereço é sempre o mesmo.
-- Mudou algo em `pc/`? Aumente `version` em `pc/package.json`. No Windows, quem já tem recebe sozinho ao fechar o programa. No Mac, é preciso baixar de novo.
+- Mudou algo em `pc/`? Aumente `version` em `pc/package.json`. No Windows, quem já tem recebe sozinho. No Mac, é preciso baixar de novo.
+- Dentro do programa, o pé do menu tem o botão Tela cheia, da janela inteira (também F11). Ele passa por `window.FestiflixPC.telaCheia`.
+- Versão nova do site: ele procura ao abrir e a cada meia hora, e só recarrega quando ninguém está assistindo nem mexendo há dois minutos.
+- Versão nova da moldura, no Windows: baixa por trás e entra ao fechar. `pc/testar-atualizacao.mjs` confere isso a cada versão, partindo da anterior.
 - Não há assinatura paga da Microsoft nem da Apple. Por isso os dois sistemas avisam na primeira vez, e o site explica o que clicar.
 
 ## Todo dia, sozinho

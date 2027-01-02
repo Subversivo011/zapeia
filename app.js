@@ -1845,8 +1845,16 @@ function dicaPC(v) {
 }
 /* e no menu lateral o ícone fica sempre: um clique já baixa */
 function iconePC() {
-  if (!PC || noApp || $('#menu .baixapc')) return; var b = document.createElement('button'); b.className = 'baixapc'; b.dataset.faz = 'baixarPC'; b.title = 'Baixar o Fêstiflix para ' + PC; b.setAttribute('aria-label', b.title);
+  if (!PC || noApp || $('#menu .baixapc')) return; var b = document.createElement('button'); b.className = 'pe baixapc'; b.dataset.faz = 'baixarPC'; b.title = 'Baixar o Fêstiflix para ' + PC; b.setAttribute('aria-label', b.title);
   b.innerHTML = '<i>' + risco('baixar') + '</i><span>Baixar app</span>'; $('#menu').appendChild(b); corpo.classList.add('compc');
+}
+/* dentro do programa, o mesmo lugar é da tela cheia da janela inteira. A versão 1.0 dele ainda não tem esse pedido, e aí vale a tela cheia da página */
+function botaoTela() {
+  var X = window.FestiflixPC; if (!X || $('#menu .telapc')) return; var b = document.createElement('button'), ja = false; b.className = 'pe telapc'; b.dataset.faz = 'telapc';
+  function pinta(s) { ja = !!s; b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (ja ? 'M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5') + '"/></svg><span>' + (ja ? 'Sair da tela cheia' : 'Tela cheia') + '</span>'; b.title = (ja ? 'Sair da tela cheia' : 'Tela cheia') + ' (F11)'; b.setAttribute('aria-pressed', ja); }
+  FAZ.telapc = function () { if (X.telaCheia) return X.telaCheia(!ja).then(pinta); if (cheia()) sairDaTelaCheia(); else document.documentElement.requestFullscreen().catch(function () {}); };
+  if (X.telaCheia) { X.aoMudarTela(pinta); X.telaCheia().then(pinta); } else document.addEventListener('fullscreenchange', function () { pinta(cheia()); });
+  pinta(false); $('#menu').appendChild(b); corpo.classList.add('compc');
 }
 /* relógio e barras andam sozinhos; quem volta ao app depois de um tempo encontra a tela em dia */
 function emDia() {
@@ -2289,7 +2297,7 @@ window.addEventListener('online', function () { if (atual && player.classList.co
 /* ---------- atualizar: canais novos, versão nova do Fêstiflix e a coleção guardada no site. No celular, é só puxar a tela para baixo ---------- */
 var atualizando = false, registro = null, versaoNova = false;
 /* recarregar a página só quando não atrapalha: nada tocando, nenhuma janela aberta e nenhuma lista colada esperando */
-function podeRecarregar() { var c = $('#cola'); return !atual && !$('#abertura') && folha.hidden && !achados && !(c && c.value.trim()); }
+function podeRecarregar() { var c = $('#cola'); return !atual && !(window.Cinema && window.Cinema.aberto()) && !$('#boas') && !$('#abertura') && folha.hidden && !achados && !(c && c.value.trim()); }
 function pegarNovo(u) {
   return new Promise(function (ok, erro) { var t = setTimeout(function () { erro(new Error('demora')); }, 15000); fetch(u, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { clearTimeout(t); ok(d); }, function (e) { clearTimeout(t); erro(e); }); });
 }
@@ -2369,7 +2377,7 @@ function atualizar() {
 window.Zapeia = { pc: PC, baixarPC: baixarPC, bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, trocarAddon: trocarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, aosPoucos: aosPoucos, comSetas: function (f) { if (!naTV && !cel) ligarSetas(f); }, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, hora: hora, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro, vistaViva: function () { return viva; }, instalador: function (usou) { var e = avisoInstalar; if (usou) avisoInstalar = null; return e; } });
-iconePC(); setTimeout(verMac, 1500);
+iconePC(); botaoTela(); setTimeout(verMac, 1500);
 if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); pintarSelos(); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
@@ -2411,9 +2419,15 @@ function montarApp(r) {
 }
 function semLista() { palco.innerHTML = '<div class="vista viva"><div class="cabeca"><h1>Fêstiflix</h1></div><div class="vazio"><strong>A lista de canais não carregou.</strong>Confira a internet e abra de novo.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div></div>'; }
 
+/* a janela do programa pode ficar aberta por dias: ele procura versão nova a cada meia hora e troca quando ninguém está assistindo nem mexendo há dois minutos */
+var abriuEm = Date.now(), mexeu = abriuEm;
+if (window.FestiflixPC) {
+  ['mousemove', 'mousedown', 'keydown', 'wheel'].forEach(function (t) { window.addEventListener(t, function () { mexeu = Date.now(); }, { passive: true, capture: true }); });
+  setInterval(function () { buscarVersao(); }, 18e5); setInterval(function () { if (versaoNova && Date.now() - mexeu > 12e4 && podeRecarregar()) { salvar(); recarregar(); } }, 2e4);
+}
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var jaTinha = !!navigator.serviceWorker.controller, recarregou = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (recarregou) return; if (!jaTinha) { jaTinha = true; return; } if (!podeRecarregar()) { versaoNova = true; return; } recarregou = true; recarregar(); });
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (recarregou) return; if (!jaTinha) { jaTinha = true; return; } if (!podeRecarregar() || (window.FestiflixPC && Date.now() - abriuEm > 9e4)) { versaoNova = true; return; } recarregou = true; recarregar(); });
   navigator.serviceWorker.register('sw.js').then(function (r) { registro = r; }, function () {});
 }
 })();
