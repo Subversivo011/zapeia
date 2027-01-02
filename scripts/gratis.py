@@ -38,7 +38,7 @@ DO_IPTV = dict(recordnews='RecordNews.br', comedycentral='ComedyCentralPlutoTV.u
 SEPARADO = {'oeste'}
 DA_SOUL = {'historia': 'tvhistoria'}   # a TV História não é a Pluto TV História
 # canais estrangeiros que só constam na lista do Brasil: já estão nos idiomas deles, ou não têm nada em português
-PULAR = set('''usatodaynews weeplay weeklyidol naturevision thisishappening kstargolf refreshmysoulcbs goodgame easl mubeat showchampion kmusic kasmr essential kvibe americanclassics misty
+PULAR = set('''nbcnewsnow cbsnews247 usatodaynews weeplay weeklyidol naturevision thisishappening kstargolf refreshmysoulcbs goodgame easl mubeat showchampion kmusic kasmr essential kvibe americanclassics misty
  documentryplus documentrymais gousa funnyordie stingraymusicthespa stingraymusichotcountry stingraymusicgreatesthits ditty watchmojo stingraymusicclassicrock stingraycmusic xplorationstation roi realnosey
  stingraymusiceasylistening stingrayqelloconcerts stingraymusichitlist thehomestyle 4acervb 4acetvrnb acionthegonotlog acionthego stingraymusicsmoothjazz charliesilentmovies latinatestinterno thelede theledm theledp
  hackathon sera rbtimaissports mubeat yg stingrayhotcountrychristmas stingraysoulstormchristmas miidentificacionesbellezadegangnam 4ace weplay dumdum designnetwork'''.split())

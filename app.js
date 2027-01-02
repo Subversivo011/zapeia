@@ -1608,7 +1608,11 @@ function roteiro(c) {
   if (s && s[1] && !(prefereH[s[2]] && s[3] === 'n')) for (var i = 1; i < r.length; i++) if (r[i][0] === s[2] && r[i][1] === s[3]) { r.unshift(r.splice(i, 1)[0]); break; }
   var boas = r.filter(function (x) { return !viaSemImagem(c, x); }); return (boas.length ? boas : r).slice(0, 10);
 }
+/* alguns canais trazem legenda automática dentro do sinal. O navegador desenhava por conta própria, e ela ficava presa na tela quando o canal mudava */
+function semLegenda() { var l = video.textTracks, i; for (i = 0; l && i < l.length; i++) if (l[i].mode !== 'disabled') l[i].mode = 'disabled'; }
+if (video.textTracks && video.textTracks.addEventListener) ['addtrack', 'change'].forEach(function (t) { video.textTracks.addEventListener(t, semLegenda); });
 function limpar() {
+  semLegenda();
   clearTimeout(relogio); clearInterval(limpar._vigia); clearInterval(limpar._imagem); tentativa = null; player.classList.remove('sosom');
   if (hls) { hls.destroy(); hls = null; }
   if (dash) { try { dash.reset(); } catch (e) {} dash = null; }
@@ -1650,7 +1654,7 @@ function tentar(lista, k, minha) {
   if (motor === 'h') {
     var quedas = 0;
     hls = new Hls({ enableWorker: !naTV || !/Tizen [345]/.test(UA), capLevelToPlayerSize: true, liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 12, maxBufferLength: naTV ? 20 : 30, backBufferLength: 20,
-      abrEwmaDefaultEstimate: 2500000, manifestLoadingTimeOut: 6000, manifestLoadingMaxRetry: 0, levelLoadingTimeOut: 8000, fragLoadingTimeOut: 15000, startFragPrefetch: true });
+      abrEwmaDefaultEstimate: 2500000, manifestLoadingTimeOut: 6000, manifestLoadingMaxRetry: 0, levelLoadingTimeOut: 8000, fragLoadingTimeOut: 15000, startFragPrefetch: true, enableCEA708Captions: false, enableWebVTT: false, enableIMSC1: false });
     hls.on(Hls.Events.MANIFEST_PARSED, function () { tocar(); });
     hls.on(Hls.Events.ERROR, function (_, d) {
       if (!d.fatal || minha !== vez) return;
@@ -1850,7 +1854,7 @@ function previa() {
     if (apple && nativoHls) { v.src = u; toca(); return; }
     carregarHls().then(function () {
       if (minha !== vezPrevia || !podePrevia() || !Hls || !Hls.isSupported()) return;
-      hlsPrevia = new Hls({ maxBufferLength: 8, maxMaxBufferLength: 12, backBufferLength: 0, startLevel: 0, manifestLoadingTimeOut: 6000, manifestLoadingMaxRetry: 0 });
+      hlsPrevia = new Hls({ maxBufferLength: 8, maxMaxBufferLength: 12, backBufferLength: 0, startLevel: 0, manifestLoadingTimeOut: 6000, manifestLoadingMaxRetry: 0, enableCEA708Captions: false, enableWebVTT: false, enableIMSC1: false });
       hlsPrevia.on(Hls.Events.MANIFEST_PARSED, function (_, d) { var t = -1; d.levels.forEach(function (l, i) { if (!l.height || l.height <= 720) t = Math.max(t, i); }); hlsPrevia.autoLevelCapping = t; toca(); });
       hlsPrevia.on(Hls.Events.ERROR, function (_, d) { if (d.fatal && minha === vezPrevia) pararPrevia(); });
       hlsPrevia.loadSource(u); hlsPrevia.attachMedia(v);
