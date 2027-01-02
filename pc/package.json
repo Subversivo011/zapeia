@@ -1,7 +1,7 @@
 {
   "name": "festiflix",
   "productName": "Fêstiflix",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "TV ao vivo, filmes e séries no computador.",
   "author": "Fêstiflix",
   "private": true,
@@ -12,12 +12,13 @@
   "build": {
     "appId": "io.github.subversivo011.festiflix",
     "productName": "Fêstiflix",
-    "files": ["main.js", "ponte.js", "semrede.html", "icone.png"],
+    "files": ["main.js", "ponte.js", "conversor.js", "semrede.html", "icone.png"],
+    "extraResources": [{ "from": "ffmpeg", "to": "ffmpeg" }],
     "electronLanguages": ["pt-BR", "en-US"],
     "publish": [{ "provider": "generic", "url": "https://github.com/Subversivo011/zapeia/releases/download/programa" }],
     "win": { "icon": "icone.png", "executableName": "Festiflix", "target": [{ "target": "nsis", "arch": ["x64"] }] },
     "nsis": { "artifactName": "Festiflix-Windows.${ext}", "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Fêstiflix", "installerLanguages": ["pt_BR"], "language": "1046", "deleteAppDataOnUninstall": false },
-    "mac": { "icon": "icone-mac.png", "category": "public.app-category.entertainment", "extendInfo": { "CFBundleDisplayName": "Fêstiflix" }, "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "target": [{ "target": "dmg", "arch": ["universal"] }] },
+    "mac": { "icon": "icone-mac.png", "category": "public.app-category.entertainment", "extendInfo": { "CFBundleDisplayName": "Fêstiflix" }, "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "x64ArchFiles": "Contents/Resources/ffmpeg/*", "target": [{ "target": "dmg", "arch": ["universal"] }] },
     "dmg": { "artifactName": "Festiflix-Mac.${ext}", "title": "Fêstiflix", "writeUpdateInfo": false }
   }
 }

@@ -1,8 +1,8 @@
 'use strict';
 /* Fêstiflix para computador: uma janela só dele, sempre com a versão que está no ar.
    O programa é só a moldura. As telas, os canais e as correções vêm do site, então quase nunca é preciso baixar de novo. */
-const { app, BrowserWindow, Menu, shell, session, screen, ipcMain } = require('electron');
-const fs = require('fs'), path = require('path');
+const { app, BrowserWindow, Menu, shell, session, screen, ipcMain, protocol, net } = require('electron');
+const fs = require('fs'), path = require('path'), { criarConversor } = require('./conversor.js');
 const SITE = 'https://subversivo011.github.io/zapeia/', CASA = new URL(SITE), MAC = process.platform === 'darwin';
 let janela = null;
 
@@ -11,6 +11,14 @@ app.setAppUserModelId('io.github.subversivo011.festiflix');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 /* alguns serviços recusam o que não parece navegador comum */
 app.userAgentFallback = app.userAgentFallback.replace(/\s(?!Mozilla|AppleWebKit|Chrome|Safari|Version)[^\s/()]+\/[\d.]+/g, '');
+
+/* ---------- filme com som que o Chrome não toca: o conversor entrega para a página como uma lista HLS ---------- */
+protocol.registerSchemesAsPrivileged([{ scheme: 'festiflix-filme', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+const conversor = criarConversor({
+  ffmpeg: path.join(process.resourcesPath, 'ffmpeg', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'), pasta: path.join(app.getPath('temp'), 'festiflix-filme'),
+  /* o pedido vai como o de um navegador. Se a rede do computador só deixa sair por um intermediário, tenta pelo Chrome, que o conhece */
+  buscar: async (u, o) => { const h = { 'User-Agent': app.userAgentFallback, ...o.headers }; try { return await fetch(u, { ...o, headers: h }); } catch (e) { if (o.signal && o.signal.aborted) throw e; return net.fetch(u, { ...o, headers: h }); } }
+});
 
 /* ---------- onde a janela estava da última vez ---------- */
 const lugar = () => path.join(app.getPath('userData'), 'janela.json');
@@ -64,6 +72,11 @@ ipcMain.handle('tela', (e, quer) => {
   if (typeof quer === 'boolean') janela.setFullScreen(quer); return typeof quer === 'boolean' ? quer : janela.isFullScreen();
 });
 
+ipcMain.handle('filme', async (e, p) => {
+  if (!janela || e.sender !== janela.webContents || !e.senderFrame || !daqui(e.senderFrame.url)) return { erro: 'origem' };
+  try { return await conversor.abrir(p); } catch (x) { return { erro: x.tipo || 'falhou' }; }
+});
+
 /* ---------- permissões: só para o próprio Fêstiflix, e só o que ele usa ---------- */
 const PODE = ['fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'persistent-storage', 'pointerLock', 'screen-wake-lock', 'mediaKeySystem', 'speaker-selection'];
 function permissoes() {
@@ -86,6 +99,7 @@ function atualizar() { if (!app.isPackaged || process.platform !== 'win32') retu
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (!janela) return criar(); if (janela.isMinimized()) janela.restore(); janela.show(); janela.focus(); });
-  app.whenReady().then(() => { permissoes(); menu(); criar(); setTimeout(atualizar, 8000); setInterval(atualizar, 6 * 36e5); app.on('activate', () => { if (!janela) criar(); }); });
+  app.whenReady().then(() => { conversor.faxina(); protocol.handle('festiflix-filme', r => conversor.responder(r.url)); permissoes(); menu(); criar(); setTimeout(atualizar, 8000); setInterval(atualizar, 6 * 36e5); app.on('activate', () => { if (!janela) criar(); }); });
+  app.on('will-quit', () => conversor.fechar());
   app.on('window-all-closed', () => { if (!MAC) app.quit(); });
 }

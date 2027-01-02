@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
+      - run: node baixar-ffmpeg.mjs
       # no Mac o nome de dentro vai sem acento: com ele, o programa não acha os próprios ajudantes e fecha ao abrir
       - run: npm run ${{ runner.os == 'macOS' && 'montar-mac' || 'montar' }}
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
