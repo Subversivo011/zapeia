@@ -545,7 +545,7 @@ function ativarNuvem(tok, botao) {
 function entrarNuvem(cod, id) {
   recado('Buscando sua coleção', 20000);
   return carregarNuvem().then(function (N) { return N.achar(cod, DONO, id).then(function (a) { var n = guardado.nuvem = { cod: cod, id: a.id, t: a.dados.t, tq: a.dados.tq }; erroNuvem = ''; salvar(); return misturar(N, n, a.dados); }); })
-    .then(function () { recado(contaTudo() + ' neste navegador', 5000); }, function (e) { if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
+    .then(function () { guardado.convidado = 1; recado(contaTudo() + ' neste navegador', 5000); setTimeout(cobrarPerfil, 0); }, function (e) { if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
 }
 /* ---------- família: um pacote só de leitura, trancado com a senha que a pessoa escolher ----------
    Leva canais importados, addons, streamings ocultos, a chave das notas e, se a pessoa não desligar (tb: 0), a chave da TorBox. Não leva a chave do GitHub, a conta do Stremio nem o que alguém assistiu: quem entra não consegue mudar nada de quem compartilhou.
@@ -679,6 +679,9 @@ function carregarGato() { return biblioteca('icones/gatinho.js').then(function (
 function miolo(a) { return window.Gatinho ? window.Gatinho.svg(opcoesG(a)) : ''; }
 function pintarGatos(raiz) { function pinta() { $$('[data-gato]', raiz).forEach(function (x) { if (!x.firstChild) x.innerHTML = miolo(x.dataset.gato); }); } if (window.Gatinho) pinta(); else if ($('[data-gato]', raiz)) carregarGato().then(pinta, function () {}); }
 function gravarPerfis(p) { try { localStorage.setItem('zapeia-perfis', JSON.stringify(p)); return true; } catch (e) { recado('O navegador não deixou guardar'); return false; } }
+/* quem aceitou o convite (senha da família ou código da coleção) cria o próprio perfil antes de usar, em qualquer aparelho */
+function exigePerfil() { return !perfis().l.length && !!(guardado.convidado || (guardado.familia && !guardado.familia.dono)); }
+function cobrarPerfil() { if (!exigePerfil() || viva === vistas.perfis) return false; destinoP = 'inicio'; ir('perfis'); recado('Agora crie o seu perfil', 4000); return true; }
 function perfilAtual() { var p = perfis(); return p.l.filter(function (x) { return x.id === p.at; })[0]; }
 function bolaP(x) { return '<i class="bolap" data-gato="' + x.a + '">' + miolo(x.a) + '</i>'; }
 function guardarPerfil(id) { if (window.Cinema) window.Cinema.salvar(); localStorage.setItem('zapeia-p-' + id, JSON.stringify({ fav: guardado.fav, rec: guardado.rec, cine: localStorage.getItem('zapeia-cinema') || '' })); }
@@ -697,34 +700,56 @@ function criarPerfil(n, a, ir2) {
   if (!p.at) { p.at = x.id; if (gravarPerfis(p)) { try { sessionStorage.setItem('zapeia-p', x.id); } catch (e) {} chegar(ir2, x.n); } return; } if (gravarPerfis(p)) abrirPerfil(x.id, ir2, x.n);
 }
 /* ---------- abertura: a cada entrada o nome é escrito e vira o logo. O trabalho pesado espera o logo parado, para a animação não engasgar ---------- */
-var somA = null, CALMO = 3.95;
+var somA = null, somLido = null, CALMO = 3.95;
+/* o efeito sonoro fica pronto na memória antes do primeiro toque. Aparelho que não entende o m4a usa o mp3 */
+function lerSom(c) {
+  function ler(u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, erro) { var q = c.decodeAudioData(b, ok, erro); if (q && q.catch) q.catch(function () {}); }); }); }
+  if (!somLido) somLido = ler('icones/abertura.m4a').catch(function () { return ler('icones/abertura.mp3'); }).catch(function () { somLido = null; return null; });
+  return somLido;
+}
+function novoSom() { var C = window.AudioContext || window.webkitAudioContext; try { return C ? new C() : null; } catch (e) { return null; } }
 function prepararAbertura() {
-  var C = window.AudioContext || window.webkitAudioContext; if (!somA) { var som = somA = {}; if (C) try {
-    var c = som.c = new C(); som.p = fetch('icones/abertura.m4a').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, erro) { var q = c.decodeAudioData(b, ok, erro); if (q && q.catch) q.catch(function () {}); }); }).then(function (b) { som.b = b; }).catch(function () {}); } catch (e) {} }
+  if (!somA) { var som = somA = { c: novoSom() }; if (som.c) som.p = lerSom(som.c).then(function (b) { som.b = b; }, function () {}); }
   return biblioteca('icones/abertura.js');
 }
 function quandoDer(f) { if (cortina) cortina.fila.push(f); else f(); }
-/* vai: troca a tela por baixo; fim: depois que o app apareceu; inicio: a página acabou de abrir, e a cortina já está lá. Devolve false se não for para tocar */
+/* a abertura nunca passa muda. Dentro de um toque (escolher o perfil, entrar com a senha) o som já pode tocar. Sem toque, tenta; se o navegador segurar o som, a cortina mostra o botão Entrar,
+   e o toque nele solta a animação e o som juntos. Link direto para um canal não pede toque: sem som liberado, ele só não passa a animação.
+   vai: troca a tela por baixo; fim: depois que o app apareceu; inicio: a página acabou de abrir, e a cortina já está lá. Devolve false se não for para tocar */
 function tocarAbertura(vai, fim, inicio) {
   var cx = $('#abertura'); if (!faltaAbrir || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { if (cx) cx.parentNode.removeChild(cx); return false; } faltaAbrir = false;
-  var som, c, src, ganho, t0 = 0, desde = Date.now(), acabou = false, pulou = false, eu, pronta = prepararAbertura(); pronta.catch(function () {}); som = somA; c = som.c; somA = null; eu = cortina = { fila: [], espera: !!inicio };
+  var som, c, src, ganho, t0 = 0, desde = Date.now(), acabou = false, pulou = false, trava = 0, eu, pronta = prepararAbertura(), direto = /^(ver|entrar|tv|ligar)\b/.test(location.hash.slice(1)); pronta.catch(function () {}); som = somA; c = som.c; somA = null; eu = cortina = { fila: [], espera: !!inicio };
   if (!cx) { cx = document.createElement('div'); cx.id = 'abertura'; cx.setAttribute('role', 'img'); cx.setAttribute('aria-label', 'Fêstiflix'); cx.style.background = '#0d0522'; if (inicio) cx.className = 'sim'; corpo.appendChild(cx); }
-  /* o navegador só libera o som dentro de um toque; sem toque, a abertura passa muda */
-  var liberou = Promise.resolve(); try { if (c && c.state !== 'running') liberou = noMaximo(Promise.resolve(c.resume()).catch(function () {}), 250); } catch (e) {}
+  /* toque: dentro dele o navegador libera o som. No iPhone, a sessão de vídeo faz o efeito tocar mesmo com a chave no silencioso */
+  function soltarSom(toque, ms) {
+    if (toque) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (!c || c.state === 'closed' || c.state === 'interrupted') { var outro = novoSom(); if (outro) { c = outro; } } }
+    if (c && !som.b && !somLido) som.p = lerSom(c).then(function (b) { som.b = b; }, function () {});
+    try { if (c && c.state !== 'running') return noMaximo(Promise.resolve(c.resume()).catch(function () {}), ms); } catch (e) {} return Promise.resolve();
+  }
+  var liberou = inicio ? null : soltarSom(true, 1500);
   function esvaziar() { while (eu.fila.length) { try { eu.fila.shift()(); } catch (e) { if (window.console) console.error(e); } } }
   function acabar() {
     if (acabou) return; acabou = true; clearTimeout(trava); window.removeEventListener('keydown', tecla, true); cortina = null; if (vai) { vai(); vai = null; } esvaziar(); if (cx.parentNode) cx.parentNode.removeChild(cx);
-    setTimeout(function () { try { if (c) c.close(); } catch (e) {} }, 1800); if (fim) fim();
+    setTimeout(function () { try { if (c) c.close(); } catch (e) {} try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} }, 1800); if (fim) fim();
     if (naTV && viva && !$('#boas') && !viva.contains(document.activeElement)) { var b = viva === vistas.inicio && $('.vitrine .ativa') || visiveis(viva)[0]; if (b) focar(b); } if (versaoNova && podeRecarregar()) recarregar();
   }
   /* pular: some devagar, mas só depois que houver app para mostrar */
   function pular() { if (Date.now() - desde > 900) pulou = true; if (pulou && !t0) acabar(); }
   function sumir() { if (acabou || eu.indo) return; eu.indo = true; esvaziar(); if (ganho) try { ganho.gain.setValueAtTime(1, c.currentTime); ganho.gain.linearRampToValueAtTime(0, c.currentTime + .3); } catch (e) {} cx.classList.remove('sim'); setTimeout(acabar, 280); }
-  function tecla(e) { if (e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) pular(); }
-  window.addEventListener('keydown', tecla, true); cx.addEventListener('click', pular); var trava = setTimeout(acabar, 20000);
+  function tecla(e) { if (e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); if (e.repeat) return; if (!eu.porta) return pular();
+    if (e.keyCode === 10009 || e.keyCode === 461) { try { if (window.appLG) window.close(); else window.tizen.application.getCurrentApplication().exit(); } catch (x) {} return; } if (!/^(Escape|Shift|Tab|CapsLock)$/.test(e.key)) entrar();
+  }
+  window.addEventListener('keydown', tecla, true); cx.addEventListener('click', function () { if (eu.porta) entrar(); else pular(); }); trava = setTimeout(acabar, 20000);
+  /* quem ainda não tem perfil entra por aqui, para o som poder tocar */
+  function porteiro() {
+    if (acabou) return; clearTimeout(trava); eu.porta = true; cx.setAttribute('role', 'dialog'); cx.innerHTML = '<div class="entrada porteiro"><img class="simbolo" src="icones/marca.svg" alt="" width="98" height="107">' + NOME + '<button class="botao forte" type="button">Entrar</button></div>'; if (naTV) corpo.classList.add('teclado'); try { $('button', cx).focus({ preventScroll: true }); } catch (e) {}
+  }
+  function entrar() { eu.porta = false; desde = Date.now(); trava = setTimeout(acabar, 20000); cx.setAttribute('role', 'img'); var b = $('.porteiro', cx); if (b) b.classList.add('foi'); liberou = soltarSom(true, 1500); tocar(); }
+  function tocar() { Promise.all([pronta, liberou, som.p ? noMaximo(som.p, 6000) : null]).then(function () { if (!c || c.state !== 'running' || !som.b) return acabar(); setTimeout(function () { try { comecar(); } catch (e) { acabar(); } }, !inicio ? 300 : $('.porteiro', cx) ? 200 : 0); }, acabar); }
+
   function comecar() {
     if (acabou) return; var L = window.Abertura, A = L.montar(cx), atraso = .05; L.quadro(A, 0);
-    if (c && c.state === 'running' && som.b) try { src = c.createBufferSource(); ganho = c.createGain(); src.buffer = som.b; src.connect(ganho); ganho.connect(c.destination); src.start(c.currentTime + atraso); atraso += Math.min(.3, c.outputLatency || 0); } catch (e) {}
+    try { src = c.createBufferSource(); ganho = c.createGain(); src.buffer = som.b; src.connect(ganho); ganho.connect(c.destination); src.start(c.currentTime + atraso); atraso += Math.min(.3, c.outputLatency || 0); } catch (e) {}
     t0 = performance.now() + atraso * 1000; function agora() { return (performance.now() - t0) / 1000; }
     (function passo() {
       if (acabou || eu.indo) return; var t = agora(), fica = L.ABRE - .03; if (pulou && !eu.espera) return sumir();
@@ -734,20 +759,24 @@ function tocarAbertura(vai, fim, inicio) {
     })();
   }
   if (!inicio) setTimeout(function () { cx.classList.add('sim'); }, 20);
-  setTimeout(function () { if (vai) { vai(); vai = null; } pronta.then(function () { return liberou; }).then(function () { return c && c.state === 'running' && som.p ? noMaximo(som.p, 900) : null; }).then(function () { setTimeout(function () { try { comecar(); } catch (e) { acabar(); } }, inicio ? 0 : 300); }, acabar); }, inicio ? 30 : 300);
+  setTimeout(function () {
+    if (vai) { vai(); vai = null; } if (!inicio) return tocar();
+    liberou = soltarSom(false, 400); liberou.then(function () { if (c && c.state === 'running') tocar(); else if (direto || !c) acabar(); else porteiro(); });
+  }, inicio ? 30 : 300);
   return true;
 }
 function chegar(d, nome) { function vai() { ir(d || 'inicio'); } function oi() { if (nome) recado('Oi, ' + nome); } if (!tocarAbertura(vai, oi)) { vai(); oi(); } }
 function telaPerfis() {
   if (faltaAbrir) prepararAbertura().catch(function () {});
-  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: GATO0 })); v.classList.toggle('editap', editandoP && !f);
+  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: GATO0 })), exige = exigePerfil(); v.classList.toggle('editap', editandoP && !f);
   if (!f) { v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
-  v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
+  v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>' + (exige ? 'Escreva o seu nome e monte o seu gatinho. ' : '') + 'Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
     '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><div class="palcog"><i class="bolap grande" data-gato="' + f.a + '">' + miolo(f.a) + '</i><button type="button" class="sorte" data-perfil="sorte" aria-label="Sortear um gatinho">' + risco('dado') + '</button></div><div class="abag" role="tablist"></div><div class="opsg"></div>' +
-    '<div class="peg"><p class="errop" role="alert"></p><div><button class="botao leve" type="button" data-perfil="pular">' + (p.l.length ? 'Voltar' : 'Agora não') + '</button><button class="botao forte" type="submit">' + (f.id ? 'Salvar' : 'Começar') + '</button></div></div></form>' + (f.id ? '<button class="ligacao ruim" data-perfil="apagar">Apagar perfil</button>' : '') + '</div>';
+    '<div class="peg"><p class="errop" role="alert"></p><div>' + (exige ? '' : '<button class="botao leve" type="button" data-perfil="pular">' + (p.l.length ? 'Voltar' : 'Agora não') + '</button>') + '<button class="botao forte" type="submit">' + (f.id ? 'Salvar' : 'Começar') + '</button></div></div></form>' + (f.id ? '<button class="ligacao ruim" data-perfil="apagar">Apagar perfil</button>' : '') + '</div>';
   var n = $('#nomep', v); n.oninput = function () { f.n = n.value; $('.errop', v).textContent = ''; }; pintarOpcoes();
   $('form', v).onsubmit = function (e) {
-    e.preventDefault(); var nome = n.value.trim().slice(0, 18), q = perfis(), x; if (!nome) { $('.errop', v).textContent = 'Falta o nome'; if (!naTV) n.focus(); return; } n.blur(); fazendoP = null;
+    e.preventDefault(); var nome = n.value.trim().slice(0, 18), q = perfis(), x; if (!nome) { $('.errop', v).textContent = 'Falta o nome'; if (!naTV) n.focus(); return; }
+    if (exige && !f.montou) { $('.errop', v).textContent = 'Falta o gatinho. Escolha a cor ou toque no dado.'; n.blur(); if (corpo.classList.contains('teclado')) focar($('.sorte', v)); return; } n.blur(); fazendoP = null;
     if (!f.id) return criarPerfil(nome, f.a, destinoP); x = q.l.filter(function (y) { return y.id === f.id; })[0]; if (x) { x.n = nome; x.a = f.a; gravarPerfis(q); } editandoP = false; telaPerfis(); if (corpo.classList.contains('teclado')) focar($('.bolas button', v));
   };
   if (!f.id && !naTV && !('ontouchstart' in window)) n.focus();
@@ -771,11 +800,11 @@ function pintarOpcoes() {
   if (era) { foco = $$('[data-perfil]', v).filter(function (b) { return b.dataset.perfil === era; })[0]; if (foco && foco !== document.activeElement) { if (corpo.classList.contains('teclado')) focar(foco); else try { foco.focus({ preventScroll: true }); } catch (e) {} } }
 }
 function maiusc(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
-function vestirGato(a) { var v = vistas.perfis, b = $('.palcog .bolap', v); fazendoP.a = a; b.dataset.gato = a; b.innerHTML = miolo(a); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); pintarOpcoes(); }
+function vestirGato(a) { var v = vistas.perfis, b = $('.palcog .bolap', v); fazendoP.a = a; if (!fazendoP.montou) { fazendoP.montou = true; $('.errop', v).textContent = ''; } b.dataset.gato = a; b.innerHTML = miolo(a); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); pintarOpcoes(); }
 function abrirFeitio(f) { fazendoP = f; abaG = 0; telaPerfis(); var v = vistas.perfis; v.scrollTop = 0; if (corpo.classList.contains('teclado')) focar($(f ? '#nomep' : '.bolas button', v)); }
 function tocarPerfil(k) {
   var p = perfis(), v = vistas.perfis, x, q = k.split(':');
-  if (k === 'pular') { if (fazendoP && p.l.length) return abrirFeitio(null); fazendoP = null; guardado.pediuP = 1; salvar(); return chegar(destinoP); }
+  if (k === 'pular') { if (fazendoP && p.l.length) return abrirFeitio(null); if (exigePerfil()) return; fazendoP = null; guardado.pediuP = 1; salvar(); return chegar(destinoP); }
   if (q[0] === 'aba') { abaG = +q[1]; pintarOpcoes(); x = $('.abag [aria-selected=true]', v); x.parentNode.scrollLeft = x.offsetLeft - 60; var fx = $('.palcog', v).getBoundingClientRect().bottom - $('.abag', v).getBoundingClientRect().top, alto = $('.opsg', v).getBoundingClientRect().top - $('.abag', v).getBoundingClientRect().bottom; if (fx > -2 && alto < 0) v.scrollTop += alto; $('.opsg', v).scrollTop = 0; return; }
   if (q[0] === 'g') { x = opcoesG(fazendoP.a); x[q[1]] = +q[2]; return vestirGato(textoG(x)); }
   if (k === 'sorte') return vestirGato(GATO.map(function (g) { var r = Math.floor(Math.random() * (g[0] === 'bg' ? 12 : g[1])); return g[0] === 'bg' && r > 7 ? r + 10 : r; }).join('.'));
@@ -800,7 +829,7 @@ function telaFamilia() {
 /* quem entra passa a guardar os próprios canais na mesma coleção, por isso pergunta antes */
 function convidar(t, id) {
   carregarNuvem().then(function (N) {
-    var cod = N.lerCodigo(t); if (!cod) { if (senhaLimpa(t).length > 12) return entrarFamilia(t).then(function (e) { recado(e || 'Pronto. O Fêstiflix da família abriu aqui', 5000); }); return recado('O código tem 12 letras e números', 4000); }
+    var cod = N.lerCodigo(t); if (!cod) { if (senhaLimpa(t).length > 12) return entrarFamilia(t).then(function (e) { if (e || !cobrarPerfil()) recado(e || 'Pronto. O Fêstiflix da família abriu aqui', 5000); }); return recado('O código tem 12 letras e números', 4000); }
     if (guardado.nuvem && guardado.nuvem.cod === cod) { recado('Este navegador já está conectado'); return sincronizar(); }
     if (!meus.length) return escolher('Trazer seus canais e addons para este navegador?', [[1, 'Trazer'], [0, 'Agora não']], null, function (s) { if (s) entrarNuvem(cod, id); });
     escolher('Juntar os ' + conta(meus.length, 'canal', 'canais') + ' daqui com a coleção do código?', [[1, 'Juntar'], [0, 'Agora não']], null, function (s) { if (s) entrarNuvem(cod, id); });
@@ -1056,7 +1085,7 @@ function acaoImportar(a, d, b) {
   if (a === 'testarponte') return testarPonte(guardado.ponte).then(function (e) { recado(e || 'A ponte está funcionando', e ? 7000 : 0); });
   if (a === 'tirarponte') return escolher('Desligar a ponte?', [[1, 'Desligar'], [0, 'Manter']], null, function (s) { if (!s) return; guardado.ponte = null; guardado.pq = Date.now(); salvar(); mudouPonte(); recado('Ponte desligada'); });
   if (a === 'famcriar') return guardado.nuvem && guardado.nuvem.t ? folhaSenha('Escolha a senha da família', 'Compartilhar', criarFamilia) : folhaChave();
-  if (a === 'famentrar') return folhaSenha('Senha da família', 'Entrar', function (x) { recado('Abrindo', 20000); if (guardado.familia) delete guardado.familia.h; entrarFamilia(x).then(function (e) { recado(e || 'Pronto. O Fêstiflix da família abriu aqui', 5000); pintarFamilia(); }); });
+  if (a === 'famentrar') return folhaSenha('Senha da família', 'Entrar', function (x) { recado('Abrindo', 20000); if (guardado.familia) delete guardado.familia.h; entrarFamilia(x).then(function (e) { if (e || !cobrarPerfil()) recado(e || 'Pronto. O Fêstiflix da família abriu aqui', 5000); pintarFamilia(); }); });
   if (a === 'famconvite') return convidarFamilia();
   if (a === 'famver') { v._ver = !v._ver; return pintarFamilia(); }
   if (a === 'famagora') return buscarFamilia().then(function () { recado(guardado.familia && guardado.familia.erro ? 'Não deu agora' : 'Tudo igual ao de quem compartilhou'); });
@@ -1103,6 +1132,7 @@ function rota() {
   var h = decodeURIComponent(location.hash.slice(1)) || 'inicio', p = h.split('/');
   /* link que traz a coleção para um navegador novo; o código sai do endereço na hora */
   if (p[0] === 'entrar') { enderecar('#importar/nuvem'); h = 'importar/nuvem'; convidar(p[1], /^[0-9a-f]{20,40}$/.test(p[2] || '') ? p[2] : ''); p = ['importar', 'nuvem']; }
+  if (exigePerfil() && ['perfis', 'ligar', guardado.familia ? '' : 'familia'].indexOf(p[0]) < 0 && !(p[0] === 'importar' && p[1] === 'nuvem')) { if (h !== 'inicio') destinoP = h; enderecar('#perfis'); desligarTV(); if (viva && viva === vistas.perfis && fazendoP) return; h = 'perfis'; p = ['perfis']; }
   if (p[0] === 'ver') {
     desligarTV();
     var id = h.slice(4);
@@ -2325,6 +2355,7 @@ if (!guardado.tuto) trazerBoas().catch(function () {});
 function portaDe() {
   var h = location.hash.slice(1), p = perfis(), ja = '', direto = /^(ver|entrar|tv|ligar)\b/.test(h); try { ja = sessionStorage.getItem('zapeia-p') || ''; } catch (e) {}
   if ((/[?&]familia\b/.test(location.search) || h === 'familia') && !guardado.familia) return 'familia';
+  if (exigePerfil() && !/^(ligar|entrar)\b/.test(h)) return 'perfis';
   /* com perfil, pergunta a cada entrada; o toque também libera o som da abertura */
   return !direto && (p.l.length ? faltaAbrir || (p.l.length > 1 && ja !== p.at) : !p.l.length && !guardado.pediuP && (guardado.familia || guardado.nuvem || guardado.org)) ? 'perfis' : '';
 }
@@ -2332,6 +2363,7 @@ function porta() {
   var h = location.hash.slice(1), d = portaDe(); if (d === 'familia') return enderecar('#familia'); if (h === 'familia') { enderecar('#inicio'); h = 'inicio'; }
   if (d) { destinoP = h && h !== 'perfis' ? decodeURIComponent(h) : 'inicio'; enderecar('#perfis'); }
 }
+if (faltaAbrir) prepararAbertura().catch(function () {});
 if (!portaDe()) tocarAbertura(null, null, true); else if ($('#abertura')) $('#abertura').parentNode.removeChild($('#abertura'));
 /* voltar depois de meia hora fora também é entrar */
 var saiuEm = 0; document.addEventListener('visibilitychange', function () { if (document.hidden) { saiuEm = Date.now(); return; } if (saiuEm && Date.now() - saiuEm > 18e5 && corpo.classList.contains('pronto') && player.hidden && !tv && !(window.Cinema && window.Cinema.aberto()) && viva !== vistas.perfis && viva !== vistas.familia) { faltaAbrir = true; if (perfis().l.length) { destinoP = decodeURIComponent(location.hash.slice(1)) || 'inicio'; return ir('perfis'); } if (tocarAbertura(null, null, true)) cortina.espera = false; } });
