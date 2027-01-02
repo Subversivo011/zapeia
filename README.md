@@ -14,6 +14,12 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 
 - **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Fêstiflix mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
 - **Destaque**: o topo do On demand mostra lançamentos dos últimos 9 meses que são os mais procurados no Brasil e estão em algum streaming daqui. `scripts/destaques.py` refaz a lista uma vez por dia com dados do JustWatch. Streaming oculto em Editar não entra.
+- **Fileiras do On demand**: abrem com Filmes populares, Lançamentos recentes, Sugestões para você e Filmes brasileiros aclamados. Na aba Séries, as mesmas quatro com séries.
+  - *Populares* soma a posição de cada título nos mais procurados do JustWatch no Brasil, no Top 10 de cada streaming daqui e nos catálogos populares dos addons. Ninguém aparece duas vezes.
+  - *Lançamentos recentes* é o que saiu nos últimos 150 dias e já está em algum streaming do Brasil, do mais novo para o mais antigo.
+  - *Sugestões para você* compara gênero, direção e elenco do que foi visto no perfil com uns mil títulos de `dados/catalogo.json`. A conta é feita no aparelho e nada do que a pessoa viu sai dele. Sem nada visto, a fileira não aparece.
+  - *Brasileiros aclamados* são produções daqui com nota 7,2 ou mais no IMDb, ou 85% ou mais no Rotten Tomatoes, com um mínimo de votos.
+  - As categorias soltas dos addons só aparecem se forem marcadas em Editar categorias.
 - **Top 10**: o de cada streaming é o do Brasil. Na Netflix, o oficial que ela publica toda semana; nos outros, os mais procurados daqui. Serviço que não existe no Brasil, como Shudder e Hulu, mostra o dos EUA, e o título da fileira diz de onde é. Também sai de `scripts/destaques.py`.
 - **Sinopses em português do Brasil**: vêm do TMDB, para quem tem a chave, ou de `dados/sinopses`, que o mesmo robô preenche. O que faltar é traduzido na hora pela ponte da pessoa (ou por um tradutor público, com limite diário) e fica guardado no aparelho.
 - **Configurar addon**: quem avisa que é configurável (`configurable` ou `configurationRequired` no manifesto) ganha uma engrenagem na lista. Ela abre a página do addon dentro do Fêstiflix, e o link que a página gera entra no lugar do antigo em todos os perfis e aparelhos. Addon da conta do Stremio é trocado só aqui; a conta não muda.

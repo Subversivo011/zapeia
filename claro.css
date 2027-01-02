@@ -413,6 +413,7 @@
 .dia .faixalogos i{background:linear-gradient(150deg,var(--m1),var(--m2));box-shadow:inset 0 0 0 1px var(--k204)}
 .dia .linhat h3 button{color:inherit}
 .dia .linhat h3 svg{color:var(--k1)}
+.dia .porque{color:var(--k29)}
 .dia .estante h2 button{color:inherit}
 .dia .estante h2 svg{color:var(--lilas)}
 .dia .poster{color:inherit}

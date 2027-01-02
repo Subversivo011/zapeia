@@ -2,3 +2,6 @@ __pycache__/
 dados/sinopses/
 dados/top10.json
 dados/destaques.json
+dados/fileiras.json
+dados/catalogo.json
+dados/nacionais.json

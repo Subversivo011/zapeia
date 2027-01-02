@@ -618,7 +618,7 @@ function perfilAtual() { var p = perfis(); return p.l.filter(function (x) { retu
 function bolaP(x) { return '<i class="bolap" data-gato="' + x.a + '">' + miolo(x.a) + '</i>'; }
 function guardarPerfil(id) { if (window.Cinema) window.Cinema.salvar(); localStorage.setItem('zapeia-p-' + id, JSON.stringify({ fav: guardado.fav, rec: guardado.rec, cine: localStorage.getItem('zapeia-cinema') || '' })); }
 /* perfil novo começa sem nada assistido, mas com os addons da casa */
-function cinemaNovo() { var S = cinemaGuardado(); return JSON.stringify({ addons: (S.addons || []).filter(function (a) { return !a.conta; }), semServ: S.semServ || {}, verCat: S.verCat || {}, famq: S.famq, leg: S.leg || 'pob', semConvite: S.semConvite }); }
+function cinemaNovo() { var S = cinemaGuardado(); return JSON.stringify({ addons: (S.addons || []).filter(function (a) { return !a.conta; }), semServ: S.semServ || {}, verCat: S.verCat || {}, catLimpa: 1, famq: S.famq, leg: S.leg || 'pob', semConvite: S.semConvite }); }
 function abrirPerfil(id, ir2, nome) {
   var p = perfis(), d = null; if (p.at === id) { try { sessionStorage.setItem('zapeia-p', id); } catch (e) {} return chegar(ir2, nome); }
   var leve = !window.Cinema && !esperaCinema;

@@ -55,10 +55,10 @@ jobs:
         run: '[ -f dados/logos.json ] || python3 scripts/indice_logos.py || true'
       - name: Filmes gratis
         run: '[ -f dados/livres.json ] || cp acervo/livres.json dados/livres.json'
-      - name: Lançamentos, Top 10 e sinopses do Brasil
+      - name: Lançamentos, Top 10, fileiras e sinopses do Brasil
         run: |
-          [ -f dados/destaques.json ] && [ -f dados/top10.json ] && [ -f dados/sinopses/q.json ] || python3 scripts/destaques.py || true
-          for f in destaques top10; do [ -f dados/$f.json ] || cp acervo/$f.json dados/$f.json; done
+          [ -f dados/destaques.json ] && [ -f dados/top10.json ] && [ -f dados/fileiras.json ] && [ -f dados/catalogo.json ] && [ -f dados/sinopses/q.json ] || python3 scripts/destaques.py || true
+          for f in destaques top10 fileiras; do [ -f dados/$f.json ] || cp acervo/$f.json dados/$f.json; done
       - name: Programação e números do Modo TV
         run: |
           if [ "${{ github.event.schedule }}" = "17 2,14,20 * * *" ]; then pip install -q aiohttp; T=--testar; fi
