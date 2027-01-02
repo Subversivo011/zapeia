@@ -103,3 +103,5 @@ body.natv{--topo:0px;--base:0px;--lado:calc(132*var(--u));--margem:calc(60*var(-
 .natv .quadrosg>*{width:22%;margin:0 2% calc(12*var(--u)) 0}
 .natv .fatos dl>div{width:46%;margin-right:4%}.natv .fatos .largo{width:96%}
 }
+/* letras das partes novas, no tamanho de sofá */
+.natv .embr p,.natv .depois>button,.natv .depois>a,.natv .cine .levar p{font-size:calc(22*var(--u))}
