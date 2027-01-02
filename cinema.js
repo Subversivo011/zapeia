@@ -816,7 +816,8 @@ var SERVS = {
   tmdb: ['TMDB', 'Título e sinopse em português, trailer, onde assistir no Brasil e títulos parecidos.', 'https://www.themoviedb.org/settings/api', 'Crie a conta grátis, abra Configurações, depois API, e copie a chave.'],
   yt: ['YouTube', 'Junta a Grátis e legais os filmes inteiros dos canais que você escolher.', 'https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'No Google Cloud, ative a YouTube Data API v3 e crie uma chave de API em Credenciais.'],
   mdb: ['MDBList', 'Nota do Letterboxd e dos críticos do Rotten Tomatoes.', 'https://mdblist.com/preferences/', 'Entre, abra Preferences, desça até API Access e copie a chave.'],
-  omdb: ['OMDb', 'Nota do IMDb e dos críticos quando o MDBList não estiver ligado ou passar do limite do dia.', 'https://www.omdbapi.com/apikey.aspx', 'Escolha FREE, confirme o e-mail que chega e copie a chave.']
+  omdb: ['OMDb', 'Nota do IMDb e dos críticos quando o MDBList não estiver ligado ou passar do limite do dia.', 'https://www.omdbapi.com/apikey.aspx', 'Escolha FREE, confirme o e-mail que chega e copie a chave.'],
+  torbox: ['TorBox', 'Baixa o arquivo na sua conta e devolve o link direto do vídeo. Os pedidos passam pela sua ponte.', 'https://torbox.app/settings', 'Com a ponte ligada, entre na TorBox, abra Settings e copie a API Key.']
 };
 function chaveDe(s) { if (s === 'mdb') return Z.guardado.mdb || ''; var x = Z.colecao('api').l[s]; return x ? x.id : ''; }
 function recusada(s) { var k = chaveDe(s); return !!k && (s === 'mdb' ? S.mdbRuim === k : !!(S.apiRuim && S.apiRuim[s] === k)); }
@@ -827,22 +828,24 @@ function reconhecer(t) {
   if (/omdbapi/i.test(t) && (m = t.match(/apikey=([0-9a-f]{8})(?![0-9a-z])/i))) return ch('omdb', m[1]); if ((m = t.match(/(?:^|[^\w-])(AIza[\w-]{35})(?![\w-])/))) return ch('yt', m[1]);
   if ((m = t.match(/\beyJ[\w-]+\.([\w-]+)\.[\w-]+/))) { try { d = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) {} if (d && /^[0-9a-f]{32}$/.test(d.aud || '') && /api_read/.test(JSON.stringify(d.scopes || ''))) return ch('tmdb', d.aud); return { tipo: 'nada' }; }
   if ((m = t.match(/(?:^|[^\w-])([0-9a-f]{32})(?![\w-])/i))) return ch('tmdb', m[1].toLowerCase()); if (/^[0-9a-f]{8}$/i.test(t)) return ch('omdb', t); if (/^[a-z0-9]{25}$/.test(t) && /\d/.test(t)) return ch('mdb', t);
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) return ch('torbox', t.toLowerCase());
   return { tipo: /^https?:/i.test(t) || /\s/.test(t) || t.length < 8 ? 'nada' : 'duvida', v: t };
 }
 function dizerServ(t) { var x = $('.dizs', paginas.servicos); if (x) x.textContent = t; else if (t) Z.recado(t, 5000); }
 function colarServico(t) {
   var r = reconhecer(t); if (!r) { var c = $('#colaserv'); if (c) c.focus(); return dizerServ('Cole a chave ou o link primeiro.'); }
   if (r.tipo === 'chave') return ligarServ(r.s, r.v); if (r.tipo === 'canal') return porCanal(r.v); if (r.tipo === 'lista') { limparServ(); Z.recado('É uma lista de canais'); return Z.colarLista(r.v); }
-  if (r.tipo === 'addon') { limparServ(); dizerServ('É um addon. Abrindo.'); return adicionar(r.v); } if (r.tipo === 'nada') return dizerServ('Não reconheci. Vale chave do TMDB, YouTube, MDBList ou OMDb, link de addon, de lista M3U ou de canal do YouTube.');
+  if (r.tipo === 'addon') { limparServ(); dizerServ('É um addon. Abrindo.'); return adicionar(r.v); } if (r.tipo === 'nada') return dizerServ('Não reconheci. Vale chave do TMDB, YouTube, MDBList, OMDb ou TorBox, link de addon, de lista M3U ou de canal do YouTube.');
   /* formato desconhecido: a chave não sai daqui antes de a pessoa dizer de quem ela é */
-  Z.escolher('De qual serviço é essa chave?', Object.keys(SERVS).map(function (k) { return [k, SERVS[k][0]]; }).concat([['', 'Nenhum destes']]), null, function (s) { if (s) ligarServ(s, r.v); else if (s === '') dizerServ('O Fêstiflix só usa chaves desses quatro serviços.'); });
+  Z.escolher('De qual serviço é essa chave?', Object.keys(SERVS).map(function (k) { return [k, SERVS[k][0]]; }).concat([['', 'Nenhum destes']]), null, function (s) { if (s) ligarServ(s, r.v); else if (s === '') dizerServ('O Fêstiflix só usa chaves desses serviços.'); });
 }
 function limparServ() { var c = $('#colaserv'); if (c) c.value = ''; }
 function perguntarA(u) { return Z.noMaximo(fetch(u, { credentials: 'omit' }), 15000).then(function (r) { if (!r) throw new Error('rede'); return r.json().catch(function () { return {}; }).then(function (d) { return { st: r.status, d: d || {} }; }); }); }
 var TESTES = {
   tmdb: function (k) { return perguntarA('https://api.themoviedb.org/3/configuration?api_key=' + encodeURIComponent(k)).then(function (r) { return r.st === 200 ? '' : r.st === 401 ? 'O TMDB não aceitou essa chave. Copie de novo.' : 'O TMDB não respondeu direito. Tente daqui a pouco.'; }); },
   omdb: function (k) { return perguntarA('https://www.omdbapi.com/?i=tt0111161&apikey=' + encodeURIComponent(k)).then(function (r) { return r.d.Response === 'True' ? '' : /limit/i.test(r.d.Error || '') ? 'Essa chave do OMDb já usou o limite de hoje.' : r.st === 401 ? 'O OMDb não aceitou. Se a chave é nova, abra antes o link de ativação no seu e-mail.' : 'O OMDb não respondeu direito. Tente daqui a pouco.'; }); },
-  yt: function (k) { return perguntarA('https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=' + encodeURIComponent(k)).then(function (r) { return r.st === 200 ? '' : erroYT(r); }); }
+  yt: function (k) { return perguntarA('https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=' + encodeURIComponent(k)).then(function (r) { return r.st === 200 ? '' : erroYT(r); }); },
+  torbox: function (k) { if (!window.Resolver) return Promise.reject(new Error('rede')); return window.Resolver.testar(k).then(function () { return ''; }, function (e) { return e.tipo === 'chave' ? 'A TorBox não aceitou essa chave. Copie de novo.' : window.Resolver.aviso(e) + '.'; }); }
 };
 function erroYT(r) { var t = JSON.stringify(r.d.error || ''); return /SERVICE_DISABLED|accessNotConfigured|has not been used/i.test(t) ? 'A chave existe, mas falta ativar a YouTube Data API v3 no Google Cloud.' : /quota/i.test(t) ? 'A chave do YouTube já usou o limite de hoje.' : /REFERRER|referer/i.test(t) ? 'A chave está restrita a outro site. Libere subversivo011.github.io no Google Cloud.' : /API_KEY_INVALID|not valid/i.test(t) ? 'O YouTube não aceitou essa chave. Copie de novo.' : 'O YouTube não respondeu direito. Tente daqui a pouco.'; }
 function ligarServ(s, k) {
@@ -852,7 +855,7 @@ function ligarServ(s, k) {
 function mudouServicos() { fichasTm = {}; esperaL = null; velho = 'tudo'; pintarServicos(); }
 function pintarChave() { pintarServicos(); }
 function telaServicos(pg) {
-  pg.innerHTML = topo('Serviços', true) + '<section class="servf"><p>Cole uma chave de API e o Fêstiflix reconhece de qual serviço ela é. Também vale link de addon, de lista M3U ou de canal do YouTube.</p><textarea id="colaserv" placeholder="Cole aqui" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Chave ou link"></textarea><button class="botao forte" data-cine="reconhecer">Reconhecer</button><p class="dizs" role="status"></p></section><section class="servs"></section><p class="credits">As chaves ficam neste aparelho. Com a sincronização ligada, vão trancadas com o seu código para os outros. Cada uma só é enviada ao próprio serviço. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>';
+  pg.innerHTML = topo('Serviços', true) + '<section class="servf"><p>Cole uma chave de API e o Fêstiflix reconhece de qual serviço ela é. Também vale link de addon, de lista M3U ou de canal do YouTube.</p><textarea id="colaserv" placeholder="Cole aqui" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Chave ou link"></textarea><button class="botao forte" data-cine="reconhecer">Reconhecer</button><p class="dizs" role="status"></p></section><section class="servs"></section><p class="credits">As chaves ficam neste aparelho. Com a sincronização ligada, vão trancadas com o seu código para os outros. Cada uma só é enviada ao próprio serviço; a da TorBox passa pela sua ponte. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>';
   pintarServicos(); var c = $('#colaserv', pg); c.addEventListener('paste', function () { setTimeout(function () { var r = reconhecer(c.value); if (r && r.tipo === 'chave') colarServico(c.value); }, 60); });
 }
 function pintarServicos() {
@@ -861,7 +864,7 @@ function pintarServicos() {
     var v = SERVS[s], k = chaveDe(s), ruim = recusada(s), ids = s === 'yt' ? Object.keys(cs) : [];
     return '<div class="serv' + (ruim ? ' ruim' : k ? ' sim' : '') + '"><h3>' + v[0] + '<i>' + (ruim ? 'Chave recusada' : k ? 'Ligado' : 'Desligado') + '</i></h3><p>' + v[1] + '</p>' + (k && !ruim ? (s === 'mdb' && S.mdbDia && S.mdbDia[0] === hoje() ? '<p class="passo">Hoje: ' + num(Math.min(1000, S.mdbDia[1])) + ' de 1.000 consultas.' + (falhaNotas ? ' Não respondeu na última.' : '') + '</p>' : '') : '<p class="passo">' + v[3] + '</p>') +
       (ids.length ? '<ul>' + ids.map(function (i) { var m = meusYT[i]; return '<li><span>' + esc(cs[i].n || 'Canal') + '<small>' + (m ? Z.conta(m.l.length, 'filme', 'filmes') : 'Ainda não carregou') + '</small></span><button class="redondo" data-cine="tirarcanal" data-k="' + esc(i) + '" aria-label="Tirar ' + esc(cs[i].n || 'canal') + '">' + ico('lixo') + '</button></li>'; }).join('') + '</ul>' : '') +
-      (k ? '<button class="botao leve" data-cine="tirarserv" data-k="' + s + '">Desligar</button>' : '') + (!k || ruim ? '<button class="botao leve" data-cine="abrirserv" data-k="' + s + '">' + ico('fora') + ' Pegar a chave</button>' : '') + '</div>';
+      (s === 'torbox' && !Z.guardado.ponte ? '<button class="botao leve" data-imp="ponte">Criar a ponte</button>' : '') + (k ? '<button class="botao leve" data-cine="tirarserv" data-k="' + s + '">Desligar</button>' : '') + (!k || ruim ? '<button class="botao leve" data-cine="abrirserv" data-k="' + s + '">' + ico('fora') + ' Pegar a chave</button>' : '') + '</div>';
   }).join('') + cartaoLegendas();
 }
 /* a API do OpenSubtitles não aceita pedido de navegador; as legendas deles chegam pelo addon oficial, que já vem ligado e não pede chave */

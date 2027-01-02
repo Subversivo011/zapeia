@@ -16,7 +16,7 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
 - **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.
 
-Arquivos: `cinema.js`, `cinema.css` e `stremio.js` (protocolo dos addons).
+Arquivos: `cinema.js`, `cinema.css`, `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
 
 ## Importar canais
 

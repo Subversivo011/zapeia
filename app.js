@@ -746,7 +746,7 @@ function ligarPonte(t, botao) {
     guardado.ponte = p; guardado.pq = Date.now(); salvar(); fecharEscolha(); mudouPonte(); recado('Ponte ligada. Os canais http agora tocam aqui', 5000); if (atual && player.classList.contains('semsinal')) FAZ.denovo();
   });
 }
-function mudouPonte(veioDeFora) { sujo = true; if (guardado.nuvem && !veioDeFora) agendarNuvem(); refazerTelas(); if (viva !== vistas.importar) { var p = antesDoPlayer.split('/'); pararPrevia(); mostrar(p[0], resto(p)); } pintarPonte(); pintarMeus(); }
+function mudouPonte(veioDeFora) { sujo = true; if (window.Cinema) window.Cinema.servicos(); if (guardado.nuvem && !veioDeFora) agendarNuvem(); refazerTelas(); if (viva !== vistas.importar) { var p = antesDoPlayer.split('/'); pararPrevia(); mostrar(p[0], resto(p)); } pintarPonte(); pintarMeus(); }
 function pintarPonte() {
   var v = vistas.importar; if (!v) return; var cx = $('.ponte', v), n = location.protocol === 'https:' && !naTV ? meus.filter(function (c) { return c.u.every(semCadeado); }).length : 0;
   if (guardado.ponte) cx.innerHTML = '<h2>Ponte ligada</h2><p>Os canais com link http tocam aqui dentro, passando por ' + esc(guardado.ponte.u.replace('https://', '')) + '.</p><div class="botoes"><button class="botao leve" data-imp="testarponte">Testar</button><button class="botao leve" data-imp="tirarponte">Desligar</button></div>';
@@ -775,7 +775,7 @@ document.addEventListener('visibilitychange', function () { var n = guardado.nuv
 window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem(); });
 
 /* ---------- configurações: tudo o que se ajusta fica atrás da engrenagem ---------- */
-function ligados() { var d = colecao('api').l, n = [['tmdb', 'TMDB'], ['yt', 'YouTube'], ['omdb', 'OMDb']].filter(function (x) { return d[x[0]]; }).map(function (x) { return x[1]; }); if (guardado.mdb) n.push('MDBList'); return n.length ? 'Ligados: ' + n.join(', ') : 'Cole uma chave e o Fêstiflix reconhece de qual serviço é'; }
+function ligados() { var d = colecao('api').l, n = [['tmdb', 'TMDB'], ['yt', 'YouTube'], ['omdb', 'OMDb'], ['torbox', 'TorBox']].filter(function (x) { return d[x[0]]; }).map(function (x) { return x[1]; }); if (guardado.mdb) n.push('MDBList'); return n.length ? 'Ligados: ' + n.join(', ') : 'Cole uma chave e o Fêstiflix reconhece de qual serviço é'; }
 function linhaConf(vai, ic, t, s, gato) { return '<button class="linhac" ' + vai + '><i' + (gato ? ' class="foto" data-gato="' + gato + '">' + miolo(gato) : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
 function telaConfig() {
   var v = vistas.config || criarVista('config'), c = {}, n = guardado.nuvem, fa = guardado.familia, pa = perfilAtual(); try { c = JSON.parse(localStorage.getItem('zapeia-cinema') || '{}'); } catch (e) {} var ad = (c.addons || []).filter(function (a) { return !a.base; }).length;
@@ -1030,7 +1030,7 @@ function resto(p) { return p[0] === 'cinema' ? p.slice(1).join('/') : p[1]; }
 function abrirCinema(caminho) {
   if (window.Cinema) return window.Cinema.abrir(caminho);
   var v = vistas.cinema || criarVista('cinema'); v.innerHTML = '<div class="cabeca"></div><div class="vazio">Abrindo</div>';
-  if (!esperaCinema) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'cinema.css'; document.head.appendChild(l); esperaCinema = new Promise(function (ok) { l.onload = l.onerror = ok; setTimeout(ok, 4000); }).then(carregarStremio).then(function () { return biblioteca('cinema.js'); }); esperaCinema.then(function () { v.innerHTML = ''; if (/^#cinema/.test(location.hash)) rota(); }, function () { esperaCinema = null; v.innerHTML = '<div class="cabeca"></div><div class="vazio"><strong>Não carregou.</strong>Confira a internet.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div>'; }); }
+  if (!esperaCinema) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'cinema.css'; document.head.appendChild(l); esperaCinema = new Promise(function (ok) { l.onload = l.onerror = ok; setTimeout(ok, 4000); }).then(carregarStremio).then(function () { return biblioteca('resolver.js').catch(function () {}); }).then(function () { return biblioteca('cinema.js'); }); esperaCinema.then(function () { v.innerHTML = ''; if (/^#cinema/.test(location.hash)) rota(); }, function () { esperaCinema = null; v.innerHTML = '<div class="cabeca"></div><div class="vazio"><strong>Não carregou.</strong>Confira a internet.<br><button class="botao leve" onclick="location.reload()">Tentar de novo</button></div>'; }); }
 }
 var abrirGrupo = -1;   /* tema ou serviço que a aba Brasil deve abrir já filtrado */
 function mostrar(nome, extra) {
