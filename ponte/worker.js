@@ -67,7 +67,7 @@ async function traduzir(req, env) {
 
 /* ---------- família: o nome e o gatinho de quem aceitou cada convite. Não guarda mais nada, nem o que a pessoa assiste ----------
    O dono manda POST /<senha>/familia com {"ids": [convites]} e recebe {"g": {convite: [pessoas]}}; com {"tira": convite}, apaga o convite e quem estava nele.
-   Quem aceitou manda POST /aceite/<convite> com {p: aparelho, n: nome, a: gatinho}, ou {p, sai: 1}. Essa porta não pede a senha da ponte: o convite tem 32 letras sorteadas, viaja trancado com a senha da pessoa e só vale se o dono registrou */
+   Quem aceitou manda POST /aceite/<convite> com {p: aparelho, n: nome, a: gatinho}, ou {p, sai: 1}; com {ve: 1}, recebe só {q: quantas pessoas aceitaram}. Essa porta não pede a senha da ponte: o convite tem 32 letras sorteadas, viaja trancado com a senha da pessoa e só vale se o dono registrou */
 const CONVITE = /^[0-9a-f]{32}$/;
 const json = (d) => new Response(JSON.stringify(d), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 async function ler(req, max) { const t = await req.text(); if (t.length > max) return null; try { return JSON.parse(t) || null; } catch { return null; } }
@@ -84,7 +84,8 @@ async function familia(req, env) {
 async function aceite(req, env, id) {
   if (req.method !== 'POST') return dizer(405, 'Método errado'); if (!env.DB) return dizer(501, 'Sem banco'); const bd = env.DB;
   if (!CONVITE.test(id || '') || !await bd.prepare('SELECT id FROM convites WHERE id = ?').bind(id).first()) return dizer(404, 'Convite não existe');
-  const c = await ler(req, 500); if (!c || typeof c.p !== 'string' || !/^[\w-]{6,40}$/.test(c.p)) return dizer(400, 'Pedido ruim');
+  const c = await ler(req, 500); if (c && c.ve) return json(await bd.prepare('SELECT COUNT(*) AS q FROM pessoas WHERE convite = ?').bind(id).first());
+  if (!c || typeof c.p !== 'string' || !/^[\w-]{6,40}$/.test(c.p)) return dizer(400, 'Pedido ruim');
   if (c.sai) { await bd.prepare('DELETE FROM pessoas WHERE convite = ? AND pessoa = ?').bind(id, c.p).run(); return json({ ok: 1 }); }
   const n = String(c.n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18), a = /^\d{1,2}(\.\d{1,2}){6}$/.test(c.a) ? c.a : '', t = Date.now(); if (!n) return dizer(400, 'Falta o nome');
   const { q } = await bd.prepare('SELECT COUNT(*) AS q FROM pessoas WHERE convite = ? AND pessoa <> ?').bind(id, c.p).first(); if (q >= 30) return dizer(409, 'Convite cheio');
@@ -100,7 +101,7 @@ export default {
     if (!senha) return dizer(200, 'Ponte do Zapeia no ar');
     if (!env.SENHA) return dizer(500, 'Falta a SENHA nas configurações da ponte');
     if (!await igual(decodeURIComponent(senha), env.SENHA)) return dizer(403, 'Senha errada');
-    if (link === 'ok') return dizer(200, 'zapeia-ponte 5');
+    if (link === 'ok') return dizer(200, 'zapeia-ponte 6');
     if (link === 'torbox') return torbox(req, aqui, rota);
     if (link === 'traduzir') return traduzir(req, env);
     if (link === 'familia') return familia(req, env);
