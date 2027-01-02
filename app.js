@@ -385,8 +385,8 @@ function telaBuscar() {
   function noAchado() { var b = quer && Date.now() - quer < 15000 && document.activeElement === campo && campo.readOnly && $(ITEM, caixa); if (b) { quer = 0; focar(b); } }
   if (naTV) campo.addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowDown') return; if (limpo(campo.value).trim() !== ultimoQ) { clearTimeout(t); procurar(); }
-    var um = caixa.firstChild, espera = um && um.classList.contains('odbusca') && !$(ITEM, um) && !veioTudo; if ($(ITEM, caixa) && !espera) return;
-    e.preventDefault(); e.stopPropagation(); quer = Date.now(); setTimeout(noAchado, 4000);
+    var um = caixa.firstChild, espera = um && um.classList.contains('odbusca') && !$(ITEM, um) && !veioTudo; e.preventDefault(); e.stopPropagation(); if ($(ITEM, caixa) && !espera) return focar($(ITEM, caixa));
+    quer = Date.now(); setTimeout(noAchado, 4000);
   });
   function procurarTV(q, l, linguas, caidos, tudo, melhor) {
     var texto = campo.value.trim(), ao = document.createElement('div'), od = document.createElement('div'), antes = melhor < 2, ficha = function (c) { return htmlFicha(c, true); }, todos = /\d/.test(q) ? l : juntar(l, ficha);
