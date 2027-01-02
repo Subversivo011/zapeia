@@ -18,11 +18,7 @@ var Z = window.Zapeia, $ = Z.$, $$ = Z.$$, esc = Z.esc, corpo = Z.corpo, menu = 
 })();
 
 /* ---------- quadro com QR Code ---------- */
-function desenhar(t) {
-  var q = window.qrcode(0, 'M'), n, h = '', y, x; q.addData(t); q.make(); n = q.getModuleCount();
-  for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (q.isDark(y, x)) h += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
-  return '<svg class="qrd" viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" shape-rendering="crispEdges" role="img" aria-label="QR Code"><path fill="#fff" stroke="none" d="M0 0h' + (n + 8) + 'v' + (n + 8) + 'H0z"/><path fill="#000" stroke="none" d="' + h + '"/></svg>';
-}
+var desenhar = Z.desenharQR;
 function fechar(semAviso) { if (!caixa) return; var c = caixa, f = fechado; caixa = null; fechado = null; c.parentNode.removeChild(c); corpo.classList.remove('comqr'); if (c._foco && document.contains(c._foco)) Z.focar(c._foco, true); if (f && !semAviso) f(); }
 /* o = {t: título, p: [passos], u: endereço do QR, cod: código embaixo, b: [[texto, função]], s: o que está esperando, f: ao fechar} */
 function quadro(o) {
@@ -56,9 +52,11 @@ function pedir(o, ped, cb) {
 }
 /* traz do celular a sincronização, a família e as chaves de notas e fichas */
 function trazer(primeira) {
-  return pedir({ t: primeira ? 'Já usa o Fêstiflix no celular?' : 'Ligar com o celular', p: ['Abra o Fêstiflix no celular, entre em Configurações e toque em Ligar uma TV.', 'Digite o código que está embaixo do QR Code.', 'Toque em Enviar para a TV. Seus canais, addons e notas chegam aqui.'].concat(primeira ? [] : ['Se você usa pelo navegador, basta apontar a câmera.']), x: primeira ? 'Agora não' : '' }, { t: 'tudo' }, function (d) {
+  return pedir({ t: primeira ? 'Já usa o Fêstiflix no celular?' : 'Ligar com o celular', p: ['Abra o Fêstiflix no celular, entre em Configurações e toque em Ligar uma TV.', 'Digite o código que está embaixo do QR Code.', 'Toque em Enviar para a TV. Seu perfil, canais, addons e notas chegam aqui.'].concat(primeira ? [] : ['Se você usa pelo navegador, basta apontar a câmera.']), x: primeira ? 'Agora não' : '' }, { t: 'tudo' }, function (d) {
     var k = d.k || {}, n = 0, nomes = [], P = window.Par; Object.keys(P.CHAVES).forEach(function (s) { var v = k[s]; if (!v || !/^[\w-]{6,80}$/.test(v)) return; if (s === 'mdb') Z.guardarChave(v); else Z.anotar('api', s, { id: v }); nomes.push(P.CHAVES[s][0]); n++; }); if (n && window.Cinema) window.Cinema.servicos();
-    var q = Promise.resolve(); if (d.n && d.n[0]) q = Z.entrarNuvem(String(d.n[0]), /^[0-9a-f]{20,40}$/.test(d.n[1] || '') ? d.n[1] : ''); else if (d.f) q = Z.entrarFamilia(String(d.f)); else Z.recado('Chegou: ' + nomes.join(', '), 5000);
+    var q = Promise.resolve(), c = /^[0-9A-Z]{12}$/.test(d.c || ''); if (d.n && d.n[0]) q = Z.entrarNuvem(String(d.n[0]), /^[0-9a-f]{20,40}$/.test(d.n[1] || '') ? d.n[1] : ''); else if (d.f && !c) q = Z.entrarFamilia(String(d.f)); else if (nomes.length) Z.recado('Chegou: ' + nomes.join(', '), 5000);
+    /* o perfil da pessoa vem junto: ela não faz o gatinho de novo na TV */
+    if (c) q = q.then(function () { return Z.usarCodigo(d.c); }).then(function (ok) { return !ok && d.f ? Z.entrarFamilia(String(d.f)) : ''; });
     return q.then(function (e) { if (typeof e === 'string' && e) return { ok: 0, m: e }; Z.ir('inicio'); return 'A TV recebeu tudo.'; });
   });
 }
@@ -110,7 +108,7 @@ var mexeu = 0, voltou = 0, tFoco = 0;
 window.addEventListener('keydown', function (e) { mexeu = Date.now(); if (e.keyCode === 10009 || e.keyCode === 461 || e.key === 'Escape' || e.key === 'Backspace') voltou = mexeu; }, true);
 function acertarFoco() {
   var de = Date.now(), n = 0, volta = de - voltou < 600; clearInterval(tFoco); tFoco = setInterval(function () {
-    if (mexeu > de || ++n > 40) return clearInterval(tFoco); var v = $('.vista.viva'), a = document.activeElement; if (!v || caixa || $('#abertura') || !$('#escolha').hidden || !$('#player').hidden || (window.Cinema && window.Cinema.aberto())) return;
+    if (mexeu > de || ++n > 40) return clearInterval(tFoco); var v = $('.vista.viva'), a = document.activeElement; if (!v || caixa || $('#abertura') || $('#sincro') || !$('#escolha').hidden || !$('#player').hidden || (window.Cinema && window.Cinema.aberto())) return;
     if (a && ehTexto(a)) return; if (menu.contains(a) && n < 2) return; var b = Z.primeiro(v);
     /* o destaque do On demand chega depois das abas */
     if (a && v.contains(a) && !a.closest('.alto,.cabeca') && (volta || !b || !b.closest('.palco') || a.closest('.palco'))) return; if (b && b !== a && (!b.closest('.alto,.cabeca') || ehTexto(b) || n > 12)) Z.focar(b, n < 2);
@@ -119,6 +117,6 @@ function acertarFoco() {
 window.addEventListener('hashchange', acertarFoco); window.addEventListener('popstate', acertarFoco); document.addEventListener('click', function () { setTimeout(acertarFoco, 0); }); acertarFoco();
 window.TV = { trazer: trazer, chave: chave, stremio: stremio, fechar: function () { fechar(true); }, aberto: function () { return !!caixa; } };
 /* primeira vez nesta TV: oferece trazer tudo do celular, uma vez só */
-function convite() { var g = Z.guardado; if (g.viuQR || g.nuvem || g.familia) return; if (!corpo.classList.contains('pronto') || $('#abertura') || $('#boas') || !g.tuto || caixa || !/^#?(inicio)?$/.test(location.hash) || !$('#escolha').hidden) return void setTimeout(convite, 1500); trazer(true).then(function () { g.viuQR = 1; Z.salvar(); /* se a pessoa já foi para outra tela enquanto ele abria, não atrapalha */ if (!/^#?(inicio)?$/.test(location.hash)) fechar(); }); }
+function convite() { var g = Z.guardado; if (g.viuQR || g.nuvem || g.familia) return; if (!corpo.classList.contains('pronto') || $('#abertura') || $('#sincro') || $('#boas') || !g.tuto || caixa || !/^#?(inicio)?$/.test(location.hash) || !$('#escolha').hidden) return void setTimeout(convite, 1500); trazer(true).then(function () { g.viuQR = 1; Z.salvar(); /* se a pessoa já foi para outra tela enquanto ele abria, não atrapalha */ if (!/^#?(inicio)?$/.test(location.hash)) fechar(); }); }
 setTimeout(convite, 1500);
 })();

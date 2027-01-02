@@ -76,7 +76,11 @@ jobs:
       # a tela da TV é feita a partir do index.html: assim, qualquer mudança nele chega na TV sem instalar de novo
       - name: Tela da TV
         run: python3 scripts/pacote_tv.py || echo "A TV segue com a tela anterior."
-      - run: mkdir _site && cp -r index.html app.css visual.css celular.css cinema.css claro.css abertura marcas acervo m3u.js organizador.js nuvem.js stremio.js resolver.js quero.js achalogo.js cinema.js app.js par.js qr.js boasvindas.js boasvindas.css tv.js tv.css sinc.js sinc.css voz.js voz.bin sw.js hls.min.js dash.min.js mpegts.min.js manifest.webmanifest fontes icones bandeiras dados logos brasil.m3u tudo.m3u _site/ && mkdir _site/tv && cp tv/zapeia.wgt tv/festiflix-lg.ipk tv/app.html tv/yt.html _site/tv/
+      # nome, gatinho e favoritos de quem trocou de aparelho, trancados
+      - name: Cadastros
+        run: python3 scripts/cadastros.py || echo "Os cadastros novos entram na próxima."
+      - run: mkdir _site && cp -r index.html app.css visual.css celular.css cinema.css claro.css abertura marcas acervo m3u.js organizador.js nuvem.js stremio.js resolver.js quero.js achalogo.js cinema.js app.js cadastro.js par.js qr.js boasvindas.js boasvindas.css tv.js tv.css sinc.js sinc.css voz.js voz.bin sw.js hls.min.js dash.min.js mpegts.min.js manifest.webmanifest fontes icones bandeiras dados logos brasil.m3u tudo.m3u _site/ && mkdir _site/tv && cp tv/zapeia.wgt tv/festiflix-lg.ipk tv/app.html tv/yt.html _site/tv/
+      - run: mkdir -p _site/dados/cadastros && cp _perfis/*.json _site/dados/cadastros/ 2>/dev/null || true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }

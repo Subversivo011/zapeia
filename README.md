@@ -42,6 +42,14 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 
 Arquivos: `cinema.js`, `cinema.css`, `quero.js` (lista do Letterboxd), `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
 
+## O código de cada pessoa
+
+Cada perfil tem um código de 12 letras e números, em Configurações, *Meu código*, com QR Code. Ele é só daquela pessoa e leva tudo o que ela cadastrou: nome e gatinho, favoritos, conta do Stremio, Letterboxd, addons, chaves de serviços, canais importados, biblioteca, onde parou em cada título e os ajustes do On demand. Ajuste novo, ou serviço novo que se ligue no futuro, entra sozinho: o que não viaja está na lista `FORA_CFG` do `app.js`. A chave da TorBox também fica de fora.
+
+No aparelho novo, a pessoa lê o QR Code ou digita o código em *Já tenho perfil*, e uma tela mostra a porcentagem enquanto tudo chega. Depois disso os aparelhos continuam iguais: o que muda em um vai para os outros, e em cada item vale a mudança mais nova. Quem conecta o Stremio em um aparelho novo também recebe o próprio perfil de volta. A conta do Stremio só é lida.
+
+Por dentro: `cadastro.js` tranca o pacote no aparelho (AES-GCM, com chave tirada do código por PBKDF2) e manda por servidores ntfy públicos, que guardam por 12 horas. `scripts/cadastros.py` roda junto com a atualização do site, recolhe o que chegou e guarda no ramo `cadastros`, que é publicado em `dados/cadastros`. Nos servidores e no repositório só há texto trancado. Sem o código, ninguém abre, nem o dono do site.
+
 ## Importar canais
 
 Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o link de um addon do Stremio que tenha canais de TV. Canal que já existe (mesmo link, mesmo código ou mesmo nome) é pulado. Os importados ficam guardados só no aparelho, não vão para este repositório.
@@ -69,6 +77,7 @@ Na TV o app é mais leve: telas fora de vista não são desenhadas, fileiras e l
 | `voz.js`, `voz.bin` | Detector de fala (Silero VAD 6, licença MIT, reescrito em JavaScript) e o encaixe da legenda nas vozes. Roda no aparelho, num Worker |
 | `boasvindas.js`, `boasvindas.css` | Tutorial que aparece uma vez em cada aparelho: como mexer, instalar no iPhone e no Android e abrir em cada marca de TV. Fica em Configurações, Ajuda |
 | `par.js`, `qr.js` | Ligação entre a TV e o celular por QR Code, trancada com AES-GCM, e o gerador qrcode-generator (MIT) |
+| `cadastro.js`, `scripts/cadastros.py` | O código de cada pessoa: tranca tudo o que é dela no aparelho, leva para os outros e guarda no ramo `cadastros` |
 | `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |
 | `scripts/montar.py`, `scripts/logos.py` | Montam a lista e preparam os logos para o fundo preto |
