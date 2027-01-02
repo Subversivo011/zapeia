@@ -573,7 +573,7 @@ function entrarNuvem(cod, id) {
     .then(function () { var pa = perfilAtual(); guardado.convidado = 1; T.feito(contaTudo()); if (pa && pa.falta && pa.c) { T.vai(36); return puxarTudo(pa.c).then(function (ok) { if (!ok) recado('Oi de novo, ' + pa.n + '. ' + contaTudo() + ' neste navegador', 5000); }); } var np = perfis().l.length; if (np) T.feito(conta(np, 'perfil', 'perfis')); if (pa) T.gato(pa); T.fim(pa ? 'Tudo pronto, ' + pa.n : 'Tudo pronto', '', function () { if (viva !== vistas.perfis) return; if (perfis().at) ir('inicio'); else if (!perfis().l.length) telaPerfis(); }); setTimeout(function () { if (!cobrarPerfil() && perfis().l.length && !perfis().at && viva !== vistas.perfis) ir('perfis'); }, 0); }, function (e) { T.fechar(); if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
 }
 /* ---------- família: um convite para cada pessoa ----------
-   Cada convite é um pacote só de leitura, trancado com uma senha própria. Leva o que o dono escolher para aquela pessoa: canais importados, notas, ponte, TorBox e cada addon. Não leva a chave do GitHub, a conta do Stremio nem o que alguém assistiu, e quem entra não consegue mudar nada do dono.
+   Cada convite é um pacote só de leitura, trancado com uma senha própria. Leva o que o dono escolher para aquela pessoa: canais importados, notas, ponte, TorBox, selos da Fê e cada addon. Não leva a chave do GitHub, a conta do Stremio nem o que alguém assistiu, e quem entra não consegue mudar nada do dono.
    Os convites ficam na coleção `fam`, que viaja entre os aparelhos do dono: {gist: {n: nome, id: {s: senha, m: como foi digitada, k: convite na ponte, o: o que vai junto, ap: aparelho que envia, d: quando}}}.
    guardado.familia: dono = {dono, env: {gist: {h, em, erro}}, gente: {convite: [quem aceitou]}, avisei} | quem entrou = {id, s, h, em, pn: nome no convite, av: [ponte, convite], avs: o que já contou ao dono} */
 var tFamilia = 0, indoFamilia = null, indoGente = null, famT = { t: 'lista' }, ERROS_FAM = { codigo: 'Essa senha não abriu. Confira com quem te mandou.', senha: 'A senha do convite mudou. Peça a nova para continuar recebendo as novidades.', sumiu: 'Quem compartilhou parou de compartilhar. O que já veio continua aqui.' };
@@ -614,7 +614,7 @@ function divideTorbox(o) { return !!(o.tb !== 0 && o.p !== 0 && minhaPonte() && 
 function pacoteFamilia(c) {
   var S = cinemaGuardado(), o = c.o, p = minhaPonte(), d = { v: 1, c: o.c === 0 ? [] : meus.filter(function (x) { return !x.fm; }).map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { if (k[0] !== '_' && k !== 'q' && k !== 'd') y[k] = x[k]; }); return y; }), p: o.p === 0 ? null : p, nk: o.nk === 0 || guardado.mdbF ? '' : guardado.mdb || '',
     ad: addonsDaCasa().filter(function (a) { return vaiJunto(o, a); }).map(function (a) { return { u: a.u, n: a.n }; }), sv: S.semServ || {}, vc: S.verCat || {} };
-  if (divideTorbox(o)) d.tb = colecao('api').l.torbox.id; if (c.n) d.pn = c.n; if (p && p.u) d.av = [p.u, c.k]; return d;
+  if (divideTorbox(o)) d.tb = colecao('api').l.torbox.id; if (o.fe === 0) d.fe = 0; if (c.n) d.pn = c.n; if (p && p.u) d.av = [p.u, c.k]; return d;
 }
 /* qualquer mudança nos canais ou nos addons vai sozinha, alguns segundos depois */
 function familiaMudou() {
@@ -675,6 +675,7 @@ function receberFamilia(d) {
   /* mesmo conteúdo: nada a fazer, a não ser que o navegador tenha apagado os canais daqui */ if (h === f.h && (!(d.c || []).length || meus.some(function (c) { return c.fm; }))) { salvar(); return pintarFamilia(); } f.h = h;
   var meusMesmo = meus.filter(function (c) { return !c.fm; }), tem = {}; meusMesmo.forEach(function (c) { tem[c.i] = 1; });
   meus = meusMesmo.concat((d.c || []).filter(function (c) { return c && c.i && c.n && Array.isArray(c.u) && Array.isArray(c.g) && !tem[c.i]; }).map(function (c) { c.fm = 1; return c; })); guardado.org = 1;
+  if (d.fe === 0) guardado.semFeF = 1; else delete guardado.semFeF; pintarSelos();
   if (!guardado.mdb || guardado.mdbF) { guardado.mdb = String(d.nk || ''); guardado.mdbF = 1; } if (!guardado.ponte || guardado.ponteF) { guardado.ponte = d.p || null; guardado.senhaPonte = d.p ? d.p.s : undefined; guardado.ponteF = 1; }
   if ((guardado.tbFam || '') !== String(d.tb || '')) { if (d.tb) guardado.tbFam = String(d.tb); else delete guardado.tbFam; if (window.Cinema) window.Cinema.servicos(); }
   try { localStorage.setItem('zapeia-familia', JSON.stringify({ ad: d.ad || [], sv: d.sv || {}, vc: d.vc || {}, q: h })); } catch (e) {}
@@ -695,7 +696,7 @@ function buscarFamilia() {
   return indoFamilia;
 }
 function sairFamilia(dizer) {
-  avisarDono(true); delete guardado.familia; delete guardado.tbFam; if (guardado.mdbF) { delete guardado.mdb; delete guardado.mdbF; } if (guardado.ponteF) { guardado.ponte = null; delete guardado.ponteF; delete guardado.senhaPonte; } meus = meus.filter(function (c) { return !c.fm; });
+  avisarDono(true); delete guardado.familia; delete guardado.tbFam; delete guardado.semFeF; pintarSelos(); if (guardado.mdbF) { delete guardado.mdb; delete guardado.mdbF; } if (guardado.ponteF) { guardado.ponte = null; delete guardado.ponteF; delete guardado.senhaPonte; } meus = meus.filter(function (c) { return !c.fm; });
   try { localStorage.setItem('zapeia-familia', JSON.stringify({ ad: [], sv: {}, vc: {}, q: 'saiu' + Date.now() })); } catch (e) {} salvar(); trocarMeus(); if (window.Cinema) window.Cinema.familia(); pintarFamilia(); recado(dizer || 'Você saiu. O Fêstiflix voltou ao básico', 5000);
 }
 function folhaSenha(titulo, botao, cb) {
@@ -714,6 +715,7 @@ function opcoesFam(o) {
   function linha(k, nome, sub, sim, para) { return '<button class="linhac" role="switch" aria-checked="' + !!sim + '" data-imp="famopt" data-k="' + k + '"' + (para ? ' disabled' : '') + '><span><b>' + esc(nome) + '</b><small>' + esc(sub) + '</small></span><u class="chavef"></u></button>'; }
   l.push(linha('c', 'Meus canais importados', n ? conta(n, 'canal', 'canais') + '. Os canais abertos todo mundo já tem' : 'Nenhum por enquanto. Os que você importar vão sozinhos', o.c !== 0));
   if (guardado.mdb && !guardado.mdbF) l.push(linha('nk', 'Notas dos filmes', 'IMDb, Rotten Tomatoes e Letterboxd, com a sua chave do MDBList', o.nk !== 0));
+  l.push(linha('fe', 'Selos da Fê', o.fe === 0 ? 'A pessoa não vê nada da Fê no app' : 'O que a Fê achou de cada filme e o Fê recomenda', o.fe !== 0));
   if (p) l.push(linha('p', 'Minha ponte', 'Abre canais que o navegador bloqueia e faz a TorBox tocar', o.p !== 0));
   if (colecao('api').l.torbox) l.push(linha('tb', 'Minha TorBox', !p || o.p === 0 ? 'Só funciona com a ponte ligada' : 'Toca pela sua conta, com a sua chave', divideTorbox(o), !p || o.p === 0));
   var ad = addonsDaCasa(); return '<div class="grupoc">' + l.join('') + '</div>' + (divideTorbox(o) ? '<p class="obsf">As regras da TorBox só deixam dividir a conta com autorização deles, e a conta pode ser suspensa.</p>' : '') +
@@ -814,7 +816,8 @@ function pintarTema(t) {
 function aparenciaDe(x) { return (x ? x.m : guardado.tema) === 'claro' ? 'claro' : 'escuro'; }
 function escolherTema(t) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0]; if (x) { x.m = t; x.z = Date.now(); gravarPerfis(p); mexeuPerfil(); } else { guardado.tema = t; salvar(); } pintarTema(t); $$('[data-aparencia]', vistas.config).forEach(function (b) { b.setAttribute('aria-checked', b.dataset.aparencia === t); }); }
 /* selos da Fê nos filmes e o Fê recomenda: ligados até a pessoa desligar. Cada perfil guarda a sua escolha, como o claro e escuro */
-function selosFe() { var x = perfilAtual() || guardado; return x.sf !== 0; }
+/* quem entrou por um convite sem os selos da Fê não vê nada deles, nem o botão que os liga */
+function selosFe() { if (guardado.semFeF) return false; var x = perfilAtual() || guardado; return x.sf !== 0; }
 function pintarSelos() { document.documentElement.classList.toggle('semfe', !selosFe()); }
 function trocarSelos(b) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0], o = x || guardado; if (o.sf === 0) delete o.sf; else o.sf = 0; if (x) gravarPerfis(p); else salvar(); pintarSelos(); b.setAttribute('aria-checked', selosFe()); }
 var travado = false, destinoP = '', editandoP = false, fazendoP = null, abaG = 0;
@@ -1364,7 +1367,7 @@ function parteC(k, e) {
   var c = e.c, n = e.n, h = '';
   if (k === 'filmes') h = grupoC('De onde vêm os vídeos', [linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', c.conta ? 'Conta do Stremio conectada' : 'Conecte o Stremio ou adicione addons', e.ad ? ['sim', num2(e.ad)] : ['nao', 'Nenhum']), linhaConf('data-vai="cinema/servicos"', 'chave', 'TorBox e outros serviços', e.sv.length ? e.sv.join(', ') : 'Torrents, notas, trailers e sinopses', e.sv.length ? ['sim', num2(e.sv.length)] : ['nao', 'Nenhum'])]) +
     grupoC('Lista para ver', [linhaConf('data-vai="cinema/letterboxd"', 'marcador', 'Letterboxd', c.lbx ? '@' + c.lbx : 'Traga a sua Watchlist', c.lbx ? ['sim', 'Ligado'] : ['nao', 'Conectar']), linhaConf('data-vai="cinema/filmow"', 'marcador', 'Filmow', c.fwx ? '@' + c.fwx : 'Traga a sua lista Quero ver', c.fwx ? ['sim', 'Ligado'] : ['nao', 'Conectar'])]) +
-    grupoC('Nas capas e nas fichas', ['<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme e o Fê recomenda</small></span><u class="chavef"></u></button>']);
+    (guardado.semFeF ? '' : grupoC('Nas capas e nas fichas', ['<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme e o Fê recomenda</small></span><u class="chavef"></u></button>']));
   else if (k === 'canais') h = grupoC('', [linhaConf('data-vai="importar"', 'baixar', 'Importar canais', 'Lista M3U, links ou addon do Stremio'), linhaConf('data-vai="importar/meus"', 'canais', 'Meus canais', meus.length ? 'Mude nome, categoria ou apague' : 'Aparecem aqui depois de importar', meus.length ? ['sim', num2(meus.length)] : ['nao', 'Nenhum'])]);
   else if (k === 'pessoas') h = grupoC('', [linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', e.pa ? 'Você está no perfil ' + e.pa.n : 'Favoritos e Lista para ver separados para cada um', e.ps ? ['sim', num2(e.ps)] : ['nao', 'Criar'], e.pa && e.pa.a), linhaFam()]);
   else if (k === 'aparelhos') h = (naTV ? grupoC('', [linhaConf('data-faz="doCelular"', 'celular', 'Ligar com o celular', 'Traz seu perfil, canais, addons e notas por QR Code')]) : grupoC('Na TV', [linhaConf('data-faz="tutoTV"', 'tv', 'Instalar na TV', 'Passo a passo para cada marca'), linhaConf('data-vai="ligar"', 'celular', 'Ligar uma TV', 'Manda seu perfil, canais, addons e notas com o código que aparece nela')])) +
