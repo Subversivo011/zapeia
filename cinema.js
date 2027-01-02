@@ -327,6 +327,8 @@ function pagina(nome, fazer) {
 function abrir(caminho) {
   if (!vista) { vista = Z.criarVista('cinema'); vista.classList.add('cine'); vista.addEventListener('error', capaQuebrada, true); }
   var p = String(caminho || '').split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), nome = p[0] || 'inicio', chave = ['inicio', 'buscar', 'addons', 'biblioteca'].indexOf(nome) >= 0 ? nome : nome === 'streaming' ? 'streaming/' + p[1] : p.join('/');
+  /* com a Fê desligada em Configurações, um link antigo para o Fê recomenda cai no início do On demand */
+  if (nome === 'fe' && document.documentElement.classList.contains('semfe')) { Z.enderecar('#cinema'); nome = chave = 'inicio'; }
   if (nome === 'configurar' && !cfgAlvo) { Z.enderecar('#cinema/addons'); nome = chave = 'addons'; } if (chave !== 'configurar' && paginas.configurar) { vista.removeChild(paginas.configurar); delete paginas.configurar; if (aqui === 'configurar') aqui = ''; }
   if (nome !== 'tocar' && F.aberto) fecharFilme(); if (nome === 'tocar') { if (!F.aberto) Z.enderecar('#cinema'); else return; nome = chave = 'inicio'; }
   if (aqui && paginas[aqui]) { paginas[aqui]._topo = vista.scrollTop; paginas[aqui]._foco = vista.contains(document.activeElement) ? document.activeElement : paginas[aqui]._foco; }

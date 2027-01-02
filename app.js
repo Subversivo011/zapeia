@@ -597,7 +597,7 @@ function pintarTema(t) {
 }
 function aparenciaDe(x) { return (x ? x.m : guardado.tema) === 'claro' ? 'claro' : 'escuro'; }
 function escolherTema(t) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0]; if (x) { x.m = t; gravarPerfis(p); } else { guardado.tema = t; salvar(); } pintarTema(t); $$('[data-aparencia]', vistas.config).forEach(function (b) { b.setAttribute('aria-checked', b.dataset.aparencia === t); }); }
-/* selos da Fê nos filmes: ligados até a pessoa desligar. Cada perfil guarda a sua escolha, como o claro e escuro */
+/* selos da Fê nos filmes e o Fê recomenda: ligados até a pessoa desligar. Cada perfil guarda a sua escolha, como o claro e escuro */
 function selosFe() { var x = perfilAtual() || guardado; return x.sf !== 0; }
 function pintarSelos() { document.documentElement.classList.toggle('semfe', !selosFe()); }
 function trocarSelos(b) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0], o = x || guardado; if (o.sf === 0) delete o.sf; else o.sf = 0; if (x) gravarPerfis(p); else salvar(); pintarSelos(); b.setAttribute('aria-checked', selosFe()); }
@@ -809,7 +809,7 @@ function telaConfig() {
     '<h2>Canais ao vivo</h2><div class="grupoc">' + linhaConf('data-vai="importar"', 'baixar', 'Importar canais', 'Lista M3U, links ou addon do Stremio') + linhaConf('data-vai="importar/meus"', 'canais', 'Meus canais', meus.length ? conta(meus.length, 'canal importado', 'canais importados') + '. Mude nome, categoria ou apague' : 'Nenhum canal importado ainda') + linhaConf('data-vai="importar/nuvem"', 'aparelhos', 'Sincronizar canais e addons', n ? erroNuvem ? 'A última sincronização falhou' : 'Ligado. Sincronizado ' + hora(n.em) : 'Os mesmos no celular, na TV e no computador') + '</div>' +
     '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
     '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) +
-    '<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme</small></span><u class="chavef"></u></button></div>' +
+    '<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme e o Fê recomenda</small></span><u class="chavef"></u></button></div>' +
     '<h2>Fêstiflix</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
   linhaLigar(v); pintarGatos(v);
 }
