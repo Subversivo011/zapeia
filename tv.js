@@ -118,6 +118,6 @@ function acertarFoco() {
 window.addEventListener('hashchange', acertarFoco); window.addEventListener('popstate', acertarFoco); document.addEventListener('click', function () { setTimeout(acertarFoco, 0); }); acertarFoco();
 window.TV = { trazer: trazer, chave: chave, stremio: stremio, fechar: function () { fechar(true); }, aberto: function () { return !!caixa; } };
 /* primeira vez nesta TV: oferece trazer tudo do celular, uma vez só */
-function convite() { var g = Z.guardado; if (g.viuQR || g.nuvem || g.familia) return; if (!corpo.classList.contains('pronto') || $('#abertura') || caixa || !/^#?(inicio)?$/.test(location.hash) || !$('#escolha').hidden) return void setTimeout(convite, 1500); trazer(true).then(function () { g.viuQR = 1; Z.salvar(); /* se a pessoa já foi para outra tela enquanto ele abria, não atrapalha */ if (!/^#?(inicio)?$/.test(location.hash)) fechar(); }); }
+function convite() { var g = Z.guardado; if (g.viuQR || g.nuvem || g.familia) return; if (!corpo.classList.contains('pronto') || $('#abertura') || $('#boas') || !g.tuto || caixa || !/^#?(inicio)?$/.test(location.hash) || !$('#escolha').hidden) return void setTimeout(convite, 1500); trazer(true).then(function () { g.viuQR = 1; Z.salvar(); /* se a pessoa já foi para outra tela enquanto ele abria, não atrapalha */ if (!/^#?(inicio)?$/.test(location.hash)) fechar(); }); }
 setTimeout(convite, 1500);
 })();

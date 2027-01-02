@@ -41,6 +41,7 @@ Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o 
 | `tv.js`, `tv.css`, `tv/` | O que só existe na TV: menu lateral, letras maiores, foco do controle, QR Code e o pacote da Samsung |
 | `sinc.js`, `sinc.css` | Painel de sincronizar a legenda: arrastar, passo fino, marcar a fala e o encaixe sozinho |
 | `voz.js`, `voz.bin` | Detector de fala (Silero VAD 6, licença MIT, reescrito em JavaScript) e o encaixe da legenda nas vozes. Roda no aparelho, num Worker |
+| `boasvindas.js`, `boasvindas.css` | Tutorial que aparece uma vez em cada aparelho: como mexer, instalar no iPhone e no Android e abrir em cada marca de TV. Fica em Configurações, Ajuda |
 | `par.js`, `qr.js` | Ligação entre a TV e o celular por QR Code, trancada com AES-GCM, e o gerador qrcode-generator (MIT) |
 | `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |

@@ -24,6 +24,8 @@ function limpo(s) { s = String(s).toLowerCase(); return s.normalize ? s.normaliz
 function conta(n, um, varios) { return n.toLocaleString('pt-BR') + ' ' + (n === 1 ? um : varios); }
 
 /* toda entrada no app começa pela abertura. Quando é o próprio app que recarrega, ela não repete */
+/* o Android avisa quando dá para instalar. O aviso só serve guardado, para o botão do tutorial usar depois */
+var avisoInstalar = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); avisoInstalar = e; });
 var faltaAbrir = true, cortina = null; try { faltaAbrir = !sessionStorage.getItem('zapeia-dentro'); sessionStorage.removeItem('zapeia-dentro'); } catch (e) {}
 function recarregar() { try { sessionStorage.setItem('zapeia-dentro', '1'); } catch (e) {} location.reload(); }
 /* ---------- o que fica guardado neste aparelho ---------- */
@@ -221,6 +223,7 @@ var DESENHOS = {
   engrenagem: '<path d="M10.10 5.16L10.27 2.66L13.73 2.66L13.90 5.16L15.50 5.82L17.38 4.17L19.83 6.62L18.18 8.50L18.84 10.10L21.34 10.27L21.34 13.73L18.84 13.90L18.18 15.50L19.83 17.38L17.38 19.83L15.50 18.18L13.90 18.84L13.73 21.34L10.27 21.34L10.10 18.84L8.50 18.18L6.62 19.83L4.17 17.38L5.82 15.50L5.16 13.90L2.66 13.73L2.66 10.27L5.16 10.10L5.82 8.50L4.17 6.62L6.62 4.17L8.50 5.82z"/><circle cx="12" cy="12" r="3"/>',
   surpresa: '<path d="M4 7h3.500l9 10H20M4 17h3.500l2.600-2.900M13.600 10l2.900-3H20M17.600 4.600 20 7l-2.400 2.400M17.600 14.600 20 17l-2.400 2.400"/>', estrela: '<path d="m12 4.300 2.400 5 5.400.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z"/>', globo: '<circle cx="12" cy="12" r="8.200"/><path d="M3.800 12h16.400M12 3.800c2.500 2.300 3.700 5 3.700 8.200s-1.200 5.900-3.700 8.200c-2.500-2.300-3.700-5-3.700-8.200s1.200-5.900 3.700-8.200z"/>',
   dado: '<rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M8.500 8.500v.01M15.500 8.500v.01M12 12v.01M8.500 15.500v.01M15.500 15.500v.01" stroke-width="2.600"/>', proibido: '<circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/>',
+  ajuda: '<circle cx="12" cy="12" r="8.200"/><path d="M9.600 9.700a2.450 2.450 0 1 1 3.600 2.200c-.8.450-1.200 1-1.200 1.900M12 16.400v.1"/>',
   baixar: '<path d="M12 4v10M8 10.500l4 4 4-4M4.500 15.500V20h15v-4.500"/>', canais: '<path d="M4 6.500h3M10 6.500h10M4 12h3M10 12h10M4 17.500h3M10 17.500h10"/>', aparelhos: '<path d="M3.500 5.500h12v8.500h-12zM7 17.500h4M17 9.500h4v10h-5.500v-5"/>', pecas: '<path d="M4.500 8h4a2.200 2.200 0 1 1 4 0h4v4a2.200 2.200 0 1 1 0 4v4h-12z"/>', pessoa: '<circle cx="12" cy="8.200" r="3.700"/><path d="M4.800 20c.6-4 3.400-6 7.200-6s6.600 2 7.200 6"/>', pessoas: '<circle cx="9" cy="8.500" r="3.300"/><path d="M2.800 19.500c.5-3.600 2.900-5.400 6.200-5.400s5.700 1.800 6.200 5.400M15.500 5.600a3.200 3.200 0 0 1 0 6M17.600 14.400c2 .7 3.200 2.300 3.600 5.100"/>', gira: '<path d="M19 12a7 7 0 1 1-2.100-5M19 4v4h-4"/>'
 };
 function risco(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + DESENHOS[k] + '</svg>'; }
@@ -647,7 +650,7 @@ function tocarAbertura(vai, fim, inicio) {
   function acabar() {
     if (acabou) return; acabou = true; clearTimeout(trava); window.removeEventListener('keydown', tecla, true); cortina = null; if (vai) { vai(); vai = null; } esvaziar(); if (cx.parentNode) cx.parentNode.removeChild(cx);
     setTimeout(function () { try { if (c) c.close(); } catch (e) {} }, 1800); if (fim) fim();
-    if (naTV && viva && !viva.contains(document.activeElement)) { var b = viva === vistas.inicio && $('.vitrine .ativa') || visiveis(viva)[0]; if (b) focar(b); } if (versaoNova && podeRecarregar()) recarregar();
+    if (naTV && viva && !$('#boas') && !viva.contains(document.activeElement)) { var b = viva === vistas.inicio && $('.vitrine .ativa') || visiveis(viva)[0]; if (b) focar(b); } if (versaoNova && podeRecarregar()) recarregar();
   }
   /* pular: some devagar, mas só depois que houver app para mostrar */
   function pular() { if (Date.now() - desde > 900) pulou = true; if (pulou && !t0) acabar(); }
@@ -810,6 +813,7 @@ function telaConfig() {
     '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
     '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) +
     '<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme e o Fê recomenda</small></span><u class="chavef"></u></button></div>' +
+    '<h2>Ajuda</h2><div class="grupoc">' + linhaConf('data-faz="tutorial"', 'ajuda', 'Como usar', 'Um passeio rápido pelo Fêstiflix') + (!naTV && !noApp && ('ontouchstart' in window || 'onbeforeinstallprompt' in window) ? linhaConf('data-faz="tutoInstalar"', 'baixar', 'Instalar neste aparelho', 'Abre em tela cheia, com ícone próprio') : '') + (naTV ? '' : linhaConf('data-faz="tutoTV"', 'canais', 'Colocar na TV', 'Passo a passo para cada marca')) + '</div>' +
     '<h2>Fêstiflix</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
   linhaLigar(v); pintarGatos(v);
 }
@@ -1455,7 +1459,8 @@ var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: des
   anterior: function () { zapear(-1); }, proximo: function () { zapear(1); }, denovo: function () { delete guardado.sabe[atual.i]; sintonizar(atual, contexto); }, mudo: function () { volume(guardado.vol || 1, !guardado.mudo); },
   favoritar: function () { favoritar(atual.i); }, semdica: function () { guardado.semDica = 1; salvar(); var e = $('.dica'); if (e) e.parentNode.removeChild(e); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
-  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
+  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
+function verTuto(so) { tutorial(so).catch(function () { recado('Não carregou. Confira a internet'); }); }
 function abrirDoMini() { player._veio = true; modo('cheio'); enderecar('#ver/' + encodeURIComponent(atual.i), true); }
 var segurou = false;
 document.addEventListener('click', function (e) {
@@ -2220,10 +2225,17 @@ function atualizar() {
 /* o que o On demand usa daqui */
 window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, trocarAddon: trocarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
-Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro });
+Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro, vistaViva: function () { return viva; }, instalador: function (usou) { var e = avisoInstalar; if (usou) avisoInstalar = null; return e; } });
 if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); pintarSelos(); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
+/* ---------- boas-vindas: o tutorial aparece uma vez em cada aparelho, antes de senha e perfil, porque no iPhone o ícone da Tela de Início começa do zero ---------- */
+function folhaBoas() { return new Promise(function (ok, erro) { var l = $('link[href="boasvindas.css"]'); if (l) return ok(); l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'boasvindas.css'; l.onload = ok; l.onerror = function () { l.parentNode.removeChild(l); erro(); }; document.head.appendChild(l); }); }
+function trazerBoas() { return Promise.all([biblioteca('boasvindas.js'), folhaBoas()]); }
+function canaisDoTuto() { var bons = ['TVGloboSaoPaulo.br', 'SBTNacional.br', 'Record.br', 'Band.br', 'TVCultura.br', 'TVBrasil.br', 'RedeTV.br', 'TVGazeta.br', 'CNNBrasil.br', 'JovemPanNews.br'].map(function (i) { return porId[i]; }).filter(function (c) { return c && c.l; }); return bons.concat(brasil.filter(function (c) { return c.l && bons.indexOf(c) < 0; }).slice(0, 10)).slice(0, 10); }
+function tutorial(so) { return trazerBoas().then(function () { window.Boas.abrir({ canais: canaisDoTuto(), so: so, fim: function () { if (!guardado.tuto) { guardado.tuto = 1; salvar(); } } }); }); }
+function boasVindas() { if (!guardado.tuto && !/^(ver|entrar|tv|ligar)\b/.test(location.hash.slice(1))) tutorial().catch(function () {}); }
+if (!guardado.tuto) trazerBoas().catch(function () {});
 function portaDe() {
   var h = location.hash.slice(1), p = perfis(), ja = '', direto = /^(ver|entrar|tv|ligar)\b/.test(h); try { ja = sessionStorage.getItem('zapeia-p') || ''; } catch (e) {}
   if ((/[?&]familia\b/.test(location.search) || h === 'familia') && !guardado.familia) return 'familia';
@@ -2240,7 +2252,7 @@ var saiuEm = 0; document.addEventListener('visibilitychange', function () { if (
 if (/[?&]familia\b/.test(location.search)) { var lm = $('link[rel=manifest]'); if (lm) lm.href = 'icones/familia.webmanifest'; }
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500)]).then(function (r) { return new Promise(function (ok, erro) { if (cortina) cortina.espera = false; quandoDer(function () { try { montarApp(r); ok(); } catch (e) { erro(e); } }); }); }).catch(function (e) { if (window.console) console.error(e); if (cortina) cortina.espera = false; quandoDer(semLista); });
 function montarApp(r) {
-  base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); porta(); rota(); corpo.classList.add('pronto');
+  base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); porta(); rota(); corpo.classList.add('pronto'); boasVindas();
   if (naTV) focar(primeiro(viva));
   if (guardado.familia) setTimeout(function () { if (guardado.familia.dono) enviarFamilia(); else buscarFamilia(); }, 4000);
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();
