@@ -2142,7 +2142,8 @@ window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paise
 function portaDe() {
   var h = location.hash.slice(1), p = perfis(), ja = '', direto = /^(ver|entrar|tv)\b/.test(h); try { ja = sessionStorage.getItem('zapeia-p') || ''; } catch (e) {}
   if ((/[?&]familia\b/.test(location.search) || h === 'familia') && !guardado.familia) return 'familia';
-  return !direto && (p.l.length > 1 ? ja !== p.at : !p.l.length && !guardado.pediuP && (guardado.familia || guardado.nuvem || guardado.org)) ? 'perfis' : '';
+  /* com perfil, pergunta a cada entrada; o toque também libera o som da abertura */
+  return !direto && (p.l.length ? faltaAbrir || (p.l.length > 1 && ja !== p.at) : !p.l.length && !guardado.pediuP && (guardado.familia || guardado.nuvem || guardado.org)) ? 'perfis' : '';
 }
 function porta() {
   var h = location.hash.slice(1), d = portaDe(); if (d === 'familia') return enderecar('#familia'); if (h === 'familia') { enderecar('#inicio'); h = 'inicio'; }
@@ -2150,7 +2151,7 @@ function porta() {
 }
 if (!portaDe()) tocarAbertura(null, null, true); else if ($('#abertura')) $('#abertura').parentNode.removeChild($('#abertura'));
 /* voltar depois de meia hora fora também é entrar */
-var saiuEm = 0; document.addEventListener('visibilitychange', function () { if (document.hidden) { saiuEm = Date.now(); return; } if (saiuEm && Date.now() - saiuEm > 18e5 && corpo.classList.contains('pronto') && player.hidden && !tv && !(window.Cinema && window.Cinema.aberto()) && viva !== vistas.perfis && viva !== vistas.familia) { faltaAbrir = true; if (tocarAbertura(null, null, true)) cortina.espera = false; } });
+var saiuEm = 0; document.addEventListener('visibilitychange', function () { if (document.hidden) { saiuEm = Date.now(); return; } if (saiuEm && Date.now() - saiuEm > 18e5 && corpo.classList.contains('pronto') && player.hidden && !tv && !(window.Cinema && window.Cinema.aberto()) && viva !== vistas.perfis && viva !== vistas.familia) { faltaAbrir = true; if (perfis().l.length) { destinoP = decodeURIComponent(location.hash.slice(1)) || 'inicio'; return ir('perfis'); } if (tocarAbertura(null, null, true)) cortina.espera = false; } });
 if (/[?&]familia\b/.test(location.search)) { var lm = $('link[rel=manifest]'); if (lm) lm.href = 'icones/familia.webmanifest'; }
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500)]).then(function (r) { return new Promise(function (ok, erro) { if (cortina) cortina.espera = false; quandoDer(function () { try { montarApp(r); ok(); } catch (e) { erro(e); } }); }); }).catch(function (e) { if (window.console) console.error(e); if (cortina) cortina.espera = false; quandoDer(semLista); });
 function montarApp(r) {

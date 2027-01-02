@@ -49,8 +49,11 @@ jobs:
           pip install -q aiohttp pillow cairosvg numpy scipy
           python3 scripts/montar.py || echo "Falhou hoje. O site segue com a lista anterior."
           python3 scripts/indice_logos.py || echo "A busca de logos segue com o acervo anterior."
+          python3 scripts/livres.py || echo "Os filmes gratis seguem com a lista anterior."
       - name: Acervo de logos por nome
         run: '[ -f dados/logos.json ] || python3 scripts/indice_logos.py || true'
+      - name: Filmes gratis
+        run: '[ -f dados/livres.json ] || cp acervo/livres.json dados/livres.json'
       - name: Programação e números do Modo TV
         run: |
           if [ "${{ github.event.schedule }}" = "17 2,14,20 * * *" ]; then pip install -q aiohttp; T=--testar; fi
