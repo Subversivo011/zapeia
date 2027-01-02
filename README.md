@@ -14,6 +14,8 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 
 - **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Fêstiflix mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
 - **Destaque**: o topo do On demand mostra lançamentos dos últimos 9 meses que são os mais procurados no Brasil e estão em algum streaming daqui. `scripts/destaques.py` refaz a lista uma vez por dia com dados do JustWatch. Streaming oculto em Editar não entra.
+- **Top 10**: o de cada streaming é o do Brasil. Na Netflix, o oficial que ela publica toda semana; nos outros, os mais procurados daqui. Serviço que não existe no Brasil, como Shudder e Hulu, mostra o dos EUA, e o título da fileira diz de onde é. Também sai de `scripts/destaques.py`.
+- **Sinopses em português do Brasil**: vêm do TMDB, para quem tem a chave, ou de `dados/sinopses`, que o mesmo robô preenche. O que faltar é traduzido na hora pela ponte da pessoa (ou por um tradutor público, com limite diário) e fica guardado no aparelho.
 - **Configurar addon**: quem avisa que é configurável (`configurable` ou `configurationRequired` no manifesto) ganha uma engrenagem na lista. Ela abre a página do addon dentro do Fêstiflix, e o link que a página gera entra no lugar do antigo em todos os perfis e aparelhos. Addon da conta do Stremio é trocado só aqui; a conta não muda.
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
 - **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.

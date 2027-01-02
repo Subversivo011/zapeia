@@ -562,6 +562,7 @@
 .dia .confa ol{color:var(--k133)}
 .dia .quadroc{border:0;background:var(--k51);box-shadow:0 0 0 1px var(--k60)}
 .dia .foracfg{color:var(--apoio)}
+.dia .cine .sinopse.semtexto{color:var(--apoio)}
 .dia .botao.forte{color:#fff!important}
 @media(min-width:761px){.dia #menu{background:#fff;box-shadow:1px 0 0 rgba(88,36,190,.12)}.dia .semmenu #menu{box-shadow:none}}
 .dia .agora .quadrov,.dia .destaque,.dia .faixa .fundof{overflow:hidden;border-radius:0 0 28px 28px}

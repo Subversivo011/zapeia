@@ -418,7 +418,7 @@ function telaLivre(pg, ch) {
 var BUSCAS = { nfx: 'https://www.netflix.com/search?q=', amp: 'https://www.primevideo.com/search/?phrase=', gop: 'https://globoplay.globo.com/busca/?q=', atp: 'https://tv.apple.com/br/search?term=', cru: 'https://www.crunchyroll.com/pt-br/search?q=' };
 function pintarOficiais(pg, sv, m, l) {
   var c = $('.oficiais', pg); if (!c) return; var n = nomeBR(l), chaves = [semAcento(l.n), semAcento(n)], h = (sv || []).filter(function (x) { return BUSCAS[x]; }).slice(0, 3).map(function (x) { return '<button class="oficial" data-cine="abrirU" data-u="' + esc(BUSCAS[x] + encodeURIComponent(n)) + '">' + ico('fora') + 'Abrir ' + (/^(nfx)$/.test(x) ? 'na ' : 'no ') + esc(SERVICOS[x][0]) + '</button>'; }).join('');
-  function pinta(g) { c.innerHTML = g + h + '<button class="oficial" data-cine="abrirU" data-u="' + esc('https://www.justwatch.com/br/busca?q=' + encodeURIComponent(n)) + '">' + ico('fora') + 'Ver onde está disponível</button>'; } pinta('');
+  function pinta(g) { c.innerHTML = g + h; c.hidden = !(g + h); } pinta('');
   livres().then(function (lv) { var ano = +String(l.a).slice(0, 4), x = lv.filter(function (y) { return y.tt === l.id || (!y.tt && chaves.indexOf(semAcento(y.n)) >= 0 && y.a && Math.abs(y.a - ano) <= 1); }).sort(function (a, b) { return !a.y - !b.y; })[0]; if (x && c.parentNode) pinta('<button class="oficial gratis" data-cine="ir" data-k="livre/' + esc(x.ch) + '">' + ico(x.y ? 'toca' : 'fora') + (x.y ? 'Assistir grátis aqui' : 'Grátis ' + GRATIS[x.s][5]) + '</button>'); });
 }
 function semAcento(s) { s = String(s || '').toLowerCase(); return (s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s).replace(/[^a-z0-9]+/g, ''); }
@@ -443,7 +443,7 @@ function telaInicio(pg) {
       if (destes.length < 3) { if (tp === 'movie') linhaFe(cx, ''); generos(cx, tp); }
     });
     if (fs.some(function (x) { return !principal(x); })) cx.insertAdjacentHTML('beforeend', '<section class="editcat">' + htmlEditarCat(fs, false) + '</section>'), $('.editcat', cx)._fs = fs;
-    cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço. O Top 10 segue a ordem de procura que o addon informa. Os lançamentos do topo e onde assistir no Brasil são do JustWatch.</p>');
+    cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes em português da Wikidata. Os logos são de cada serviço. O Top 10 da Netflix é o oficial dela no Brasil. O dos outros streamings, os lançamentos do topo e as sinopses são do JustWatch e do TMDB. O que falta em português é traduzido automaticamente.</p>');
     destaque($('.destaque', pg), l);
   });
 }
@@ -488,10 +488,21 @@ function blocoEditar(x, mostra) { return '<button class="bloco' + (SERVICOS[x][4
 /* a lista oficial, se algum addon trouxer, de preferência a do Brasil; senão os dez primeiros do catálogo, que já vem por ordem de procura */
 function top10De(g, tp) {
   var ks = g.ks.filter(function (k) { return k.c.type === tp; }), of = ks.filter(function (k) { return ehTop10(k.c); }), cat = ks.filter(function (k) { return !ehTop10(k.c); })[0], k = of.filter(function (x) { return /bra[sz]il|\bbr\b/i.test(x.c.id + ' ' + x.c.name); })[0] || of[0] || cat;
-  return k && { k: k.k, a: k.a, c: k.c, g: k.g, rk: 1, mais: k !== cat && cat, i: g.ks.indexOf(cat || k) };
+  return k && { k: k.k, a: k.a, c: k.c, g: k.g, rk: 1, mais: k !== cat && cat, i: g.ks.indexOf(cat || k), s: g.s, tp: tp };
+}
+/* o Top 10 do Brasil de cada serviço: scripts/destaques.py refaz todo dia. Serviço que não existe aqui vem com o dos EUA ou, na falta, o do país dele */
+var topsBR = null, diaTops = '', NO_PAIS = { BR: 'no Brasil', US: 'nos EUA', GB: 'no Reino Unido', ES: 'na Espanha', IN: 'na Índia', NL: 'na Holanda', FR: 'na França' };
+function topBR(s, tp) {
+  function ler(u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
+  if (!topsBR || diaTops !== hoje()) { diaTops = hoje(); topsBR = ler('dados/top10.json').catch(function () { return ler('acervo/top10.json'); }).then(function (d) { if (!(Date.now() - Date.parse(d.q) < 20 * 864e5)) throw 0; return d.s || {}; }).catch(function () { topsBR = null; return {}; }); }
+  return topsBR.then(function (d) {
+    var x = d[s], l = x && x[tp] || []; if (l.length < 5) return null;
+    return { p: x.p, l: l.map(function (y) { var m = leve(y, tp); m.pos = y.pos; if (!nomeTm[m.id]) nomeTm[m.id] = m.n; return m; }) };
+  });
 }
 /* os dez: tenta de novo se o addon engasgar, e completa a lista oficial quando ela vem com buracos */
-function pedirDez(k) {
+function pedirDez(k) { return topBR(k.s, k.tp).then(function (r) { return r ? r.l : dezDoAddon(k); }); }
+function dezDoAddon(k) {
   var pede = function (q) { return pedirCatalogo(q, q.g).catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return pedirCatalogo(q, q.g); }); }); };
   return pede(k).then(function (ms) { ms = ms.slice(0, 10); if (ms.length > 9 || !k.mais) return ms; return pede(k.mais).then(function (o) { var tem = {}; ms.forEach(function (m) { guardarMarcas(tem, m); }); o.some(function (m) { if (ms.length > 9) return true; if (!jaTem(tem, m)) { guardarMarcas(tem, m); ms.push(m); } return false; }); return ms; }, function () { return ms; }); });
 }
@@ -527,10 +538,10 @@ function abrirServico(s, g) {
   var p = $('.painels', s), cx = $('.linhast', p), tipos = []; p.setAttribute('style', coresS(g.s).slice(8, -1));
   $('.toposerv', p).innerHTML = '<div class="nomeserv">' + logoS(g.s) + '<button class="vertudo" data-cine="ir" data-k="streaming/' + g.s + '">Ver tudo' + ico('vai') + '</button></div>'; cx.innerHTML = '';
   g.ks.forEach(function (k) { if (tipos.indexOf(k.c.type) < 0) tipos.push(k.c.type); });
-  tipos.forEach(function (tp) { var k = top10De(g, tp), l = document.createElement('section'), alvo = 'streaming/' + g.s + (k.i ? '/' + k.i : ''); l.className = 'linhat'; l.innerHTML = '<h3><button data-cine="ir" data-k="' + alvo + '">Top 10 ' + nomeTipo(tp, true) + ico('vai') + '</button></h3><div class="fileira" aria-busy="true">' + new Array(9).join('<i class="vaga"></i>') + '</div>'; cx.appendChild(l); encherLinha(l, k, alvo); });
+  tipos.forEach(function (tp) { var k = top10De(g, tp), l = document.createElement('section'), alvo = 'streaming/' + g.s + (k.i ? '/' + k.i : ''); l.className = 'linhat'; l.innerHTML = '<h3><button data-cine="ir" data-k="' + alvo + '">Top 10 ' + nomeTipo(tp, true) + '<span class="nopais"></span>' + ico('vai') + '</button></h3><div class="fileira" aria-busy="true">' + new Array(9).join('<i class="vaga"></i>') + '</div>'; cx.appendChild(l); encherLinha(l, k, alvo); topBR(g.s, tp).then(function (r) { if (r && NO_PAIS[r.p]) $('.nopais', l).textContent = ' ' + NO_PAIS[r.p]; }); });
 }
 /* número grande atrás da capa, na ordem do ranking */
-function htmlRank(m, i) { return htmlPoster(m).replace('class="poster', 'class="rk poster').replace('<span class="foto">', '<em aria-hidden="true">' + (i + 1) + '</em><span class="foto">'); }
+function htmlRank(m, i) { return htmlPoster(m).replace('class="poster', 'class="rk poster').replace('<span class="foto">', '<em aria-hidden="true">' + (m.pos || i + 1) + '</em><span class="foto">'); }
 /* página do serviço: o logo toma o cabeçalho inteiro. Largura dividida pela altura de cada logo, para o cabeçalho já nascer do tamanho certo; ícone quadrado é 1 */
 var LARGURA = { nfx: 3.7, hbm: 1.386, dnp: 1.828, amp: 3.18, atp: 2.636, pmp: 1.607, gop: 4.592, cru: 5.827, hlu: 3.036, pcp: 4.018, mbi: 3.263, stz: 4.323, sst: 4.283, shd: 6.165, dpe: 4.966 };
 function telaStreaming(pg, x, qual) {
@@ -560,7 +571,7 @@ function encherGradec(gr, k, g) {
   }
   function mais() {
     var fim = document.createElement('i'); fim.className = 'fim'; gr.appendChild(fim);
-    (k.ks ? pedirJunto(k, e) : pedirCatalogo(k, g, n)).then(function (ms) {
+    (k.ks ? pedirJunto(k, e) : top && !n ? topBR(servicoDe(k.a, k.c), k.c.type).then(function (r) { if (r) salto = false; return r ? r.l : pedirCatalogo(k, g, n); }) : pedirCatalogo(k, g, n)).then(function (ms) {
       if (fim.parentNode) gr.removeChild(fim); if (!document.contains(gr)) return; var novos = ms.filter(function (m) { return tem[m.id] ? false : (tem[m.id] = 1); }); n += ms.length; if (k.ks) salto = e.mais; else if (!novos.length) salto = false; fila = fila.concat(novos);
       if (!n) { gr.innerHTML = ''; gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>Nada aqui agora.</strong></div>'); return; } solta();
     }, function () { if (fim.parentNode) gr.removeChild(fim); if (!n && document.contains(gr)) gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>O addon não respondeu.</strong>Tente de novo daqui a pouco.</div>'); });
@@ -687,21 +698,59 @@ function telaTitulo(pg, t, id) {
     pg.innerHTML = '<div class="fundot">' + (l.f ? '<img src="' + esc(l.f) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '') + '</div><header class="alto claro">' + botaoR('volta', 'volta', 'Voltar') + '</header><div class="fichac"><h1' + (l.l ? ' class="escondido"' : '') + '>' + esc(n) + '</h1>' + (l.l ? '<img class="logotipo" src="' + esc(l.l) + '" alt="' + esc(n) + '" decoding="async" referrerpolicy="no-referrer">' : '') + '<p class="embr"' + (l.l && n !== l.n ? '' : ' hidden') + '>' + esc(n) + '</p><p class="dados">' + dados(l, dur) + '</p><div class="placar" data-id="' + esc(id) + '" data-t="' + esc(t) + '">' + htmlPlacar(id, l.r, t) + '</div><div class="fezona" data-fe="' + esc(id) + '">' + htmlFeGrande(id) + '</div>' +
       '<div class="botoes">' + (vid ? '<button class="botao forte" data-cine="fontes" data-v="' + esc(vid) + '">' + ico('toca') + rot + '</button>' : '') + (tr ? '<button class="botao leve" data-cine="trailer" data-k="' + esc(tr.source) + '">' + ico('trailer') + 'Trailer</button>' : '') + '<button class="botao leve guarda" data-cine="guardar" aria-label="Minha biblioteca" aria-pressed="' + naBiblioteca(id) + '">' + (naBiblioteca(id) ? ico('feito') + '<span>Salvo</span>' : ico('mais') + '<span>Salvar</span>') + '</button>' + (emCurso().some(function (x) { return x.id === id; }) ? '<button class="botao leve tirav" data-cine="tiravisto">' + ico('xis') + 'Tirar de Continuar assistindo</button>' : '') + '</div><div class="oficiais"></div></div>' +
       '<div class="sobre"><section class="sinopsec"><h2>Sinopse</h2><div class="textos"></div></section>' + fatos(m, l, serie, dur) + '</div>' + (serie ? '<div class="epis"></div>' : '');
-    pintarOficiais(pg, l.sv, m, l); sinopse(pg, l.d, '', ''); if (vid && !(vs.length && da && da.q > Date.now())) setTimeout(function () { if (eu === pg._vez && pg.classList.contains('ativa')) pedirFontes(t, vid, da && da.st || m.streams || [], function () {}); }, 500);
-    if (serie) temporada(pg, da ? da.s : vs[0].s);
+    pintarOficiais(pg, l.sv, m, l); if (ehPortugues(l.d)) sinopse(pg, l.d); else sinopse(pg, 'Buscando a sinopse em português.', '', '', true); if (vid && !(vs.length && da && da.q > Date.now())) setTimeout(function () { if (eu === pg._vez && pg.classList.contains('ativa')) pedirFontes(t, vid, da && da.st || m.streams || [], function () {}); }, 500);
+    pg._tv = undefined; if (serie) temporada(pg, da ? da.s : vs[0].s);
     if (Z.corpo.classList.contains('teclado') && !pg.contains(document.activeElement) && pg.classList.contains('ativa')) Z.focar($('.fichac .botao', pg), true);
-    pedirNotas(id, t, true); pg._tm = false; fichaTm(t, id).then(function (d) { if (d && eu === pg._vez) pintarTm(pg, d, l, t, id, !!tr); }, nada);
-    emPortugues([l]).then(function () {
+    pedirNotas(id, t, true); pg._tm = false; var tmJa = fichaTm(t, id).then(function (d) { if (d && eu === pg._vez) pintarTm(pg, d, l, t, id, !!tr); return d; }, function () { return null; }), nomesJa = emPortugues([l]);
+    if (serie) tmJa.then(function (d) { if (eu !== pg._vez) return; pg._tv = d && d.id || 0; episodiosBR(pg); });
+    /* sinopse sempre em português do Brasil: a do TMDB de quem tem a chave, a guardada no site, a do addon se já vier em português, a traduzida e, por último, o resumo da Wikipédia */
+    sinopseGuardada(id).then(function (s) {
+      if (eu !== pg._vez || pg._tm) return; if (s || ehPortugues(l.d)) return sinopse(pg, s || l.d);
+      return tmJa.then(function () { if (eu !== pg._vez || pg._tm) return; return traduzir([l.d]).then(function (r) { if (eu !== pg._vez || pg._tm) return; if (r[0]) return sinopse(pg, r[0], '', l.d);
+        return nomesJa.then(function () { return m._de === 'com.linvo.cinemeta' ? resumoBR(id) : null; }).then(function (w) { if (eu !== pg._vez || pg._tm) return; if (w) sinopse(pg, w.t.length > 700 ? w.t.slice(0, w.t.lastIndexOf('.', 700) + 1 || 700) : w.t, w.u); else sinopse(pg, l.d ? 'A sinopse em português não veio agora. Tente de novo daqui a pouco.' : '', '', l.d, true); }); }); });
+    }).catch(nada);
+    nomesJa.then(function () {
       if (eu !== pg._vez) return; pintarNotas(id); var x = nomeBR(l); if (x !== l.n) pintarOficiais(pg, l.sv, m, l); if (x !== l.n) { $('h1', pg).textContent = x; if (l.l) { $('.embr', pg).textContent = x; $('.embr', pg).hidden = false; } }
-      if (m._de === 'com.linvo.cinemeta') resumoBR(id).then(function (r) { if (r && eu === pg._vez && !pg._tm) sinopse(pg, r.t.length > 700 ? r.t.slice(0, r.t.lastIndexOf('.', 700) + 1 || 700) : r.t, r.u, l.d); });
     });
   }).catch(function () { if (eu === pg._vez) { pg._cheia = false; pg.innerHTML = topo('', true) + '<div class="vazio"><strong>A ficha não abriu.</strong>Confira a internet e tente de novo.<br><button class="botao leve" data-cine="denovo">Tentar de novo</button></div>'; } });
 }
 /* sinopse com letra de leitura; texto comprido abre com um toque */
-function sinopse(pg, texto, fonte, original) {
+function sinopse(pg, texto, fonte, original, aviso) {
   var c = $('.textos', pg); if (!c) return; if (!texto) { $('.sinopsec', pg).hidden = true; return; } $('.sinopsec', pg).hidden = false;
-  c.innerHTML = '<p class="sinopse curta">' + esc(texto) + '</p><div class="depois"><button data-cine="lertudo" hidden>Ler tudo</button>' + (original ? '<button data-cine="original">Ver a sinopse em inglês</button>' : '') + (fonte ? '<a href="' + esc(fonte) + '" target="_blank" rel="noopener">Texto da Wikipédia</a>' : '') + '</div>';
+  c.innerHTML = '<p class="sinopse curta' + (aviso ? ' semtexto' : '') + '">' + esc(texto) + '</p><div class="depois"><button data-cine="lertudo" hidden>Ler tudo</button>' + (original ? '<button data-cine="original">Ver a original</button>' : '') + (fonte ? '<a href="' + esc(fonte) + '" target="_blank" rel="noopener">Texto da Wikipédia</a>' : '') + '</div>';
   pg._textos = [texto, original, fonte]; var p = $('.sinopse', c); if (p.scrollHeight > p.clientHeight + 6) $('[data-cine=lertudo]', c).hidden = false; else p.classList.remove('curta');
+}
+/* ---------- português do Brasil ---------- */
+var PALAVRAS_PT = /^(de|que|um|uma|do|da|em|para|com|não|seu|sua|os|as|ao|à|é|e|se|por|mas|dos|das|no|na|quando|mais|ele|ela)$/, OUTRAS_LINGUAS = /^(the|of|and|to|is|his|her|with|for|that|on|el|los|las|una|y|su|con|der|die|und|le|les|des|et|het|een|van)$/;
+function ehPortugues(t) { var w = String(t || '').toLowerCase().match(/[a-zà-ú]+/g) || [], a = 0, b = 0; w.forEach(function (x) { if (PALAVRAS_PT.test(x)) a++; else if (OUTRAS_LINGUAS.test(x)) b++; }); return a > b && a >= w.length * .08; }
+/* as que scripts/destaques.py guardou, em cem arquivos pequenos: só vem o do título aberto */
+function sinopseGuardada(id) { if (!/^tt\d+$/.test(id)) return Promise.resolve(''); return pegar(new URL('dados/sinopses/' + id.slice(-2) + '.json', document.baseURI).href, 6000).then(function (d) { return String(d && d[id] || ''); }, function () { return ''; }); }
+/* o que já foi traduzido fica no aparelho. A chave é o próprio texto, resumido num número */
+var traduzidos = {}; try { traduzidos = JSON.parse(localStorage.getItem('zapeia-traducoes') || '{}'); } catch (e) {}
+function marcaDe(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length.toString(36); }
+/* devolve as traduções na mesma ordem, com '' no que não deu. Primeiro a ponte da pessoa; sem ela, um tradutor público que tem limite por dia, então só para textos soltos */
+function traduzir(ts) {
+  ts = ts.map(function (t) { return String(t || '').trim().slice(0, 2000); }); var falta = ts.filter(function (t, i) { return t && !ehPortugues(t) && !traduzidos[marcaDe(t)] && ts.indexOf(t) === i; }), g = Z.guardado.ponte;
+  function pronto() { return ts.map(function (t) { return !t ? '' : ehPortugues(t) ? t : traduzidos[marcaDe(t)] || ''; }); }
+  function guarda(l, r) { l.forEach(function (t, i) { var x = String(r[i] || '').trim(); if (x) traduzidos[marcaDe(t)] = x; }); var ks = Object.keys(traduzidos); if (ks.length > 600) ks.slice(0, 200).forEach(function (k) { delete traduzidos[k]; }); try { localStorage.setItem('zapeia-traducoes', JSON.stringify(traduzidos)); } catch (e) {} }
+  if (!falta.length) return Promise.resolve(pronto());
+  return (g ? Z.noMaximo(fetch(g.u + '/' + encodeURIComponent(g.s) + '/traduzir', { method: 'POST', credentials: 'omit', body: JSON.stringify({ t: falta.slice(0, 20) }) }), 30000).then(function (r) { if (!r || !r.ok) throw new Error('ponte'); return r.json(); }).then(function (d) { guarda(falta.slice(0, 20), d && d.t || []); }) : Promise.reject(new Error('sem ponte'))).catch(nada).then(function () {
+    var resta = falta.filter(function (t) { return !traduzidos[marcaDe(t)]; }); if (!resta.length || falta.length > 2) return pronto();
+    return Promise.all(resta.map(tradutorPublico)).then(function (r) { guarda(resta, r); return pronto(); });
+  });
+}
+/* o MyMemory aceita até 500 letras por vez: vai frase por frase */
+function tradutorPublico(t) {
+  var ps = [], a = ''; (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).forEach(function (f) { if (a && (a + f).length > 420) { ps.push(a); a = ''; } a += f; }); if (a) ps.push(a);
+  return Promise.all(ps.map(function (p) { return P.pegar('https://api.mymemory.translated.net/get?langpair=' + encodeURIComponent('en|pt-BR') + '&q=' + encodeURIComponent(p.trim().slice(0, 480)), 12000).then(function (d) { var x = d && +d.responseStatus === 200 && d.responseData && d.responseData.translatedText; if (!x || /MYMEMORY WARNING/i.test(x)) throw new Error('limite'); var d = document.createElement('textarea'); d.innerHTML = x; return d.value; }); })).then(function (r) { return r.join(' '); }, function () { return ''; });
+}
+/* episódios: resumo em outra língua não aparece. O do TMDB, de quem tem a chave, ou a tradução entra no lugar, de dez em dez, conforme a pessoa desce */
+function episodiosBR(pg) {
+  var bs = $$('.epi .res[data-o]', pg), s = pg._s, tv = pg._tv; if (tv === undefined || !bs.length) return; function vale(b) { return pg._s === s && document.contains(b); } function poe(b, t) { if (!t || !vale(b)) return; b.textContent = t; b.hidden = false; b.removeAttribute('data-o'); }
+  (tv ? tm('tv/' + tv + '/season/' + s).then(function (d) { var por = {}; (d.episodes || []).forEach(function (e) { por[e.episode_number] = e.overview; }); bs.forEach(function (b) { poe(b, por[b.dataset.e]); }); }, nada) : Promise.resolve()).then(function () {
+    var l = bs.filter(function (b) { return vale(b) && b.hasAttribute('data-o') && !b._indo; }), i; l.forEach(function (b) { b._indo = true; });
+    for (i = 0; i < l.length; i += 10) (function (g) { Z.aparecer(g[0].closest('.epi'), vista, function () { if (!vale(g[0])) return; traduzir(g.map(function (b) { return b.getAttribute('data-o'); })).then(function (r) { g.forEach(function (b, j) { b._indo = false; poe(b, r[j]); }); }); }); })(l.slice(i, i + 10));
+  });
 }
 var PAISES = {}; 'United States:US|USA:US|United Kingdom:GB|UK:GB|Canada:CA|Germany:DE|West Germany:DE|East Germany:DE|France:FR|Spain:ES|Australia:AU|New Zealand:NZ|Japan:JP|Italy:IT|Poland:PL|Hungary:HU|China:CN|South Korea:KR|Austria:AT|Norway:NO|Mexico:MX|Ireland:IE|Finland:FI|Hong Kong:HK|Czech Republic:CZ|Czechia:CZ|Iceland:IS|United Arab Emirates:AE|Jordan:JO|Romania:RO|Denmark:DK|Sweden:SE|Cambodia:KH|Switzerland:CH|Malta:MT|Morocco:MA|Brazil:BR|Israel:IL|Belgium:BE|Netherlands:NL|Portugal:PT|Argentina:AR|Chile:CL|Colombia:CO|Peru:PE|Uruguay:UY|Cuba:CU|Venezuela:VE|Bolivia:BO|Ecuador:EC|Paraguay:PY|India:IN|Russia:RU|Soviet Union:RU|Ukraine:UA|Turkey:TR|Türkiye:TR|Greece:GR|Taiwan:TW|Thailand:TH|Vietnam:VN|Philippines:PH|Indonesia:ID|Malaysia:MY|Singapore:SG|South Africa:ZA|Nigeria:NG|Egypt:EG|Iran:IR|Lebanon:LB|Saudi Arabia:SA|Qatar:QA|Luxembourg:LU|Croatia:HR|Serbia:RS|Bulgaria:BG|Slovakia:SK|Slovenia:SI|Estonia:EE|Latvia:LV|Lithuania:LT|Dominican Republic:DO|Puerto Rico:PR|Costa Rica:CR|Panama:PA|Kenya:KE|Tunisia:TN|Algeria:DZ|Georgia:GE|Kazakhstan:KZ|Pakistan:PK|Bangladesh:BD|Cyprus:CY'.split('|').forEach(function (x) { x = x.split(':'); PAISES[x[0]] = x[1]; });
 function semCodigo(t) { return String(t).replace(/&apos;|&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'); }
@@ -723,8 +772,9 @@ function fatos(m, l, serie, dur) {
 function temporada(pg, s) {
   var vs = pg._vs, ts = []; vs.forEach(function (v) { if (ts.indexOf(v.s) < 0) ts.push(v.s); }); var l = vs.filter(function (v) { return v.s === s; }), agora = Date.now(); pg._s = s;
   $('.epis', pg).innerHTML = (ts.length > 1 ? '<div class="filtros soltos">' + ts.map(function (x) { return '<button class="ficha' + (x === s ? ' sim' : '') + '" data-cine="temporada" data-k="' + x + '">' + (x ? 'Temporada ' + x : 'Especiais') + '</button>'; }).join('') + '</div>' : '') + l.map(function (v) {
-    var p = parou(v.v), fut = v.q > agora; return '<button class="epi' + (p && p.ok ? ' visto' : '') + '" data-cine="fontes" data-v="' + esc(v.v) + '"' + (fut ? ' disabled' : '') + '><span class="foto">' + (v.th ? '<img src="' + esc(v.th) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') + (p && p.ok ? '<i class="visto">' + ico('feito') + '</i>' : p && p.d && p.o ? '<i class="barra"><i style="width:' + Math.min(100, p.o / p.d * 100).toFixed(1) + '%"></i></i>' : '') + '</span><span class="txt"><b>' + (v.e ? v.e + '. ' : '') + esc(v.n || 'Episódio ' + v.e) + '</b><small>' + (v.q ? (fut ? 'Estreia em ' : '') + new Date(v.q).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }) : '') + '</small>' + (v.d ? '<span class="res">' + esc(v.d) + '</span>' : '') + '</span></button>'; }).join('');
+    var p = parou(v.v), fut = v.q > agora; return '<button class="epi' + (p && p.ok ? ' visto' : '') + '" data-cine="fontes" data-v="' + esc(v.v) + '"' + (fut ? ' disabled' : '') + '><span class="foto">' + (v.th ? '<img src="' + esc(v.th) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') + (p && p.ok ? '<i class="visto">' + ico('feito') + '</i>' : p && p.d && p.o ? '<i class="barra"><i style="width:' + Math.min(100, p.o / p.d * 100).toFixed(1) + '%"></i></i>' : '') + '</span><span class="txt"><b>' + (v.e ? v.e + '. ' : '') + esc(v.n || 'Episódio ' + v.e) + '</b><small>' + (v.q ? (fut ? 'Estreia em ' : '') + new Date(v.q).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }) : '') + '</small>' + (v.d ? ehPortugues(v.d) ? '<span class="res">' + esc(v.d) + '</span>' : '<span class="res" data-e="' + esc(v.e) + '" data-o="' + esc(v.d) + '" hidden></span>' : '') + '</span></button>'; }).join('');
   var f = $('.epis .ficha.sim', pg); if (f) f.parentNode.scrollLeft += f.getBoundingClientRect().left - f.parentNode.getBoundingClientRect().left - 80;
+  episodiosBR(pg);
 }
 
 /* ---------- onde assistir: pergunta a todos os addons ao mesmo tempo ---------- */
@@ -1298,7 +1348,7 @@ var CL = {
   tirarserv: function (d) { Z.escolher('Desligar o ' + SERVS[d.k][0] + '?', [[1, 'Desligar'], [0, 'Manter']], null, function (s) { if (!s) return; if (d.k === 'mdb') Z.guardarChave(''); else Z.anotar('api', d.k, null); mudouServicos(); Z.recado(SERVS[d.k][0] + ' desligado'); }); },
   tirarcanal: function (d) { var c = Z.colecao('cyt').l[d.k]; Z.escolher('Tirar ' + (c && c.n || 'o canal') + '?', [[1, 'Tirar'], [0, 'Manter']], null, function (s) { if (!s) return; Z.anotar('cyt', d.k, null); delete meusYT[d.k]; guardarYT(); mudouServicos(); }); },
   parecido: function (d) { Z.recado('Abrindo'); tm(d.k + '/external_ids').then(function (x) { if (x.imdb_id) ir('titulo', /^tv/.test(d.k) ? 'series' : 'movie', x.imdb_id); else Z.recado('Este título ainda não tem ficha'); }, function () { Z.recado('O TMDB não respondeu'); }); },
-  lertudo: function (d, b) { $('.sinopse', paginas[aqui]).classList.remove('curta'); b.parentNode.removeChild(b); }, original: function (d, b) { var pg = paginas[aqui], x = pg._textos, en = pg._en = !pg._en; $('.sinopse', pg).textContent = en ? x[1] : x[0]; $('.sinopse', pg).classList.remove('curta'); b.textContent = en ? 'Ver em português' : 'Ver a sinopse em inglês'; var l = $('[data-cine=lertudo]', pg); if (l) l.parentNode.removeChild(l); },
+  lertudo: function (d, b) { $('.sinopse', paginas[aqui]).classList.remove('curta'); b.parentNode.removeChild(b); }, original: function (d, b) { var pg = paginas[aqui], x = pg._textos, en = pg._en = !pg._en; $('.sinopse', pg).textContent = en ? x[1] : x[0]; $('.sinopse', pg).classList.remove('curta'); b.textContent = en ? 'Ver em português' : 'Ver a original'; $('.sinopse', pg).classList.remove('semtexto'); var l = $('[data-cine=lertudo]', pg); if (l) l.parentNode.removeChild(l); },
   editarserv: function (d, b) { var h = b.closest('.hub'), e = !h.classList.contains('editando'); pintarMenu(h, e); if (Z.corpo.classList.contains('teclado')) Z.focar($(e ? '.bloco' : '.titulohub .ficha', h), true); },
   ocultaserv: function (d, b) { var fora = S.semServ, n = document.createElement('div'); if (fora[d.k]) delete fora[d.k]; else fora[d.k] = 1; S.meuServ = 1; salvar(); n.innerHTML = blocoEditar(d.k, !fora[d.k]); n = n.firstChild; b.parentNode.replaceChild(n, b); if (Z.corpo.classList.contains('teclado')) Z.focar(n, true); },
   servico: function (d, b) { var h = b.closest('.hub'), i = selServ.indexOf(d.k), v; if (i < 0) selServ.push(d.k); else selServ.splice(i, 1); mostrarSel(h); v = $('.painels', h).getBoundingClientRect(); if (i < 0 && v.top > window.innerHeight * .62) Z.rolar(vista, 'top', vista.scrollTop + v.top - window.innerHeight * .34); },
