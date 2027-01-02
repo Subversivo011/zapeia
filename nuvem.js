@@ -83,5 +83,16 @@ function igual(a, b) {
   for (k in ax) if (ax[k] !== bx[k]) return false;
   a.c.forEach(function (c) { m[c.i] = c; }); return b.c.every(function (c) { var o = m[c.i]; return o && (o.q || 0) === (c.q || 0) && marca(o) === marca(c); });
 }
-raiz.Nuvem = { FAMILIA: FAMILIA, apagar: apagar, novoCodigo: novoCodigo, lerCodigo: lerCodigo, mostrarCodigo: mostrarCodigo, ler: ler, achar: achar, criar: criar, gravar: gravar, juntar: juntar, igual: igual, marca: marca, trancar: trancar, abrir: abrir };
+/* addons que a pessoa colocou direto: {l: {link: {n: nome, id, q: quando entrou}}, x: {link: quando saiu}}. Vale o que aconteceu por último */
+function juntarAddons(a, b) {
+  var l = {}, x = {}, k; [a, b].forEach(function (m) {
+    if (!m) return; for (k in m.x || {}) if (!(x[k] >= m.x[k])) x[k] = m.x[k];
+    for (k in m.l || {}) if (!l[k] || (m.l[k].q || 0) > (l[k].q || 0) || (m.l[k].q === l[k].q && JSON.stringify(m.l[k]) > JSON.stringify(l[k]))) l[k] = m.l[k];
+  });
+  for (k in l) if (x[k] >= (l[k].q || 0)) delete l[k]; else delete x[k];
+  return { l: l, x: x };
+}
+function retratoAddons(a) { a = a || {}; return JSON.stringify([Object.keys(a.l || {}).sort().map(function (k) { var v = a.l[k]; return [k, v.q || 0, v.n || '', v.id || '']; }), Object.keys(a.x || {}).sort().map(function (k) { return [k, a.x[k]]; })]); }
+function mesmosAddons(a, b) { return retratoAddons(a) === retratoAddons(b); }
+raiz.Nuvem = { juntarAddons: juntarAddons, mesmosAddons: mesmosAddons, FAMILIA: FAMILIA, apagar: apagar, novoCodigo: novoCodigo, lerCodigo: lerCodigo, mostrarCodigo: mostrarCodigo, ler: ler, achar: achar, criar: criar, gravar: gravar, juntar: juntar, igual: igual, marca: marca, trancar: trancar, abrir: abrir };
 })(typeof window === 'undefined' ? global : window);
