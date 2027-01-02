@@ -1,0 +1,18 @@
+name: Olhar o programa
+on: { push: { branches: [olhar-programa] } }
+jobs:
+  olhar:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: bash, working-directory: olhar } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm init -y >/dev/null && npm i playwright-core --no-audit --no-fund && curl -sSL -o f.exe https://github.com/Subversivo011/zapeia/releases/download/programa/Festiflix-Windows.exe
+      - run: |
+          powershell -Command "Start-Process -Wait .\\f.exe -ArgumentList '/S'"; sleep 4; taskkill //F //IM Festiflix.exe 2>/dev/null || true; sleep 1
+          node olhar.mjs "$(cygpath -w "$LOCALAPPDATA/Programs/festiflix/Festiflix.exe")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos, path: olhar/fotos }
