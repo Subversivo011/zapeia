@@ -566,7 +566,7 @@ function ativarNuvem(tok, botao) {
 function entrarNuvem(cod, id) {
   var T = abrirSinc(); T.vai(30, 'Abrindo a sua coleção');
   return carregarNuvem().then(function (N) { return N.achar(cod, DONO, id).then(function (a) { var n = guardado.nuvem = { cod: cod, id: a.id, t: a.dados.t, tq: a.dados.tq }; erroNuvem = ''; salvar(); return misturar(N, n, a.dados); }); })
-    .then(function () { var pa = perfilAtual(); guardado.convidado = 1; T.feito(contaTudo()); if (pa && pa.falta && pa.c) { T.vai(36); return puxarTudo(pa.c).then(function (ok) { if (!ok) recado('Oi de novo, ' + pa.n + '. ' + contaTudo() + ' neste navegador', 5000); }); } var np = perfis().l.length; if (np) T.feito(conta(np, 'perfil', 'perfis')); if (pa) T.gato(pa); T.fim(pa ? 'Tudo pronto, ' + pa.n : 'Tudo pronto', '', function () { if (viva === vistas.perfis && perfis().at) ir('inicio'); }); setTimeout(function () { if (!cobrarPerfil() && perfis().l.length && !perfis().at && viva !== vistas.perfis) ir('perfis'); }, 0); }, function (e) { T.fechar(); if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
+    .then(function () { var pa = perfilAtual(); guardado.convidado = 1; T.feito(contaTudo()); if (pa && pa.falta && pa.c) { T.vai(36); return puxarTudo(pa.c).then(function (ok) { if (!ok) recado('Oi de novo, ' + pa.n + '. ' + contaTudo() + ' neste navegador', 5000); }); } var np = perfis().l.length; if (np) T.feito(conta(np, 'perfil', 'perfis')); if (pa) T.gato(pa); T.fim(pa ? 'Tudo pronto, ' + pa.n : 'Tudo pronto', '', function () { if (viva !== vistas.perfis) return; if (perfis().at) ir('inicio'); else if (!perfis().l.length) telaPerfis(); }); setTimeout(function () { if (!cobrarPerfil() && perfis().l.length && !perfis().at && viva !== vistas.perfis) ir('perfis'); }, 0); }, function (e) { T.fechar(); if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
 }
 /* ---------- família: um pacote só de leitura, trancado com a senha que a pessoa escolher ----------
    Leva canais importados, addons, streamings ocultos, a chave das notas e, se a pessoa não desligar (tb: 0), a chave da TorBox. Não leva a chave do GitHub, a conta do Stremio nem o que alguém assistiu: quem entra não consegue mudar nada de quem compartilhou.
@@ -1050,9 +1050,13 @@ function tocarAbertura(vai, fim, inicio) {
   return true;
 }
 function chegar(d, nome) { if (trazerResto()) { faltaAbrir = false; return; } function vai() { ir(d || 'inicio'); } function oi() { if (nome) recado('Oi, ' + nome); } if (!tocarAbertura(vai, oi)) { vai(); oi(); } }
+/* já entrou com um convite neste aparelho: senha da família, código da coleção ou código aceito em telaConvite */
+function aceitouConvite() { return !!(guardado.convidado || guardado.familia || guardado.nuvem); }
 function telaPerfis() {
   if (faltaAbrir) prepararAbertura().catch(function () {});
-  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: GATO0 })), exige = exigePerfil(); v.classList.toggle('editap', editandoP && !f); if (f && f.convite) return telaConvite(v);
+  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f, exige = exigePerfil();
+  /* o primeiro perfil do aparelho também pede convite. Quem já entrou com um vai direto ao gatinho */
+  if (!p.l.length && (!fazendoP || fazendoP.convite)) fazendoP = aceitouConvite() ? { id: '', n: '', a: GATO0 } : fazendoP || { convite: 1 }; f = fazendoP; v.classList.toggle('editap', editandoP && !f); if (f && f.convite) return telaConvite(v);
   if (!f) { v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
   v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>' + (exige ? 'Escreva o seu nome e monte o seu gatinho. ' : '') + 'Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
     '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><div class="palcog"><i class="bolap grande" data-gato="' + f.a + '">' + miolo(f.a) + '</i><button type="button" class="sorte" data-perfil="sorte" aria-label="Sortear um gatinho">' + risco('dado') + '</button></div><div class="abag" role="tablist"></div><div class="opsg"></div>' +
@@ -1101,7 +1105,7 @@ function tocarPerfil(k) {
     if (!s) return; p.l = p.l.filter(function (y) { return y !== x; }); editandoP = false; fazendoP = null; localStorage.removeItem('zapeia-p-' + x.id); if (p.at !== x.id) { gravarPerfis(p); return abrirFeitio(null); }
     p.at = ''; gravarPerfis(p); if (p.l.length) return abrirPerfil(p.l[0].id); guardado.tema = temaAtual(); guardado.fav = []; guardado.rec = []; travado = true; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', cinemaNovo()); location.hash = 'inicio'; recarregar(); });
 }
-/* "Novo perfil" só abre para quem foi convidado. É só aqui que o convite é conferido: o código de convite de cada pessoa, que o dono gera, entra nesta função.
+/* criar perfil, o primeiro do aparelho ou mais um, é só para quem foi convidado. É só aqui que o convite é conferido: o código de convite de cada pessoa, que o dono gera, entra nesta função.
    Devolve {ok: 1} para montar o gatinho, {veio: 1} se o perfil já chegou pronto ou {erro: texto}. Hoje valem a senha do convite da família e, para quem já usa em outro aparelho, o código pessoal */
 function conferirConvite(t) {
   var f = guardado.familia, s = senhaLimpa(t), nao = { erro: 'Esse código não abriu. Confira com quem te convidou.' }; if (!s) return Promise.resolve({ erro: 'Digite o código de convite.' }); if (f && f.s === s) return Promise.resolve({ ok: 1 });
@@ -1112,13 +1116,13 @@ function conferirConvite(t) {
   }).catch(function (e) { return { erro: falaErro(e) }; });
 }
 function telaConvite(v) {
-  var eu = fazendoP;
-  v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Código de convite</h1><p>Digite o código que você recebeu. Se você já usa o Fêstiflix em outro aparelho, digite o seu código pessoal e o perfil vem pronto.</p><form class="campop"><input id="convitep" type="text" maxlength="80" placeholder="Código de convite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Código de convite"><button class="botao forte" type="submit">Continuar</button></form><p class="errop" role="alert"></p>' + (naTV ? '<button class="ligacao" data-perfil="docelular">Já uso no celular</button>' : '') + '<button class="ligacao" data-perfil="pular">Voltar</button></div>';
+  var eu = fazendoP, semPerfil = !perfis().l.length;
+  v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Código de convite</h1><p>Digite o código que você recebeu. Se você já usa o Fêstiflix em outro aparelho, digite o seu código pessoal e o perfil vem pronto.</p><form class="campop"><input id="convitep" type="text" maxlength="80" placeholder="Código de convite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Código de convite"><button class="botao forte" type="submit">Continuar</button></form><p class="errop" role="alert"></p>' + (semPerfil ? '<button class="ligacao" data-perfil="jatenho">Já tenho perfil em outro aparelho</button>' : naTV ? '<button class="ligacao" data-perfil="docelular">Já uso no celular</button>' : '') + '<button class="ligacao" data-perfil="pular">' + (semPerfil ? 'Agora não' : 'Voltar') + '</button></div>';
   var c = $('#convitep', v), b = $('[type=submit]', v), er = $('.errop', v); c.oninput = function () { er.textContent = ''; };
   $('form', v).onsubmit = function (e) {
     e.preventDefault(); if (b.disabled) return; b.disabled = true; b.textContent = 'Conferindo'; er.textContent = ''; c.blur();
     conferirConvite(c.value).then(function (r) {
-      if (eu.saiu || viva !== v || r.veio) return; if (r.ok) return abrirFeitio({ id: '', n: '', a: GATO0, conv: 1 });
+      if (r.ok) { guardado.convidado = 1; salvar(); } if (eu.saiu || viva !== v || r.veio) return; if (r.ok) return abrirFeitio({ id: '', n: '', a: GATO0, conv: 1 });
       b.disabled = false; b.textContent = 'Continuar'; er.textContent = r.erro; if (corpo.classList.contains('teclado')) focar(c); else if (!('ontouchstart' in window)) c.focus();
     });
   };
@@ -1447,7 +1451,7 @@ function rota() {
   if (p[0] === 'entrar') { enderecar('#importar/nuvem'); h = 'importar/nuvem'; convidar(p[1], /^[0-9a-f]{20,40}$/.test(p[2] || '') ? p[2] : ''); p = ['importar', 'nuvem']; }
   /* QR Code ou link do código pessoal: o código sai do endereço na hora */
   if (p[0] === 'codigo') { enderecar('#inicio'); h = 'inicio'; convidar(p[1] || ''); p = ['inicio']; if (!vistas.inicio) mostrar('inicio'); return; }
-  if (exigePerfil() && ['perfis', 'ligar', guardado.familia ? '' : 'familia'].indexOf(p[0]) < 0 && !(p[0] === 'importar' && p[1] === 'nuvem')) { if (h !== 'inicio') destinoP = h; enderecar('#perfis'); desligarTV(); if (viva && viva === vistas.perfis && fazendoP) return; h = 'perfis'; p = ['perfis']; }
+  if (exigePerfil() && ['perfis', 'ligar', guardado.familia ? '' : 'familia'].indexOf(p[0]) < 0 && !(p[0] === 'importar' && p[1] === 'nuvem')) { if (h !== 'inicio') destinoP = h; enderecar('#perfis'); desligarTV(); if (viva && viva === vistas.perfis && fazendoP && !fazendoP.convite) return; h = 'perfis'; p = ['perfis']; }
   if (p[0] === 'ver') {
     desligarTV();
     var id = h.slice(4);

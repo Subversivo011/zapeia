@@ -49,7 +49,7 @@ Cada perfil tem um código de 12 letras e números, em Configurações, *Meu có
 
 No aparelho novo, a pessoa lê o QR Code ou digita o código em *Já tenho perfil*, e uma tela mostra a porcentagem enquanto tudo chega. Depois disso os aparelhos continuam iguais: o que muda em um vai para os outros, e em cada item vale a mudança mais nova. Quem conecta o Stremio em um aparelho novo também recebe o próprio perfil de volta. A conta do Stremio só é lida.
 
-Na tela *Quem está assistindo?*, **Novo perfil** pede um código de convite antes de montar o gatinho. Quem confere é a função `conferirConvite`, no `app.js`: hoje ela aceita a senha do convite da família e o código pessoal.
+Na tela *Quem está assistindo?*, **Novo perfil** pede um código de convite antes de montar o gatinho. O primeiro perfil de um aparelho também pede, a não ser que a pessoa já tenha entrado com a senha da família ou com um código. Quem confere é a função `conferirConvite`, no `app.js`: hoje ela aceita a senha do convite da família e o código pessoal.
 
 Por dentro: `cadastro.js` tranca o pacote no aparelho (AES-GCM, com chave tirada do código por PBKDF2) e manda por servidores ntfy públicos, que guardam por 12 horas. `scripts/cadastros.py` roda junto com a atualização do site, recolhe o que chegou e guarda no ramo `cadastros`, que é publicado em `dados/cadastros`. Nos servidores e no repositório só há texto trancado. Sem o código, ninguém abre, nem o dono do site.
 
