@@ -1,0 +1,17 @@
+name: Sonda
+on:
+  push:
+    branches: [sonda-epg]
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests && python3 sonda.py
+      - uses: actions/upload-artifact@v4
+        with: { name: sonda, path: saida, retention-days: 1 }
