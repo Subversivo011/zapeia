@@ -357,7 +357,7 @@ var GRATIS = {
   mp: ['Mercado Play', '#2d3a8c', '#131a4a', '', 'https://play.mercadolivre.com.br/', 'no Mercado Play'], tb: ['Tela Brasil', '#0a8f4f', '#04331d', '', 'https://telabrasil.cultura.gov.br/', 'na Tela Brasil'] }, esperaL = null;
 function livres() {
   if (!esperaL) esperaL = fetch('dados/livres.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch('acervo/livres.json').then(function (r) { return r.json(); }); }).then(function (d) {
-    var h = new Date().toISOString().slice(0, 10); return d.l.filter(function (x) { return !x.f || x.f >= h; }).map(function (x) { x.ch = x.s + '-' + (x.y || x.u.replace(/\/$/, '').split('/').pop()); x.g = x.g || []; x.id = x.ch; return x; });
+    var h = new Date().toISOString().slice(0, 10); return d.l.filter(function (x) { return (!x.f || x.f >= h) && !(x.y && S.semL && Date.now() - S.semL[x.y] < 6048e5); }).map(function (x) { x.ch = x.s + '-' + (x.y || x.u.replace(/\/$/, '').split('/').pop()); x.g = x.g || []; x.id = x.ch; return x; });
   }).catch(function () { esperaL = null; return []; }); return esperaL;
 }
 function capaL(u, w, h) { return u ? 'https://wsrv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//, '')) + '&w=' + w + (h ? '&h=' + h + '&fit=cover&a=attention' : '') + '&output=webp&q=78' : ''; }
@@ -373,7 +373,7 @@ function linhaLivres(lugar) {
 function encherL(s) {
   livres().then(function (l) {
     var f = $('.fileira', s); if (!s.parentNode) return; l = l.filter(function (x) { return x.y; }); if (!l.length) { s.parentNode.removeChild(s); return; } f.removeAttribute('aria-busy'); var vi = l.filter(function (x) { return pontoL(x.ch); }).sort(function (a, b) { return S.lv[b.ch][2] - S.lv[a.ch][2]; }).slice(0, 6);
-    f.innerHTML = vi.concat(ordemDoDia(l).filter(function (x) { return vi.indexOf(x) < 0; })).slice(0, 24).map(htmlLivre).join('') + '<button class="livre todos" data-cine="ir" data-k="livres"><span class="foto"><b>Ver tudo</b></span><span class="nome">' + Z.conta(l.length, 'filme', 'filmes') + '</span></button>';
+    f.innerHTML = vi.concat(ordemDoDia(l).filter(function (x) { return vi.indexOf(x) < 0 && !x.z; })).slice(0, 24).map(htmlLivre).join('') + '<button class="livre todos" data-cine="ir" data-k="livres"><span class="foto"><b>Ver tudo</b></span><span class="nome">' + Z.conta(l.length, 'filme', 'filmes') + '</span></button>';
   });
 }
 function telaLivres(pg, serv, g) {
@@ -382,7 +382,7 @@ function telaLivres(pg, serv, g) {
   livres().then(function (l) {
     l = l.filter(function (x) { return v ? x.s === serv : fora ? !x.y : x.y; }); var por = {}, gr = $('.gradel', pg), n = 0, ver; l.forEach(function (x) { x.g.forEach(function (y) { if (y !== 'Filme') por[y] = (por[y] || 0) + 1; }); });
     var gs = Object.keys(por).filter(function (x) { return por[x] > 1 || x === g; }).sort(function (a, b) { return por[b] - por[a]; }); $('.filtros', pg).innerHTML = [''].concat(gs).map(function (x) { return '<button class="ficha' + (x === (g || '') ? ' sim' : '') + '" data-cine="trocar" data-k="livres/' + (serv || 'todos') + (x ? '/' + esc(x) : '') + '">' + esc(x || 'Todos') + '</button>'; }).join('');
-    ver = l.filter(function (x) { return !g || x.g.indexOf(g) >= 0; }); ver = fora ? ver.sort(function (a, b) { return (b.m > 50) - (a.m > 50) || semAcento(a.n).localeCompare(semAcento(b.n)); }) : ordemDoDia(ver); if (!ver.length) { gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>' + (l.length ? 'Nada com esse filtro.' : 'Não carregou.') + '</strong>' + (l.length ? '' : 'Confira a internet e tente de novo.') + '</div>'); return; }
+    ver = l.filter(function (x) { return !g || x.g.indexOf(g) >= 0; }); ver = fora ? ver.sort(function (a, b) { return (b.m > 50) - (a.m > 50) || semAcento(a.n).localeCompare(semAcento(b.n)); }) : ordemDoDia(ver).sort(function (a, b) { return (a.z || 0) - (b.z || 0); }); if (!ver.length) { gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>' + (l.length ? 'Nada com esse filtro.' : 'Não carregou.') + '</strong>' + (l.length ? '' : 'Confira a internet e tente de novo.') + '</div>'); return; }
     (function mais() { gr.insertAdjacentHTML('beforeend', ver.slice(n, n += 40).map(htmlLivre).join('')); if (n < ver.length) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); mais(); }); } })();
   });
 }
@@ -925,7 +925,7 @@ window.addEventListener('message', function (e) {
   y.ouviu = true; if (m.event === 'onError' || (i && i.videoData && i.videoData.errorCode)) return caiuYT();
   if (i && typeof i === 'object') { if (i.duration) y.d = i.duration; if (typeof i.playerState === 'number') y.pausa = i.playerState !== 1 && i.playerState !== 3; if (i.currentTime) { y.t = i.currentTime; if (Date.now() - (y.g || 0) > 5000) { y.g = Date.now(); pontoYT(); } } }
 });
-function caiuYT() { if (F.yt.caiu) return; F.yt.caiu = true; var e = $('.errof', el); el.classList.add('falhou'); e.innerHTML = '<h3>Este filme não abriu aqui</h3><p>O canal tirou do ar ou só deixa ver no YouTube.</p><div><button class="botao forte" data-f="outra">Escolher outro</button><button class="botao leve" data-f="noyoutube">Abrir no YouTube</button></div>'; e.hidden = false; if (Z.corpo.classList.contains('teclado')) $('button', e).focus(); }
+function caiuYT() { if (F.yt.caiu) return; F.yt.caiu = true; S.semL = S.semL || {}; S.semL[F.yt.id] = Date.now(); salvar(); esperaL = null; velho = velho || 'livres'; var e = $('.errof', el); el.classList.add('falhou'); e.innerHTML = '<h3>Este filme não abriu aqui</h3><p>O canal tirou do ar ou não libera no seu país. Ele sai da sua lista por uma semana.</p><div><button class="botao forte" data-f="outra">Escolher outro</button><button class="botao leve" data-f="noyoutube">Abrir no YouTube</button></div>'; e.hidden = false; if (Z.corpo.classList.contains('teclado')) $('button', e).focus(); }
 function faixas() { if (F.hls) return F.hls.audioTracks.map(function (t, i) { return { i: i, n: t.name || t.lang || 'Áudio ' + (i + 1), sim: F.hls.audioTrack === i }; }); var l = vd.audioTracks, r = []; for (var i = 0; l && i < l.length; i++) r.push({ i: i, n: l[i].label || l[i].language || 'Áudio ' + (i + 1), sim: l[i].enabled }); return r; }
 
 /* legendas: as do próprio vídeo e as dos addons, desenhadas aqui para funcionar igual em qualquer aparelho */

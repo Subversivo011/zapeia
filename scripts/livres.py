@@ -152,6 +152,10 @@ def main():
         except Exception as e: print(s, 'não respondeu, segue o anterior:', str(e)[:120]); l = antes
         print(s, len(l)); novo += l
     if not novo: sys.exit('Nada para gravar.')
+    try: z = {x['y'] for x in json.load(open(BASE))['l'] if x.get('z')}   # z: o canal só libera em alguns países; aparecem depois dos outros
+    except Exception: z = set()
+    for x in novo:
+        if x.get('y') in z: x['z'] = 1
     for x in novo:
         for k in [k for k, v in x.items() if v in ('', 0, [], None)]: del x[k]
     os.makedirs(f'{RAIZ}/dados', exist_ok=True); json.dump(dict(q=datetime.date.today().isoformat(), l=novo), open(ARQ, 'w'), ensure_ascii=False, separators=(',', ':')); print('dados/livres.json', os.path.getsize(ARQ))
