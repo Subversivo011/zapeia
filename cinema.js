@@ -154,6 +154,8 @@ function pedirFicha(t, id) {
 }
 
 /* ---------- nomes e sinopses em português: Wikidata e Wikipédia ---------- */
+var naBusca = null;   /* na TV, a busca do menu também mostra filmes e séries: as capas de lá recebem nome, notas e selos como as daqui */
+function capas(s) { var l = $$(s, vista); return naBusca && document.contains(naBusca) && (!vista || !vista.contains(naBusca)) && vista ? l.concat($$(s, naBusca)) : l; }
 var nomes = {}, pedirNomes = [], tNomes; try { nomes = JSON.parse(localStorage.getItem('zapeia-titulos2') || '{}'); } catch (e) {}
 function semParenteses(s) { return String(s || '').replace(/\s*\([^)]*\)\s*$/, ''); }
 function iguais(a, b) { function z(s) { s = String(s || '').toLowerCase(); return (s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s).replace(/[^a-z0-9]/g, ''); } return z(a) === z(b); }
@@ -170,7 +172,7 @@ function emPortugues(ms) {
         var n = br && p && br !== p ? br : wt && iguais(wt, m.n) ? '' : br || p || wt; nomes[m.id] = [n && !iguais(n, m.n) ? n : '', w, rt >= 0 ? rt : '', b.rid ? b.rid.value : '', quando];
       });
       var ks = Object.keys(nomes); if (ks.length > 4000) ks.slice(0, 1500).forEach(function (k) { delete nomes[k]; }); try { localStorage.setItem('zapeia-titulos2', JSON.stringify(nomes)); } catch (e) {}
-      l.forEach(function (m) { var n = nomeBR(m); if (n !== m.n) $$('[data-id="' + m.id + '"] .nome', vista).forEach(function (x) { x.textContent = n; }); pintarNotas(m.id); });
+      l.forEach(function (m) { var n = nomeBR(m); if (n !== m.n) capas('[data-id="' + m.id + '"] .nome').forEach(function (x) { x.textContent = n; }); pintarNotas(m.id); });
       if (pedirNomes.length) emPortugues([]); ok();
     }).catch(function () { ok(); });
   }, 250); });
@@ -198,7 +200,7 @@ function htmlFeGrande(id) {
   var x = feDe(id), v = notaFe[id], e = ''; if (!x) return ''; for (var i = 0; i < 5; i++) e += '<i style="--q:' + Math.max(0, Math.min(2, v - i * 2)) * 50 + '%"></i>';
   return '<img src="icones/fe/' + x[0] + '.svg" alt="" decoding="async"><span><b>' + (x[2] || x[1]) + '</b>' + (v > 0 ? '<span class="estr" role="img" aria-label="Nota da Fê: ' + String(v / 2).replace('.', ',') + ' de 5 estrelas">' + e + '</span>' : '') + '</span>';
 }
-function pintarFe() { $$('.fe[data-fe]', vista).forEach(function (x) { if (!x.firstChild) x.innerHTML = htmlFe(x.dataset.fe); }); $$('.fezona[data-fe]', vista).forEach(function (x) { if (!x.firstChild) x.innerHTML = htmlFeGrande(x.dataset.fe); }); }
+function pintarFe() { capas('.fe[data-fe]').forEach(function (x) { if (!x.firstChild) x.innerHTML = htmlFe(x.dataset.fe); }); $$('.fezona[data-fe]', vista).forEach(function (x) { if (!x.firstChild) x.innerHTML = htmlFeGrande(x.dataset.fe); }); }
 fetch('acervo/fe.json').then(function (r) { return r.json(); }).then(function (d) { Object.keys(d).forEach(function (v) { d[v].split(' ').forEach(function (i) { notaFe['tt' + i] = v === 'q' ? -1 : +v; }); }); pintarFe(); }).catch(function () {});
 /* Fê recomenda: os filmes que ela avaliou com 3,5 estrelas ou mais, dos favoritos para baixo */
 var esperaFe;
@@ -214,7 +216,7 @@ function linhaFe(lugar, g) {
   var s = estante(lugar, 'Fê recomenda', '', 'fe' + (g ? '/' + g : '')), b = $('h2 button', s); s.classList.add('defe'); b.insertAdjacentHTML('afterbegin', rostoFe());
   recomendaFe().then(function (l) {
     var f = $('.fileira', s), ms; if (!s.parentNode) return; l = daFe(l, g); if (!l.length) { s.parentNode.removeChild(s); return; } ms = ordemDoDia(l).slice(0, 30); f.removeAttribute('aria-busy');
-    f.innerHTML = ms.map(htmlPoster).join('') + (l.length > 30 ? '<button class="poster todos" data-cine="ir" data-k="fe' + (g ? '/' + esc(g) : '') + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : ''); emPortugues(ms); olharNotas(f);
+    Z.aosPoucos(f, ms, function (m) { return htmlPoster(m); }, l.length > 30 ? '<button class="poster todos" data-cine="ir" data-k="fe' + (g ? '/' + esc(g) : '') + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : '', function () { olharNotas(f); }); emPortugues(ms); olharNotas(f);
   }); return s;
 }
 function telaFe(pg, g) {
@@ -223,7 +225,7 @@ function telaFe(pg, g) {
     var ops = Object.keys(GENEROS).filter(function (x, i, o) { return o.map(pt).indexOf(pt(x)) === i && daFe(l, x).length; }), ver = daFe(l, g), gr = $('.gradec', pg), n = 0; if (g && ops.map(pt).indexOf(pt(g)) < 0) ops.unshift(g);
     $('.filtros', pg).innerHTML = [''].concat(ops).map(function (x) { return '<button class="ficha' + (pt(x) === pt(g) ? ' sim' : '') + '" data-cine="trocar" data-k="fe' + (x ? '/' + esc(x) : '') + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join(''); var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft += f.getBoundingClientRect().left - f.parentNode.getBoundingClientRect().left - 60;
     if (!ver.length) { gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>' + (l.length ? 'Nada da Fê aqui.' : 'Não carregou.') + '</strong>' + (l.length ? '' : 'Confira a internet e tente de novo.') + '</div>'); return; }
-    (function mais() { var p = ver.slice(n, n += 60); gr.insertAdjacentHTML('beforeend', p.map(htmlPoster).join('')); emPortugues(p); olharNotas(gr); if (n < ver.length) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); mais(); }); } })();
+    (function mais() { var p = ver.slice(n, n += Z.naTV ? 32 : 60); gr.insertAdjacentHTML('beforeend', p.map(htmlPoster).join('')); emPortugues(p); olharNotas(gr); if (n < ver.length) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); mais(); }); } })();
   });
 }
 function htmlPlacar(id, r, t) {
@@ -239,7 +241,7 @@ function celaLetterboxd(id, u) {
   return '<a href="' + u + '" target="_blank" rel="noopener" class="nada"><span>' + desenho('lb') + (diz ? '<b class="dizer2">' + diz + '</b>' : '<i class="roda"></i>') + '</span><small>Letterboxd</small></a>';
 }
 var pedindo = {}, falhaNotas = '';
-function pintarNotas(id) { $$('[data-id="' + id + '"] .notas', vista).forEach(function (x) { var h = htmlNotas(id); if (x._h !== h) { x._h = h; x.innerHTML = h; } }); $$('.placar[data-id="' + id + '"]', vista).forEach(function (x) { if (x.contains(document.activeElement)) return; x.innerHTML = htmlPlacar(id, '', x.dataset.t); }); }
+function pintarNotas(id) { capas('[data-id="' + id + '"] .notas').forEach(function (x) { var h = htmlNotas(id); if (x._h !== h) { x._h = h; x.innerHTML = h; } }); $$('.placar[data-id="' + id + '"]', vista).forEach(function (x) { if (x.contains(document.activeElement)) return; x.innerHTML = htmlPlacar(id, '', x.dataset.t); }); }
 function hoje() { var d = new Date(); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); }
 /* o plano grátis tem um limite por dia: as capas param antes, e sobra para as fichas que a pessoa abrir */
 function pedirNotas(id, t, ja) {
@@ -256,10 +258,11 @@ function andarNotas() {
   })(filaNotas.shift());
 }
 /* só pede a nota das capas que a pessoa chega a ver */
-var olho = null;
+var olho = null, olhoB = null;
 function olharNotas(raiz) {
-  if (!(Z.guardado.mdb || chaveDe('omdb')) || !window.IntersectionObserver) return; if (!olho) olho = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; olho.unobserve(e.target); pedirNotas(e.target.dataset.id, e.target.dataset.t); }); }, { root: vista });
-  $$('.poster[data-id]', raiz).forEach(function (p) { if (!p._olhada) { p._olhada = true; olho.observe(p); } });
+  if (!(Z.guardado.mdb || chaveDe('omdb')) || !window.IntersectionObserver) return; var fora = !!naBusca && naBusca.contains(raiz), o = fora ? olhoB : olho;
+  if (!o) { o = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; o.unobserve(e.target); pedirNotas(e.target.dataset.id, e.target.dataset.t); }); }, { root: fora ? null : vista }); if (fora) olhoB = o; else olho = o; }
+  $$('.poster[data-id]', raiz).forEach(function (p) { if (!p._olhada) { p._olhada = true; o.observe(p); } });
 }
 var voltarPara = '';
 function testarChave(k) {
@@ -400,7 +403,7 @@ function linhaLivres(lugar) {
 function encherL(s) {
   livres().then(function (l) {
     var f = $('.fileira', s); if (!s.parentNode) return; l = l.filter(function (x) { return x.y; }); if (!l.length) { s.parentNode.removeChild(s); return; } f.removeAttribute('aria-busy'); var vi = l.filter(function (x) { return pontoL(x.ch); }).sort(function (a, b) { return S.lv[b.ch][2] - S.lv[a.ch][2]; }).slice(0, 6);
-    f.innerHTML = vi.concat(ordemDoDia(l).filter(function (x) { return vi.indexOf(x) < 0 && !x.z; })).slice(0, 24).map(htmlLivre).join('') + '<button class="livre todos" data-cine="ir" data-k="livres"><span class="foto"><b>Ver tudo</b></span><span class="nome">' + Z.conta(l.length, 'filme', 'filmes') + '</span></button>';
+    Z.aosPoucos(f, vi.concat(ordemDoDia(l).filter(function (x) { return vi.indexOf(x) < 0 && !x.z; })).slice(0, 24), htmlLivre, '<button class="livre todos" data-cine="ir" data-k="livres"><span class="foto"><b>Ver tudo</b></span><span class="nome">' + Z.conta(l.length, 'filme', 'filmes') + '</span></button>');
   });
 }
 function telaLivres(pg, serv, g) {
@@ -462,7 +465,7 @@ function encherLinha(s, k, alvo) {
     /* as sugestões esperam a pessoa ver alguma coisa: até lá a fileira fica escondida */
     if (k.fica) { var pq = $('.porque', s); if (pq) s.removeChild(pq); s.hidden = !ms.length; if (!ms.length) return; if (ms.por) f.insertAdjacentHTML('beforebegin', '<p class="porque">' + esc(ms.por) + '</p>'); }
     if (!ms.length) { if (fixa) { if ($$('.linhat', cx).length > 1) cx.removeChild(s); else f.innerHTML = '<p class="dicac">Nada aqui agora.</p>'; } else if (cx) { cx.removeChild(s); semSecaoVazia(cx); } return; }
-    f.innerHTML = ms.slice(0, top ? 10 : 30).map(top ? htmlRank : function (m) { return htmlPoster(m); }).join('') + (!top && ms.length > 20 ? '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : ''); emPortugues(ms.slice(0, 30)); olharNotas(f);
+    Z.aosPoucos(f, ms.slice(0, top ? 10 : 30), top ? htmlRank : function (m) { return htmlPoster(m); }, !top && ms.length > 20 ? '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>' : '', function () { olharNotas(f); }); emPortugues(ms.slice(0, 30)); olharNotas(f);
   }, function () { if (vez !== s._vez) return; if (fixa) f.innerHTML = '<p class="dicac">O addon não respondeu agora.</p>'; else if (cx && cx.contains(s)) { cx.removeChild(s); semSecaoVazia(cx); } });
 }
 /* ---------- as fileiras que abrem o On demand ----------
@@ -606,7 +609,7 @@ function encherVarios(l, gs, tp, alvo) {
     for (i = 0; i < 10; i++) ks.forEach(function (x) { var m = (veio[x.s] || [])[i], igual; if (!m) return; igual = marcasDe(m).map(function (y) { return por[y]; }).filter(Boolean)[0]; if (igual) { if (igual.sv.indexOf(x.s) < 0) igual.sv.push(x.s); return; } m.sv = [x.s]; marcasDe(m).forEach(function (y) { por[y] = por[y] || m; }); r.push(m); });
     if (!r.length) { if (fim) { f.removeAttribute('aria-busy'); if (caiu < ks.length && $$('.linhat', cx).length > 1) cx.removeChild(l); else f.innerHTML = '<p class="dicac">' + (caiu ? 'O addon não respondeu agora.' : 'Nada aqui agora.') + '</p>'; } return; }
     if (ja && (f.scrollLeft > 8 || f.contains(document.activeElement))) return; ja = true; f.removeAttribute('aria-busy');
-    f.innerHTML = r.slice(0, 30).map(function (m) { return htmlPoster(m); }).join('') + '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>'; emPortugues(r.slice(0, 30)); olharNotas(f);
+    Z.aosPoucos(f, r.slice(0, 30), function (m) { return htmlPoster(m); }, '<button class="poster todos" data-cine="ir" data-k="' + esc(alvo) + '"><span class="foto"><b>Ver tudo</b></span><span class="nome">&nbsp;</span></button>', function () { olharNotas(f); }); emPortugues(r.slice(0, 30)); olharNotas(f);
   }
   ks.forEach(function (x) { pedirDez(x.k).then(function (ms) { veio[x.s] = ms; }, function () { caiu++; }).then(function () { if (!--falta) { clearTimeout(t); pinta(true); } }); });
   /* serviço lento não segura os outros */
@@ -644,7 +647,7 @@ function encherGradec(gr, k, g) {
   var n = 0, tem = {}, salto = !k.ks && !!extra(k.c, 'skip'), top = ehTop10(k.c), e = {}, fila = [], postos = 0;
   function depois(fazer) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); fazer(); }); }
   function solta() {
-    var p = fila.splice(0, 60); gr.insertAdjacentHTML('beforeend', p.map(function (m, i) { return top ? htmlRank(m, postos + i) : htmlPoster(m); }).join('')); postos += p.length; emPortugues(p); olharNotas(gr);
+    var p = fila.splice(0, Z.naTV ? 32 : 60); gr.insertAdjacentHTML('beforeend', p.map(function (m, i) { return top ? htmlRank(m, postos + i) : htmlPoster(m); }).join('')); postos += p.length; emPortugues(p); olharNotas(gr);
     if (fila.length) depois(solta); else if (salto && n < 2000) depois(mais);
   }
   function mais() {
@@ -718,6 +721,34 @@ function telaLista(pg, chave, g) {
 function telaBiblioteca(pg) {
   var l = biblioteca(); pg.innerHTML = topo('Minha biblioteca', true) + (l.length ? '<div class="gradec">' + l.map(htmlPoster).join('') + '</div>' : '<div class="vazio"><strong>Sua biblioteca está vazia.</strong>Abra um filme ou uma série e toque em Salvar.' + (S.conta ? '' : ' Quem tem conta no Stremio pode trazer a de lá.<br><button class="botao forte" data-cine="conectar">Conectar Stremio</button>') + '</div>'); emPortugues(l); olharNotas(pg);
 }
+function comBusca() { var l = []; ativos().forEach(function (a) { a.m.catalogs.forEach(function (c) { var s = extra(c, 'search'); if (!s || P.ehDeTV(c) || extras(c).some(function (e) { return e.isRequired && e.name !== 'search'; })) return; l.push({ a: a, c: c }); }); }); return l; }
+function livresCom(lv, q) { var qs = semAcento(q); return lv.filter(function (x) { return semAcento(x.n).indexOf(qs) >= 0 || (qs.length > 4 && semAcento(x.d).indexOf(qs) >= 0); }).sort(function (a, b) { return !a.y - !b.y; }); }
+/* a busca do menu da TV: uma fileira de filmes, uma de séries e a dos grátis, dentro de cx. veio(n) a cada resposta, fim(n) quando todos os addons responderam.
+   Devolve a função que cancela, para a próxima letra não misturar com a anterior */
+function buscarEm(q, cx, veio, fim) {
+  var vale = true, achou = 0, filas = {}; if (!vista) { vista = Z.criarVista('cinema'); vista.classList.add('cine'); vista.addEventListener('error', capaQuebrada, true); }
+  if (naBusca !== cx) { naBusca = cx; cx.addEventListener('error', capaQuebrada, true); } cx.innerHTML = ''; ['movie', 'series'].forEach(fila);
+  function fila(tp) {
+    var s = estante(cx, maiuscula(nomeTipo(tp, true)), ''), d; s._o = tp === 'movie' ? 0 : tp === 'series' ? 1 : 2; d = $$('.estante', cx).filter(function (x) { return x._o > s._o; })[0]; if (d) cx.insertBefore(s, d);
+    return (filas[tp] = { s: s, f: $('.fileira', s), l: [], tem: {} });
+  }
+  function chegou(tp, ms) {
+    var x = filas[tp] || fila(tp), novos = ms.filter(function (m) { return x.tem[m.id] ? false : (x.tem[m.id] = 1); }).slice(0, 40 - x.l.length); if (!novos.length) return;
+    var ja = x.l.length, cheia = ja && !x.f._mais; Array.prototype.push.apply(x.l, novos); achou += novos.length; x.f.removeAttribute('aria-busy');
+    if (!ja) Z.aosPoucos(x.f, x.l, function (m) { return htmlPoster(m); }, '', function () { olharNotas(x.f); }); else if (cheia) x.f.insertAdjacentHTML('beforeend', novos.map(function (m) { return htmlPoster(m); }).join(''));
+    emPortugues(novos); olharNotas(x.f); veio(achou);
+  }
+  preparar().then(function () {
+    if (!vale) return; var l = comBusca().slice(0, 24), falta = l.length + 1, pend = {};
+    function menos(tp) { if (!vale) return; if (tp && !--pend[tp] && filas[tp] && !filas[tp].l.length) cx.removeChild(filas[tp].s); if (!--falta) { Object.keys(filas).forEach(function (k) { if (!filas[k].l.length && cx.contains(filas[k].s)) cx.removeChild(filas[k].s); }); fim(achou); } }
+    l.forEach(function (k) { pend[k.c.type] = (pend[k.c.type] || 0) + 1; });
+    l.forEach(function (k) { pedirCatalogo(k, '', 0, q).catch(function () { return []; }).then(function (ms) { if (!vale) return; if (ms.length) chegou(k.c.type, ms); menos(k.c.type); }); });
+    livres().then(function (lv) {
+      if (!vale) return; var ach = livresCom(lv, q).slice(0, 24), s; if (ach.length) { s = estante(cx, 'Grátis e legais', '', 'livres'); s._o = 9; var f = $('.fileira', s); f.removeAttribute('aria-busy'); Z.aosPoucos(f, ach, htmlLivre); achou += ach.length; veio(achou); } menos('');
+    });
+  });
+  return function () { vale = false; };
+}
 function telaBuscar(pg) {
   pg.innerHTML = topo('Buscar', true) + '<div class="campo"><label class="busca">' + ico('lupa') + '<input type="search" id="buscacine" placeholder="Filme ou série" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar filme ou série"></label></div><div class="achadosc"><p class="dicac">Vale o nome em português ou o original.</p></div>';
   var campo = $('input', pg), cx = $('.achadosc', pg), t, vez = 0;
@@ -726,10 +757,10 @@ function telaBuscar(pg) {
   function ir2() {
     var q = campo.value.trim(), eu = ++vez; if (q.length < 2) { cx.innerHTML = '<p class="dicac">Vale o nome em português ou o original.</p>'; return; }
     preparar().then(function () {
-      var l = []; ativos().forEach(function (a) { a.m.catalogs.forEach(function (c) { var s = extra(c, 'search'); if (!s || P.ehDeTV(c) || extras(c).some(function (e) { return e.isRequired && e.name !== 'search'; })) return; l.push({ a: a, c: c }); }); });
+      var l = comBusca();
       cx.innerHTML = '<div class="vazio espera">Procurando</div>'; var falta = l.length, achou = 0, por = {}; if (!falta) cx.innerHTML = '<div class="vazio"><strong>Nenhum addon seu tem busca.</strong></div>';
       livres().then(function (lv) {
-        var qs = semAcento(q), ach = lv.filter(function (x) { return semAcento(x.n).indexOf(qs) >= 0 || (qs.length > 4 && semAcento(x.d).indexOf(qs) >= 0); }).sort(function (a, b) { return !a.y - !b.y; }).slice(0, 12); if (eu !== vez || !ach.length) return; achou += ach.length; var v0 = $('.vazio:not(.espera)', cx); if (v0) cx.removeChild(v0);
+        var ach = livresCom(lv, q).slice(0, 12); if (eu !== vez || !ach.length) return; achou += ach.length; var v0 = $('.vazio:not(.espera)', cx); if (v0) cx.removeChild(v0);
         var s = document.createElement('section'); s.className = 'achouc'; s._o = -1; s.innerHTML = '<h2>Grátis e legais</h2><div class="gradel">' + ach.map(htmlLivre).join('') + '</div>'; cx.insertBefore(s, cx.firstChild);
       });
       l.slice(0, 24).forEach(function (k) {
@@ -1485,5 +1516,5 @@ if (Z.naTV) {
   CL.abrirserv = function (d) { if (window.TV && PELO_CEL.indexOf(d.k) >= 0) peloCel(d.k); else abrirSite(d); };
   CL.chave = function () { if (window.TV) peloCel('mdb'); else ir('servicos'); };
 }
-window.Cinema = { servicos: mudouServicos, proprios: function () { if (!juntarProprios()) return; pronto = null; salvarJa(); preparar().then(mudou); }, salvar: salvarJa, travar: function () { travado = true; }, familia: function () { if (juntarFamilia()) { mudou(); if (aqui === 'addons' && paginas.addons) telaAddons(paginas.addons); } }, abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { F: F, lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
+window.Cinema = { buscarEm: buscarEm, servicos: mudouServicos, proprios: function () { if (!juntarProprios()) return; pronto = null; salvarJa(); preparar().then(mudou); }, salvar: salvarJa, travar: function () { travado = true; }, familia: function () { if (juntarFamilia()) { mudou(); if (aqui === 'addons' && paginas.addons) telaAddons(paginas.addons); } }, abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { F: F, lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
 })(window.Zapeia);

@@ -8,6 +8,9 @@ h = '\n'.join(l for l in h.split('\n') if not re.search(r'rel="(manifest|icon|ap
 velho = """document.write('<link rel="stylesheet" href="claro.css" id="folhaclara">')"""; assert h.count(velho) == 1
 h = h.replace(velho, "var f=document.createElement('link');f.rel='stylesheet';f.href='claro.css';f.id='folhaclara';document.head.appendChild(f)"); assert 'document.write' not in h
 h = h.replace('<link rel="stylesheet" href="celular.css">', '<link rel="stylesheet" href="celular.css">\n<link rel="stylesheet" href="tv.css">', 1); assert 'tv.css' in h
+# os arquivos que a TV vai pedir logo em seguida começam a baixar junto com os estilos, e não só depois deles
+adianta = ''.join('<link rel="preload" as="script" href="%s">\n' % u for u in ('m3u.js', 'app.js', 'icones/abertura.js', 'tv.js')) + ''.join('<link rel="preload" as="fetch" crossorigin href="%s">\n' % u for u in ('dados/brasil.json', 'dados/info.json'))
+h = h.replace('<link rel="stylesheet" href="app.css">', adianta + '<link rel="stylesheet" href="app.css">', 1); assert adianta in h
 open(os.path.join(R, 'tv/app.html'), 'w').write(h)
 # data fixa: o arquivo só fica diferente quando o conteúdo dele muda
 with zipfile.ZipFile(os.path.join(R, 'tv/zapeia.wgt'), 'w', zipfile.ZIP_DEFLATED) as z:

@@ -105,3 +105,27 @@ body.natv{--topo:0px;--base:0px;--lado:calc(132*var(--u));--margem:calc(60*var(-
 }
 /* letras das partes novas, no tamanho de sofá */
 .natv .embr p,.natv .depois>button,.natv .depois>a,.natv .cine .levar p{font-size:calc(22*var(--u))}
+
+/* ---------- leveza: o processador da TV é fraco, então a tela só desenha o que aparece ---------- */
+/* tela que não está à vista sai da conta; a que está tem fundo próprio, e aí rola sem ser redesenhada a cada passo */
+.natv .vista{display:none;background:var(--preto)}.natv .vista.viva{display:block;transition:none}
+.natv .prateleira,.natv .estante,.natv .linhat{contain:layout style}
+/* o que muda com o controle muda na hora, sem meio do caminho */
+.natv .vista *,.natv .vista *::before,.natv .vista *::after,.natv #menu *,.natv #controles *,.natv #escolha *{transition:none!important}
+/* brilho do foco sem borrão grande */
+.natv.teclado .canal:focus .vidro,.natv.teclado .poster:focus .foto,.natv.teclado .cont:focus .foto,.natv.teclado .livre:focus .foto{box-shadow:0 0 0 calc(5*var(--u)) var(--fo),0 calc(10*var(--u)) calc(34*var(--u)) rgba(139,69,255,.8)}
+/* as cenas somem na borda com um degradê por cima, que pesa bem menos que recortar a imagem */
+.natv .cartao .tela,.natv .palco .fundo{-webkit-mask-image:none;mask-image:none}
+.natv .cartao .tela::after{content:"";position:absolute;z-index:1;left:-1px;top:0;bottom:0;width:48%;background:linear-gradient(90deg,var(--preto),rgba(0,0,0,0))}
+.natv .palco::before{content:"";position:absolute;z-index:1;left:22%;top:0;bottom:0;width:37%;background:linear-gradient(90deg,var(--preto),rgba(0,0,0,0))}
+/* busca: canais, filmes e séries em fileiras */
+.natv .achados .prateleira{min-height:0;margin-bottom:calc(20*var(--u))}.natv .odbusca .estante{padding-top:calc(8*var(--u));margin-bottom:calc(16*var(--u))}.natv .odbusca .dicac{font-size:calc(24*var(--u))}
+.natv .vertodos .vidro b{font-size:calc(30*var(--u))}
+.natv .achados{padding-top:calc(22*var(--u))}.natv .achados .fileira{align-items:flex-start}
+/* a capa que cresce no foco não encosta mais no título da fileira */
+.natv .cine .estante .fileira,.natv .cine .linhat .fileira{padding-top:calc(22*var(--u));padding-bottom:calc(22*var(--u))}
+/* guia do Modo TV: linha fora da tela não é desenhada. A altura é fixa, então nada pula */
+.natv #tv .linhas button{content-visibility:auto;contain-intrinsic-size:100px 3.700em}
+.natv .cine .embr{font-size:calc(24*var(--u))}.natv .cine .levar p,.natv .vista .levar p,.natv .vista .relato b,.natv .vista .relato span{font-size:calc(22*var(--u))!important}.natv .cine .pg-inicio>.alto .redondo{background:rgba(8,3,18,.6)}
+/* no guia, o nome do programa começa da esquerda: centralizado, perdia as primeiras letras quando era comprido */
+.natv #tv .linhas .bloco{display:block}
