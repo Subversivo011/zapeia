@@ -549,7 +549,8 @@ document.addEventListener('visibilitychange', function () { var f = guardado.fam
 /* ---------- perfis: favoritos, vistos, biblioteca, continuar assistindo e conta do Stremio de cada um, neste aparelho ---------- */
 /* o avatar é um gatinho: pelo, estampa, olhos, acessório, roupa, fundo e expressão, guardados como "1.1.1.3.8.3.1". Quantas opções há de cada uma: */
 var GATO = [['fur', 15], ['pat', 9], ['eye', 8], ['acc', 21], ['clo', 15], ['bg', 22], ['exp', 12]];
-var PRONTOS = ['2.3.1.16.0.1.1', '1.1.1.3.8.3.1', '6.7.2.1.13.6.0', '3.8.2.11.11.2.4', '0.1.0.5.0.0.3', '2.0.0.14.10.7.7', '3.6.3.20.9.18.1', '11.0.5.17.7.19.6', '9.0.2.4.3.1.11', '10.8.3.2.14.4.7', '14.2.3.12.12.5.5', '8.5.1.19.2.2.2'];
+/* todo gatinho começa do zero: pelo liso, sem roupa nem acessório */
+var GATO0 = '0.0.0.0.7.0.0';
 /* fazendoP é o perfil aberto para criar ou editar: { id, n, a } */
 /* aparência clara ou escura: fica no perfil da pessoa; sem perfil, no aparelho. A chave zapeia-tema é só um espelho, para o index.html já abrir na cor certa */
 var NOME = '<svg class="nomef" role="img" aria-label="Fêstiflix"><use href="#nomefe" xlink:href="#nomefe"/></svg>';
@@ -568,8 +569,7 @@ var travado = false, destinoP = '', editandoP = false, fazendoP = null, abaG = 0
 function gatoVale(a) { var p = String(a || '').split('.'); return p.length === GATO.length && p.every(function (x, i) { return /^\d+$/.test(x) && +x < GATO[i][1]; }); }
 function opcoesG(a) { var o = {}; a.split('.').forEach(function (x, i) { o[GATO[i][0]] = +x; }); return o; }
 function textoG(o) { return GATO.map(function (x) { return o[x[0]]; }).join('.'); }
-function perfis() { try { var p = JSON.parse(localStorage.getItem('zapeia-perfis')); if (p && Array.isArray(p.l)) { p.l.forEach(function (x, i) { x.a = String(x.a || '').replace(/^(\d+\.\d+\.\d+\.\d+)\.(1[5-9]|[2-4]\d)\./, '$1.1.'); if (!gatoVale(x.a)) x.a = PRONTOS[i % PRONTOS.length]; }); return p; } } catch (e) {} return { l: [], at: '' }; }
-function gatoLivre(p) { var l = PRONTOS.filter(function (v) { return !p.l.some(function (x) { return x.a === v; }); }); return l[0] || PRONTOS[0]; }
+function perfis() { try { var p = JSON.parse(localStorage.getItem('zapeia-perfis')); if (p && Array.isArray(p.l)) { p.l.forEach(function (x) { x.a = String(x.a || '').replace(/^(\d+\.\d+\.\d+\.\d+)\.(1[5-9]|[2-4]\d)\./, '$1.1.'); if (!gatoVale(x.a)) x.a = GATO0; }); return p; } } catch (e) {} return { l: [], at: '' }; }
 function carregarGato() { return biblioteca('icones/gatinho.js').then(function () { if (!window.Gatinho) throw new Error('gatinho'); }); }
 /* o desenho chega depois na primeira vez; até lá o lugar dele fica guardado */
 function miolo(a) { return window.Gatinho ? window.Gatinho.svg(opcoesG(a)) : ''; }
@@ -636,7 +636,7 @@ function tocarAbertura(vai, fim, inicio) {
 function chegar(d, nome) { function vai() { ir(d || 'inicio'); } function oi() { if (nome) recado('Oi, ' + nome); } if (!tocarAbertura(vai, oi)) { vai(); oi(); } }
 function telaPerfis() {
   if (faltaAbrir) prepararAbertura().catch(function () {});
-  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: gatoLivre(p) })); v.classList.toggle('editap', editandoP && !f);
+  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: GATO0 })); v.classList.toggle('editap', editandoP && !f);
   if (!f) { v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
   v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
     '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><div class="palcog"><i class="bolap grande" data-gato="' + f.a + '">' + miolo(f.a) + '</i><button type="button" class="sorte" data-perfil="sorte" aria-label="Sortear um gatinho">' + risco('dado') + '</button></div><div class="abag" role="tablist"></div><div class="opsg"></div>' +
@@ -649,7 +649,7 @@ function telaPerfis() {
   if (!f.id && !naTV && !('ontouchstart' in window)) n.focus();
 }
 /* as opções do gatinho, por aba */
-var ABASG = ['Gatinhos', 'Pelo', 'Rosto', 'Roupas', 'Acessórios', 'Fundo'];
+var ABASG = ['Pelo', 'Rosto', 'Roupas', 'Acessórios', 'Fundo'];
 function pintarOpcoes() {
   var v = vistas.perfis, f = fazendoP, G = window.Gatinho, cx = $('.opsg', v), o, h = '', foco = document.activeElement, era = foco && v.contains(foco) && foco.dataset.perfil;
   if (!G) { cx.innerHTML = '<div class="vazio espera">Chamando os gatinhos</div>'; carregarGato().then(function () { if (fazendoP && viva === v) { pintarGatos(v); pintarOpcoes(); } }, function () { cx.innerHTML = '<div class="vazio"><strong>Os gatinhos não vieram.</strong>Dá para criar o perfil e escolher depois.</div>'; }); return; }
@@ -658,12 +658,11 @@ function pintarOpcoes() {
   function bt(k, i, dentro, nome, classe, escrito) { return '<button type="button" class="' + classe + '" data-perfil="g:' + k + ':' + i + '" aria-pressed="' + (o[k] === i) + '" aria-label="' + esc(nome) + '">' + dentro + (escrito ? '<b>' + esc(escrito) + '</b>' : '') + '</button>'; }
   function cores(k, l, cor) { return '<div class="coresg">' + l.map(function (x) { return bt(k, x[1], '<i style="background:' + cor(x[0]) + '"></i>', x[0][0], 'corg'); }).join('') + '</div>'; }
   function num(l) { return l.map(function (x, i) { return [x, i]; }); } function quadros(l) { return '<div class="quadrosg">' + l.join('') + '</div>'; }
-  if (abaG === 0) h = '<h2>Escolha um e mude o que quiser</h2>' + quadros(PRONTOS.map(function (a) { return '<button type="button" class="prontog" data-perfil="p:' + a + '" aria-pressed="' + (a === f.a) + '" aria-label="Gatinho pronto"><i>' + miolo(a) + '</i></button>'; }));
-  if (abaG === 1) h = '<h2>Cor</h2>' + cores('fur', num(G.SG.fur), function (x) { return x[1]; }) + (o.fur === G.SPHYNX ? '<p class="dicag">O Sphynx não tem pelo, então não tem estampa.</p>' : '<h2>Estampa</h2>' + quadros(G.SG.pat.map(function (x, i) { return bt('pat', i, '<i class="redg">' + G.svg({ fur: o.fur, pat: i, eye: o.eye, acc: 0, clo: 7, bg: o.bg, exp: 0 }) + '</i>', 'Estampa ' + x, 'quadrog', x); })));
-  if (abaG === 2) h = '<h2>Expressão</h2>' + quadros(G.EXP.map(function (x, i) { var q = com('exp', i); q.acc = 0; return bt('exp', i, '<i class="redg">' + G.svg(q) + '</i>', x[0], 'quadrog', x[0]); })) + '<h2>Cor dos olhos</h2>' + cores('eye', num(G.SG.eye), function (x) { return x[2] ? 'linear-gradient(90deg,' + x[1] + ' 50%,' + x[2] + ' 50%)' : x[1]; });
-  if (abaG === 3) h = '<h2>Roupas</h2>' + quadros(num(G.SG.clo).slice(0, G.UNI0).sort(function (a, b) { return (b[1] === 7) - (a[1] === 7); }).map(function (x) { return bt('clo', x[1], x[1] === 7 ? '<i class="semg">' + risco('proibido') + '</i>' : '<i>' + G.roupa(x[1]) + '</i>', x[0][0], 'quadrog', x[1] === 7 ? 'Nenhuma' : x[0][0]); }));
-  if (abaG === 4) h = '<h2>Acessórios</h2>' + quadros(G.SG.acc.map(function (x, i) { return bt('acc', i, (i ? '<i>' + G.acessorio(i) : '<i class="semg">' + risco('proibido')) + '</i>', x[0], 'quadrog', x[0]); }));
-  if (abaG === 5) h = '<h2>Cores</h2>' + cores('bg', num(G.SG.bg).filter(function (x) { return !x[0][2]; }), function (x) { return 'radial-gradient(circle at 35% 30%,' + x[1][0] + ',' + x[1][1] + ')'; }) + '<h2>Orgulho LGBTQIAPN+</h2>' + quadros(num(G.SG.bg).filter(function (x) { return x[0][2]; }).map(function (x) { return bt('bg', x[1], '<i class="redg"><svg viewBox="0 0 200 200" aria-hidden="true">' + G.bandeira(x[0][2]) + '</svg></i>', x[0][0], 'quadrog', maiusc(x[0][0].replace(/^Bandeira /, ''))); }));
+  if (abaG === 0) h = '<h2>Cor</h2>' + cores('fur', num(G.SG.fur), function (x) { return x[1]; }) + (o.fur === G.SPHYNX ? '<p class="dicag">O Sphynx não tem pelo, então não tem estampa.</p>' : '<h2>Estampa</h2>' + quadros(G.SG.pat.map(function (x, i) { return bt('pat', i, '<i class="redg">' + G.svg({ fur: o.fur, pat: i, eye: o.eye, acc: 0, clo: 7, bg: o.bg, exp: 0 }) + '</i>', 'Estampa ' + x, 'quadrog', x); })));
+  if (abaG === 1) h = '<h2>Expressão</h2>' + quadros(G.EXP.map(function (x, i) { var q = com('exp', i); q.acc = 0; return bt('exp', i, '<i class="redg">' + G.svg(q) + '</i>', x[0], 'quadrog', x[0]); })) + '<h2>Cor dos olhos</h2>' + cores('eye', num(G.SG.eye), function (x) { return x[2] ? 'linear-gradient(90deg,' + x[1] + ' 50%,' + x[2] + ' 50%)' : x[1]; });
+  if (abaG === 2) h = '<h2>Roupas</h2>' + quadros(num(G.SG.clo).slice(0, G.UNI0).sort(function (a, b) { return (b[1] === 7) - (a[1] === 7); }).map(function (x) { return bt('clo', x[1], x[1] === 7 ? '<i class="semg">' + risco('proibido') + '</i>' : '<i>' + G.roupa(x[1]) + '</i>', x[0][0], 'quadrog', x[1] === 7 ? 'Nenhuma' : x[0][0]); }));
+  if (abaG === 3) h = '<h2>Acessórios</h2>' + quadros(G.SG.acc.map(function (x, i) { return bt('acc', i, (i ? '<i>' + G.acessorio(i) : '<i class="semg">' + risco('proibido')) + '</i>', x[0], 'quadrog', x[0]); }));
+  if (abaG === 4) h = '<h2>Cores</h2>' + cores('bg', num(G.SG.bg).filter(function (x) { return !x[0][2]; }), function (x) { return 'radial-gradient(circle at 35% 30%,' + x[1][0] + ',' + x[1][1] + ')'; }) + '<h2>Orgulho LGBTQIAPN+</h2>' + quadros(num(G.SG.bg).filter(function (x) { return x[0][2]; }).map(function (x) { return bt('bg', x[1], '<i class="redg"><svg viewBox="0 0 200 200" aria-hidden="true">' + G.bandeira(x[0][2]) + '</svg></i>', x[0][0], 'quadrog', maiusc(x[0][0].replace(/^Bandeira /, ''))); }));
   cx.innerHTML = h; $('.abag', v).innerHTML = ABASG.map(function (x, i) { return '<button type="button" role="tab" data-perfil="aba:' + i + '" aria-selected="' + (i === abaG) + '">' + x + '</button>'; }).join('');
   if (era) { foco = $$('[data-perfil]', v).filter(function (b) { return b.dataset.perfil === era; })[0]; if (foco && foco !== document.activeElement) { if (corpo.classList.contains('teclado')) focar(foco); else try { foco.focus({ preventScroll: true }); } catch (e) {} } }
 }
@@ -674,10 +673,10 @@ function tocarPerfil(k) {
   var p = perfis(), v = vistas.perfis, x, q = k.split(':');
   if (k === 'pular') { if (fazendoP && p.l.length) return abrirFeitio(null); fazendoP = null; guardado.pediuP = 1; salvar(); return chegar(destinoP); }
   if (q[0] === 'aba') { abaG = +q[1]; pintarOpcoes(); x = $('.abag [aria-selected=true]', v); x.parentNode.scrollLeft = x.offsetLeft - 60; var fx = $('.palcog', v).getBoundingClientRect().bottom - $('.abag', v).getBoundingClientRect().top, alto = $('.opsg', v).getBoundingClientRect().top - $('.abag', v).getBoundingClientRect().bottom; if (fx > -2 && alto < 0) v.scrollTop += alto; $('.opsg', v).scrollTop = 0; return; }
-  if (q[0] === 'p') return vestirGato(q[1]); if (q[0] === 'g') { x = opcoesG(fazendoP.a); x[q[1]] = +q[2]; return vestirGato(textoG(x)); }
+  if (q[0] === 'g') { x = opcoesG(fazendoP.a); x[q[1]] = +q[2]; return vestirGato(textoG(x)); }
   if (k === 'sorte') return vestirGato(GATO.map(function (g) { var r = Math.floor(Math.random() * (g[0] === 'bg' ? 12 : g[1])); return g[0] === 'bg' && r > 7 ? r + 10 : r; }).join('.'));
   if (k === 'editar') { editandoP = !editandoP; telaPerfis(); return corpo.classList.contains('teclado') && focar($('.bolas button', v)); }
-  if (k === 'novo') return abrirFeitio({ id: '', n: '', a: gatoLivre(p) }); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
+  if (k === 'novo') return abrirFeitio({ id: '', n: '', a: GATO0 }); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
   if (k !== 'apagar') return editandoP ? abrirFeitio({ id: x.id, n: x.n, a: x.a }) : abrirPerfil(k, destinoP);
   escolher('Apagar ' + x.n + '? Os favoritos e a biblioteca dele somem deste aparelho.', [[1, 'Apagar'], [0, 'Manter']], null, function (s) {
     if (!s) return; p.l = p.l.filter(function (y) { return y !== x; }); editandoP = false; fazendoP = null; localStorage.removeItem('zapeia-p-' + x.id); if (p.at !== x.id) { gravarPerfis(p); return abrirFeitio(null); }
