@@ -31,10 +31,11 @@ h2,h3{font-family:var(--titulo);font-weight:750;letter-spacing:-.015em;line-heig
 @media(hover:hover) and (pointer:fine){#menu button:hover{color:#fff}}
 /* baixar o programa e, dentro dele, tela cheia: ficam no pé do menu, longe das telas, porque são ações */
 #menu .pe{position:absolute;left:50%;bottom:14px;width:84px;height:78px;margin:0 0 0 -42px;color:#d9cdf0;font-size:12.5px;font-weight:600}#menu .telapc{line-height:1.15;color:#9a90ae;font-weight:500}
-#menu .baixapc i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:15px;background:linear-gradient(150deg,#a66bff,#7a2ff5 60%,#5b1fd0);color:#fff;box-shadow:0 8px 22px -8px rgba(139,69,255,.9);transition:transform .15s}#menu .baixapc svg{width:25px;height:25px;color:#fff}
-@media(hover:hover) and (pointer:fine){#menu .baixapc:hover i{transform:translateY(-2px)}}
-@media(min-width:761px) and (max-height:760px){.compc #menu button:not(.pe){height:60px;margin:2px 0}.compc #menu{padding-bottom:58px}}
-@media(min-width:761px) and (max-height:640px){.compc #menu button:not(.pe){height:54px;margin:0}.compc #menu{padding-bottom:64px}#menu .pe{bottom:6px;height:60px}#menu .pe span{display:none}}
+#menu .baixadores{height:auto}#menu .baixapc{flex-direction:row;width:84px;height:34px;margin:6px 0 0;border-radius:12px;background:rgba(198,166,255,.15);color:#efe6ff;font-size:12.5px;font-weight:650;letter-spacing:-.01em;transition:background-color .15s}#menu .baixapc svg{width:16px;height:16px;margin-right:4px;stroke-width:2.2}#menu .baixapc span{margin:0}
+#menu .baixapc.seu{background:var(--roxo);color:#fff;box-shadow:0 8px 20px -9px rgba(139,69,255,.9)}#menu .baixapc.seu svg{color:#fff}
+@media(hover:hover) and (pointer:fine){#menu .baixapc:hover{background:rgba(198,166,255,.28)}#menu .baixapc.seu:hover{background:#9a5cff}}
+@media(min-width:761px) and (max-height:760px){.compc #menu button:not(.pe):not(.baixapc){height:60px;margin:2px 0}.compc #menu{padding-bottom:58px}}
+@media(min-width:761px) and (max-height:640px){.compc #menu button:not(.pe):not(.baixapc){height:54px;margin:0}.compc #menu{padding-bottom:64px}#menu .telapc{bottom:6px;height:60px}#menu .telapc span{display:none}#menu .baixadores{bottom:8px}#menu .baixapc{height:30px;margin-top:4px}}
 @media(max-width:760px){#menu .pe{display:none}}
 
 /* ---------- telas ---------- */

@@ -32,14 +32,9 @@ function recarregar() { try { sessionStorage.setItem('zapeia-dentro', '1'); } ca
 var guardado = { fav: [], rec: [], vol: 1, mudo: false, sabe: {}, dev: {}, quedas: {} };
 try { var lido = JSON.parse(localStorage.getItem('zapeia') || '{}'); Object.keys(lido).forEach(function (k) { guardado[k] = lido[k]; }); } catch (e) {}
 /* computador: Windows e Mac têm um programa para baixar. Ele é montado em pc/ e fica em Releases, sempre no mesmo endereço.
-   Fica vazio na TV, no celular, no tablet, no Xbox e dentro do próprio programa, que se apresenta em window.FestiflixPC. O do Mac só é oferecido depois que o arquivo está lá */
-var SISTEMA = naTV || window.FestiflixPC ? '' : /Windows NT/.test(UA) && !/Xbox|Phone/.test(UA) ? 'Windows' : /Macintosh/.test(UA) && !(navigator.maxTouchPoints > 1) ? 'Mac' : '', PC = SISTEMA === 'Mac' && !guardado.temMac ? '' : SISTEMA;
-function baixarPC() { var a = document.createElement('a'); a.href = 'https://github.com/Subversivo011/zapeia/releases/download/programa/Festiflix-' + (PC === 'Mac' ? 'Mac.dmg' : 'Windows.exe'); a.download = ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
-function verMac() {
-  if (SISTEMA !== 'Mac' || PC) return; fetch('https://api.github.com/repos/Subversivo011/zapeia/releases/tags/programa').then(function (r) { return r.json(); }).then(function (d) {
-    if (!(d.assets || []).some(function (a) { return a.name === 'Festiflix-Mac.dmg' && a.state === 'uploaded'; })) return; guardado.temMac = 1; salvar(); PC = window.Zapeia.pc = 'Mac'; iconePC(); if (viva && viva === vistas.inicio && viva.scrollTop < 40) telaInicio();
-  }).catch(function () {});
-}
+   Fica vazio na TV, no celular, no tablet, no Xbox e dentro do próprio programa, que se apresenta em window.FestiflixPC. */
+var PC = naTV || window.FestiflixPC ? '' : /Windows NT/.test(UA) && !/Xbox|Phone/.test(UA) ? 'Windows' : /Macintosh/.test(UA) && !(navigator.maxTouchPoints > 1) ? 'Mac' : '';
+function baixarPC(qual) { var a = document.createElement('a'); a.href = 'https://github.com/Subversivo011/zapeia/releases/download/programa/Festiflix-' + ((qual || PC) === 'Mac' ? 'Mac.dmg' : 'Windows.exe'); a.download = ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
 var salvarDepois;
 function salvar() { if (travado) return; clearTimeout(salvarDepois); salvarDepois = setTimeout(function () { try { localStorage.setItem('zapeia', JSON.stringify(guardado)); } catch (e) {} }, 250); }
 /* sabe[id] = [quando, deu certo?, endereço que tocou, motor que tocou] */
@@ -1581,7 +1576,9 @@ var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: des
   favoritar: function () { favoritar(atual.i); }, semdica: function () { guardado.semDica = 1; salvar(); var e = $('.dica'); if (e) e.parentNode.removeChild(e); }, semPC: function () { guardado.semPC = 1; salvar(); var d = $('.dicapc'); if (d) d.parentNode.removeChild(d); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
   todosbusca: function () { var b = $('.vertodos', vistas.buscar), f = b && b.parentNode, l = f && f._todos, g; if (!l) return; g = document.createElement('div'); g.className = 'grade canais'; g.dataset.lista = f.dataset.lista; if (f.parentNode.classList.contains('trilhos')) f = f.parentNode; f.parentNode.replaceChild(g, f); encherGrade(g, l, function (c) { return htmlFicha(c, true); }, vistas.buscar); if (corpo.classList.contains('teclado')) focar(g.children[Math.min(29, g.children.length - 1)]); },
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
-  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, baixarPC: function () { baixarPC(); verTuto('instalar', true); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
+  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, baixarPC: function () { baixarE(PC); }, baixarWindows: function () { baixarE('Windows'); }, baixarMac: function () { baixarE('Mac'); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
+/* baixa e mostra como abrir */
+function baixarE(qual) { baixarPC(qual); verTuto('instalar', qual); }
 function verTuto(so, baixou) { tutorial(so, baixou).catch(function () { recado('Não carregou. Confira a internet'); }); }
 function abrirDoMini() { player._veio = true; modo('cheio'); enderecar('#ver/' + encodeURIComponent(atual.i), true); }
 var segurou = false;
@@ -1843,10 +1840,10 @@ function dicaPC(v) {
   if (noApp || guardado.semPC) return; var e = document.createElement('section'); e.className = 'dica dicapc';
   e.innerHTML = '<img src="icones/icone-180.png" alt="" width="58" height="58"><div><b>Fêstiflix para ' + PC + '</b><p>Abre em uma janela só dele, com ícone no computador.</p></div><button class="botao forte" data-faz="baixarPC">' + risco('baixar') + 'Baixar</button><button class="fechad" data-faz="semPC" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>'; var m = $('.agora', v); v.insertBefore(e, m ? m.nextSibling : null);
 }
-/* e no menu lateral o ícone fica sempre: um clique já baixa */
-function iconePC() {
-  if (!PC || noApp || $('#menu .baixapc')) return; var b = document.createElement('button'); b.className = 'pe baixapc'; b.dataset.faz = 'baixarPC'; b.title = 'Baixar o Fêstiflix para ' + PC; b.setAttribute('aria-label', b.title);
-  b.innerHTML = '<i>' + risco('baixar') + '</i><span>Baixar app</span>'; $('#menu').appendChild(b); corpo.classList.add('compc');
+/* e no menu lateral os dois ficam sempre, com o do sistema da pessoa em destaque: um clique já baixa */
+function botoesPC() {
+  if (!PC || noApp || $('#menu .baixadores')) return; var d = document.createElement('div'); d.className = 'pe baixadores';
+  d.innerHTML = ['Windows', 'Mac'].map(function (x) { var t = 'Baixar o Fêstiflix para ' + x; return '<button class="baixapc' + (x === PC ? ' seu' : '') + '" data-faz="baixar' + x + '" title="' + t + '" aria-label="' + t + '">' + risco('baixar') + '<span>' + x + '</span></button>'; }).join(''); $('#menu').appendChild(d); corpo.classList.add('compc');
 }
 /* dentro do programa, o mesmo lugar é da tela cheia da janela inteira. A versão 1.0 dele ainda não tem esse pedido, e aí vale a tela cheia da página */
 function botaoTela() {
@@ -2377,7 +2374,7 @@ function atualizar() {
 window.Zapeia = { pc: PC, baixarPC: baixarPC, bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, trocarAddon: trocarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, aosPoucos: aosPoucos, comSetas: function (f) { if (!naTV && !cel) ligarSetas(f); }, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, hora: hora, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro, vistaViva: function () { return viva; }, instalador: function (usou) { var e = avisoInstalar; if (usou) avisoInstalar = null; return e; } });
-iconePC(); botaoTela(); setTimeout(verMac, 1500);
+botoesPC(); botaoTela();
 if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); pintarSelos(); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */

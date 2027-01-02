@@ -27,5 +27,6 @@
 .dia .add .redondo.falta{background:var(--roxo);color:#fff}
 .dia .add small.falta{color:#8a4b00}
 .dia .quadroc{background:#fff}
-/* o desenho do botão de baixar fica branco, como no escuro */
-.dia #menu .baixapc i,.dia #menu .baixapc svg{color:#fff}
+/* os botões de baixar: o do sistema da pessoa roxo com letra branca, o outro claro */
+.dia #menu .baixapc{background:#ece4fb;color:#33146e}.dia #menu .baixapc.seu,.dia #menu .baixapc.seu svg{color:#fff}.dia #menu .baixapc.seu{background:#7a2ff5}
+@media(hover:hover) and (pointer:fine){.dia #menu .baixapc:hover{background:#ddd0f7}.dia #menu .baixapc.seu:hover{background:#6a22e0}}

@@ -6,7 +6,7 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 ## No computador
 
-No navegador do Windows e do Mac, o site oferece um programa para baixar: um ícone fixo no pé do menu lateral, que baixa com um clique, uma faixa no Início, o tutorial e Configurações, Ajuda. O do Mac só aparece depois que `Festiflix-Mac.dmg` está em Releases, e ele só vai para lá se abrir no teste. TV, celular, tablet, Xbox e Linux não veem a oferta, e o próprio programa se identifica por `window.FestiflixPC` para não oferecer a si mesmo.
+No navegador do Windows e do Mac, o site oferece um programa para baixar: dois botões fixos no pé do menu lateral, Windows e Mac, que baixam com um clique, uma faixa no Início, o tutorial e Configurações, Ajuda. Os links são `releases/download/programa/Festiflix-Windows.exe` e `Festiflix-Mac.dmg`, e cada arquivo só vai para lá se abrir no teste. TV, celular, tablet, Xbox e Linux não veem a oferta, e o próprio programa se identifica por `window.FestiflixPC` para não oferecer a si mesmo.
 
 - O programa fica em `pc/` (Electron). Ele abre o site que está no ar, então as novidades chegam sem baixar de novo.
 - `.github/workflows/programa.yml` monta o `.exe` e o `.dmg`, instala em uma máquina Windows e em um Mac, testa com `pc/testar.mjs` e põe os arquivos na versão `programa`, em Releases. O endereço é sempre o mesmo.
