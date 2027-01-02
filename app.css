@@ -449,3 +449,4 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
 .prova{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 /* rádio e canal só com som: o logo fica no lugar da imagem */
 .sosom #sintonia{opacity:1;visibility:visible}.sosom #sintonia .aviso,.sosom #sintonia .acoes{display:none}
+.tituloc .tvl{display:inline-flex;align-items:center;margin-top:18px;padding:0 22px 0 17px}.tituloc .tvl svg{width:23px;height:23px;margin-right:9px;fill:none;stroke:currentColor;stroke-width:1.900;stroke-linecap:round;stroke-linejoin:round}

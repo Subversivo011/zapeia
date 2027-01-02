@@ -170,6 +170,7 @@
 }
 .dia .canal.grupo::before{background:var(--k87)}
 .dia .opcoes.numeros>button{background:var(--k88)}
+.dia .tituloc .tvl svg{fill:none;stroke:currentColor}
 .dia .ic{fill:none;stroke:currentColor}
 .dia .ic .a{fill:currentColor;stroke:none}
 .dia .canal .vidro,.dia .linha .vidro,.dia #tv .vidro,.dia .cartao .de .vidro,.dia .cel #passagem .vidro,.dia .abre .vidro{background:linear-gradient(155deg,var(--k89),rgba(255,255,255,0) 48%,var(--k90)),var(--cor,var(--k91));box-shadow:inset 0 0 0 1px var(--k92)}
