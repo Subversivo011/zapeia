@@ -1,0 +1,9 @@
+/* Traz o ffmpeg que vai junto no programa, conferindo se é exatamente o arquivo esperado. Roda antes de montar. */
+import fs from 'node:fs'; import zlib from 'node:zlib'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
+const DE = 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/', SOMA = { 'win32-x64': '8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77', 'darwin-arm64': '8923876afa8db5585022d7860ec7e589af192f441c56793971276d450ed3bbfa', 'darwin-x64': '929b375c1182d956c51f7ac25e0b2b0411fb01f6f407aa15c9758efeb4242106' };
+async function trazer(nome, para) { const r = await fetch(DE + 'ffmpeg-' + nome + '.gz'); if (!r.ok) throw new Error(nome + ': ' + r.status); const b = Buffer.from(await r.arrayBuffer()), s = crypto.createHash('sha256').update(b).digest('hex'); if (s !== SOMA[nome]) throw new Error(nome + ': o arquivo não é o esperado'); fs.writeFileSync(para, zlib.gunzipSync(b), { mode: 0o755 }); }
+fs.rmSync('ffmpeg', { recursive: true, force: true }); fs.mkdirSync('ffmpeg');
+if (process.platform === 'win32') await trazer('win32-x64', 'ffmpeg/ffmpeg.exe');
+else if (process.platform === 'darwin') { await trazer('darwin-arm64', 'ffmpeg/a'); await trazer('darwin-x64', 'ffmpeg/b'); execFileSync('lipo', ['-create', 'ffmpeg/a', 'ffmpeg/b', '-output', 'ffmpeg/ffmpeg']); fs.rmSync('ffmpeg/a'); fs.rmSync('ffmpeg/b'); execFileSync('codesign', ['--force', '-s', '-', 'ffmpeg/ffmpeg']); }
+fs.writeFileSync('ffmpeg/LICENCA.txt', 'O ffmpeg desta pasta é um programa à parte, usado pelo Fêstiflix para refazer o som de alguns filmes.\nLicença: GNU General Public License, versão 3 (https://www.gnu.org/licenses/gpl-3.0.html).\nDe onde veio: https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1\nCódigo-fonte: https://ffmpeg.org/download.html e https://github.com/FFmpeg/FFmpeg\n');
+console.log(fs.readdirSync('ffmpeg').map(f => f + ' ' + fs.statSync('ffmpeg/' + f).size).join('\n'));
