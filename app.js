@@ -532,14 +532,15 @@ function misturarGatos(N, r) {
 function gatosVistos() { var p = perfis(); p.l.forEach(function (x) { x.b = gavetaDe(x.id, p).fav.slice(0, 400); x.vq = Math.max(x.vq || 0, x.q || 1); }); gravarPerfis(p); }
 function misturar(N, n, r) {
   if ((r.tq || 0) > (n.tq || 0)) { n.t = r.t; n.tq = r.tq; } var m = misturarColecoes(N, r), j = m.j, ja2 = m.ad, iguaisC = m.iguais, iguaisG = misturarGatos(N, r.gt);
-  n.em = Date.now(); if (iguaisG && N.igual(j, r) && N.mesmosAddons(ja2, r.ad) && iguaisC && (r.nq || 0) >= (guardado.nq || 0) && (r.tq || 0) >= (n.tq || 0) && (r.pq || 0) >= (guardado.pq || 0) && (r.org || !guardado.org)) return gatosVistos();
+  n.em = Date.now(); if (iguaisG && N.igual(j, r) && N.mesmosAddons(ja2, r.ad) && iguaisC && (r.nq || 0) >= (guardado.nq || 0) && (r.tq || 0) >= (n.tq || 0) && (r.pq || 0) >= (guardado.pq || 0) && (r.p || !minhaPonte()) && (r.org || !guardado.org)) return gatosVistos();
   if (!n.t) { var e = new Error('chave'); e.tipo = 'chave'; throw e; }
   return N.gravar(n, pacote(n), r.sal).then(function () { n.em = Date.now(); gatosVistos(); });
 }
 /* canais, addons, chaves e ponte que vieram de outro aparelho. Serve para a coleção do GitHub e para a mala do código pessoal */
 function misturarColecoes(N, r) {
   var daFam = meus.filter(function (c) { return c.fm; }), aqui = { c: meus.filter(function (c) { return !c.fm; }), x: apagados }, j = N.juntar(aqui, r); if (r.org) guardado.org = 1;
-  if ((r.pq || 0) > (guardado.pq || 0)) { guardado.ponte = r.p; guardado.pq = r.pq; if (r.p) guardado.senhaPonte = r.p.s; mudouPonte(true); }
+  /* a ponte daqui vale mais que a que veio de um convite. Aparelho que ficou sem ela pega de volta, mesmo com a data igual */
+  if (((r.pq || 0) > (guardado.pq || 0) && (r.p || !guardado.ponteF)) || (r.p && r.p.u && !minhaPonte() && (r.pq || 0) >= (guardado.pq || 0))) { guardado.ponte = r.p; guardado.pq = r.pq; if (r.p) { guardado.senhaPonte = r.p.s; delete guardado.ponteF; } mudouPonte(true); familiaMudou(); }
   if (!N.igual(aqui, j)) { var ja = {}; j.c.forEach(function (c) { ja[c.i] = 1; }); meus = j.c.concat(daFam.filter(function (c) { return !ja[c.i]; })); apagados = j.x; fotografar(); trocarMeus(); }
   if ((r.nq || 0) > (guardado.nq || 0)) { guardado.mdb = String(r.nk || ''); guardado.nq = r.nq; }
   var ja2 = N.juntarAddons(proprios(), r.ad); if (!N.mesmosAddons(ja2, guardado.ads)) { guardado.ads = ja2; salvar(); if (window.Cinema) window.Cinema.proprios(); }
@@ -625,14 +626,34 @@ function enviarFamilia(qual) {
 }
 function nomeConvite(c) { var l = genteDe(c); return c.n || (l.length ? l.map(function (x) { return x.n; }).join(', ') : 'Convite sem nome'); }
 function genteDe(c) { return ((guardado.familia || {}).gente || {})[c.k] || []; }
-/* pergunta à ponte quem aceitou cada convite: só o nome e o gatinho. É aqui também que os convites ficam registrados nela */
+/* quem aceitou cada convite: só o nome e o gatinho. A ponte responde na hora, e é aqui que os convites ficam registrados nela.
+   Sem a ponte, ou quando ela não sabe, quem responde é o cadastro da própria pessoa, guardado trancado com o código que nasceu no convite */
 function verGente() {
-  var p = minhaPonte(), l = souDono() ? convites() : []; if (!l.length || !p || !p.u) return Promise.resolve(); if (indoGente) return indoGente;
-  indoGente = fetch(p.u + '/' + encodeURIComponent(p.s) + '/familia', { method: 'POST', credentials: 'omit', body: JSON.stringify({ ids: l.map(function (c) { return c.k; }) }) }).then(function (r) { if (!r.ok) throw new Error('ponte ' + r.status); return r.json(); }).then(function (d) {
-    var f = donoFam(), antes = f.gente || {}, novos = []; l.forEach(function (c) { var a = antes[c.k]; d.g[c.k] = (d.g[c.k] || []).filter(function (x) { return x && x.n; }).map(function (x) { return { p: x.p, n: String(x.n).slice(0, 18), a: gatoVale(x.a) ? x.a : GATO0, d: x.d }; }); if (a) d.g[c.k].forEach(function (x) { if (!a.some(function (y) { return y.p === x.p; })) novos.push(x.n); }); });
-    f.gente = d.g; f.ge = ''; salvar(); if (novos.length) recado(novos.join(' e ') + (novos.length > 1 ? ' aceitaram' : ' aceitou') + ' o seu convite', 5000);
-  }).catch(function (e) { if (/^ponte/.test(e.message)) donoFam().ge = e.message === 'ponte 501' ? 'banco' : 'velha'; }).then(function () { indoGente = null; pintarFamilia(); });
-  return indoGente;
+  var l = souDono() ? convites() : []; if (!l.length) return Promise.resolve(); if (indoGente) return indoGente;
+  indoGente = perguntarPonte(l).then(function (g) { if (g) juntarGente(l, g); return verPeloCodigo(); }).catch(function () {}).then(function () { indoGente = null; pintarFamilia(); }); return indoGente;
+}
+function juntarGente(l, g) {
+  var f = donoFam(), antes = f.gente || {}, novos = [], tudo = {}; l.forEach(function (c) {
+    var a = antes[c.k], q = (g[c.k] || []).filter(function (x) { return x && x.n; }).map(function (x) { var y = { p: x.p, n: String(x.n).slice(0, 18), a: gatoVale(x.a) ? x.a : GATO0, d: x.d }; if (x.cod) y.cod = 1; return y; }); if (!q.length && a) q = a.filter(function (x) { return x.cod; });
+    tudo[c.k] = q; if (a) q.forEach(function (x) { if (!a.some(function (y) { return y.p === x.p; })) novos.push(x.n); });
+  });
+  f.gente = tudo; salvar(); if (novos.length) recado(novos.join(' e ') + (novos.length > 1 ? ' aceitaram' : ' aceitou') + ' o seu convite', 5000);
+}
+function perguntarPonte(l) {
+  var p = minhaPonte(); if (!p || !p.u) return Promise.resolve(null);
+  return fetch(p.u + '/' + encodeURIComponent(p.s) + '/familia', { method: 'POST', credentials: 'omit', body: JSON.stringify({ ids: l.map(function (c) { return c.k; }) }) }).then(function (r) { if (!r.ok) throw new Error('ponte ' + r.status); return r.json(); }).then(function (d) { donoFam().ge = ''; return d && d.g || {}; }).catch(function (e) { donoFam().ge = /^ponte/.test(e.message) ? 'velha' : ''; return null; });
+}
+var vistoCod = 0;
+function verPeloCodigo() {
+  var l = convites(), falta = l.filter(function (c) { return c.cp && !genteDe(c).length; }); if (!falta.length || Date.now() - vistoCod < 25000) return Promise.resolve(); vistoCod = Date.now();
+  return trazerCad().then(function (C) { return Promise.all(falta.map(function (c) { return C.achar('codigo:' + c.cp).then(function (r) { var d = r && r.d; return fichaVale(d) ? [c, { p: d.i, n: d.n, a: d.a, d: Math.max(c.d, Math.min(Date.now(), nasceu(d.i))), cod: 1 }] : null; }); })); }).then(function (r) {
+    r = r.filter(Boolean); if (!r.length) return; var g = {}; l.forEach(function (c) { g[c.k] = genteDe(c); }); r.forEach(function (x) { g[x[0].k] = [x[1]]; }); var f = donoFam(); f.gente = f.gente || {}; r.forEach(function (x) { f.gente[x[0].k] = f.gente[x[0].k] || []; }); juntarGente(l, g);
+  });
+}
+/* a mesma pessoa pode aparecer em dois convites, o antigo de todos e o dela. Fica só no que tem o nome dela */
+function listaGente() {
+  var vi = {}, l = convites(), por = {}; l.slice().sort(function (a, b) { return !a.n - !b.n || a.d - b.d; }).forEach(function (c) { por[c.g] = genteDe(c).filter(function (x) { if (vi[x.p]) return false; return (vi[x.p] = 1); }); });
+  return l.map(function (c) { return [c, por[c.g]]; });
 }
 setInterval(function () { if (!document.hidden && vistas.importar && viva === vistas.importar && viva.dataset.parte === 'familia') verGente(); }, 10000);
 /* de quem foi tirado, sobra um pacote vazio que avisa o aparelho da pessoa. Depois de um tempo ele também some */
@@ -646,7 +667,7 @@ function darCodigos() {
   return carregarNuvem().then(function (N) { l.forEach(function (c) { c.cp = N.novoCodigo(); gravarConvite(c); }); }).catch(function () {});
 }
 /* para as Configurações: quantas pessoas entraram e se algo falhou */
-function quantosFam() { return convites().reduce(function (s, c) { return s + genteDe(c).length; }, 0); }
+function quantosFam() { return listaGente().reduce(function (s, x) { return s + x[1].length; }, 0); }
 function famLigada() { return souDono() ? convites().length > 0 : !!guardado.familia; }
 function erroFam() { var f = guardado.familia; return !f ? '' : f.dono ? convites().map(function (c) { return ((f.env || {})[c.g] || {}).erro; }).filter(Boolean)[0] || '' : f.erro || ''; }
 function linhaFam() {
@@ -679,7 +700,7 @@ function receberFamilia(d) {
 }
 /* quem já estava dentro quando o convite ganhou o código: ele passa a levar ao perfil que a pessoa já usa */
 function adotarCodigo(cp) {
-  var p = perfis(), av = guardado.familia.avs || {}, x = p.l.filter(function (y) { return av[y.id]; })[0]; if (!x || temCodigo(cp)) return; x.cv = (x.cv || []).concat(cp); gravarPerfis(p); mexeuPerfil(2000, true);
+  var p = perfis(), av = guardado.familia.avs || {}, x = p.l.filter(function (y) { return av[y.id]; })[0] || p.l.filter(function (y) { return limpo(y.n) === limpo(guardado.familia.pn); })[0] || (p.l.length === 1 ? p.l[0] : null); if (!x || temCodigo(cp)) return; x.cv = (x.cv || []).concat(cp); gravarPerfis(p); mexeuPerfil(2000, true);
 }
 function temCodigo(cp) { return perfis().l.some(function (x) { return x.c === cp || (x.cv || []).indexOf(cp) >= 0; }); }
 /* quantas pessoas já aceitaram este convite: se ninguém, é a primeira vez e não há perfil para procurar. Sem resposta, devolve -1 */
@@ -691,20 +712,21 @@ function aceitarConvite(t, g, trocar) {
   if (souDono()) { c = convites().filter(function (x) { return x.s === s; })[0]; return c ? perfilDoConvite(c.cp, c.n, [(minhaPonte() || {}).u, c.k]) : Promise.resolve(ruim); }
   if (f && f.s === s && f.erro !== 'senha') return perfilDoConvite(f.cp, f.pn, f.av || []);
   return abrirConvite(s, g).then(function (a) {
-    var d = a.dados; f = guardado.familia; if (!f || trocar || f.id === a.id) { guardado.familia = { id: a.id, s: s, avs: f && f.id === a.id ? f.avs : {} }; receberFamilia(d); } guardado.convidado = 1; salvar(); return perfilDoConvite(/^[0-9A-Z]{12}$/.test(d.cp || '') ? d.cp : '', String(d.pn || '').slice(0, 18), d.av || []);
+    /* aparelho de uma pessoa só: o convite dela toma o lugar do antigo, que era de todos */
+    var d = a.dados; f = guardado.familia; if (f && f.id !== a.id && !f.cp && perfis().l.length < 2) trocar = true; if (f && trocar && f.id !== a.id) avisarDono(true); if (!f || trocar || f.id === a.id) { guardado.familia = { id: a.id, s: s, avs: f && f.id === a.id ? f.avs : {} }; receberFamilia(d); } guardado.convidado = 1; salvar(); return perfilDoConvite(/^[0-9A-Z]{12}$/.test(d.cp || '') ? d.cp : '', String(d.pn || '').slice(0, 18), d.av || []);
   }).catch(function (e) { return { erro: falaFamilia(e) }; });
 }
 function abrirConvite(s, g) { return carregarNuvem().then(function (N) { return N.achar(codFamilia(s), DONO, /^[0-9a-f]{20,40}$/.test(g || '') ? g : null, N.FAMILIA); }).then(function (a) { if (a.dados.fim) { var e = new Error('codigo'); e.tipo = 'codigo'; throw e; } return a; }); }
 function perfilDoConvite(cp, n, av) {
-  if (!cp || temCodigo(cp)) return Promise.resolve({ ok: 1, n: cp ? '' : n, ja: !!cp });
-  return jaAceitaram(av[0], av[1]).then(function (q) { if (!q) return { ok: 1, n: n, cp: cp }; return puxarTudo(cp).then(function (veio) { return veio ? { veio: 1 } : q > 0 ? { perdido: 1, n: n, cp: cp, erro: 'O seu perfil ainda não chegou aqui. Abra o Fêstiflix no aparelho em que você já usa, espere um minuto e tente de novo.' } : { ok: 1, n: n, cp: cp }; }); });
+  av = av || []; if (!cp || temCodigo(cp)) return Promise.resolve({ ok: 1, n: cp ? '' : n, ja: !!cp, av: av });
+  return jaAceitaram(av[0], av[1]).then(function (q) { if (!q) return { ok: 1, n: n, cp: cp, av: av }; return puxarTudo(cp).then(function (veio) { return veio ? { veio: 1 } : q > 0 ? { perdido: 1, n: n, cp: cp, erro: 'O seu perfil ainda não chegou aqui. Abra o Fêstiflix no aparelho em que você já usa, espere um minuto e tente de novo.' } : { ok: 1, n: n, cp: cp, av: av }; }); });
 }
 /* conta a quem convidou o nome e o gatinho do perfil aberto, e mais nada. A própria pessoa é avisada disso na entrada e em Família */
 function avisarDono(saiu) {
-  var f = guardado.familia, x = perfilAtual(), l; if (!f || f.dono || !f.av || navigator.onLine === false) return; f.avs = f.avs || {};
-  function manda(c) { return fetch(f.av[0].replace(/\/+$/, '') + '/aceite/' + f.av[1], { method: 'POST', credentials: 'omit', keepalive: true, body: JSON.stringify(c) }); }
+  var f = guardado.familia, x = perfilAtual(), l, av = saiu !== true && x && x.av || f && !f.dono && f.av; if (!f || !av || !av[0] || !av[1] || navigator.onLine === false) return; f.avs = f.avs || {};
+  function manda(c) { return fetch(av[0].replace(/\/+$/, '') + '/aceite/' + av[1], { method: 'POST', credentials: 'omit', keepalive: true, body: JSON.stringify(c) }); }
   if (saiu === true) { l = Object.keys(f.avs); return l.forEach(function (p) { manda({ p: p, sai: 1 }).catch(function () {}); }); }
-  if (!x || !x.n) return; var c = { p: x.id, n: x.n, a: x.a }, m = resumo(f.av[1] + JSON.stringify(c)), a = f.avs[x.id]; if (a && a[0] === m && Date.now() - a[1] < 432e5) return;
+  if (!x || !x.n) return; var c = { p: x.id, n: x.n, a: x.a }, m = resumo(av[1] + JSON.stringify(c)), a = f.avs[x.id]; if (a && a[0] === m && Date.now() - a[1] < 432e5) return;
   manda(c).then(function (r) { if (!r.ok) return; f.avs[x.id] = [m, Date.now()]; salvar(); }).catch(function () {});
 }
 function buscarFamilia() {
@@ -757,11 +779,11 @@ function htmlFamDono() {
       '<h2 class="sub">Convite</h2><p>' + (c.cp ? 'O link é só dessa pessoa: abre o mesmo perfil em todos os aparelhos dela. A senha serve para digitar na TV.' : 'Este convite é do jeito antigo, com uma senha para todos. Com um convite para cada pessoa, cada uma ganha o próprio link.') + '</p>' + h + '<div class="botoes"><button class="botao forte" data-imp="famconvite">Mandar convite</button>' + (c.cp ? '<button class="botao leve" data-imp="famlink">Copiar link</button>' : '') + '<button class="botao leve" data-imp="famver">' + (famT.ver ? 'Esconder' : 'Ver senha') + '</button><button class="botao leve" data-imp="famsenha">Mudar senha</button><button class="botao leve" data-imp="famnome">' + (c.n ? 'Mudar nome' : 'Dar um nome') + '</button></div>' +
       '<h2 class="sub">O que vai junto</h2><p class="estadof">' + (indoFamilia ? 'Enviando agora.' : e.erro ? esc(ERROS_NUVEM[e.erro] || ERROS_NUVEM.github) : c.ap !== esteAparelho() ? 'Quem envia é outro aparelho seu. Se você mudar algo aqui, passa a ser este.' : e.em ? 'Enviado ' + hora(e.em) + '. O que você mudar vai sozinho.' : '') + '</p><div class="opsf">' + opcoesFam(c.o) + '</div><div class="botoes fimf"><button class="botao leve ruimf" data-imp="famtirar">Tirar da família</button></div>';
   }
-  famT = { t: 'lista' }; l = convites(); g = l.filter(function (x) { return genteDe(x).length; }).reduce(function (s, x) { return s + genteDe(x).length; }, 0); e = guardado.familia && guardado.familia.ge; var erro = l.map(function (x) { return ((guardado.familia || {}).env || {})[x.g]; }).filter(function (x) { return x && x.erro; })[0];
+  famT = { t: 'lista' }; l = convites(); g = quantosFam(); e = guardado.familia && guardado.familia.ge; var erro = l.map(function (x) { return ((guardado.familia || {}).env || {})[x.g]; }).filter(function (x) { return x && x.erro; })[0];
   if (!l.length) return '<div class="heroif"><span class="gatosf grande"><i class="bolap" data-gato="2.1.3.0.7.1.0">' + miolo('2.1.3.0.7.1.0') + '</i><i class="bolap" data-gato="6.0.1.0.7.3.0">' + miolo('6.0.1.0.7.3.0') + '</i><i class="bolap" data-gato="9.2.4.0.7.4.0">' + miolo('9.2.4.0.7.4.0') + '</i></span><h2>Chame alguém para o seu Fêstiflix</h2><p>Você cria a senha, diz para quem é e escolhe o que vai junto. Cada pessoa tem o próprio perfil, e ninguém consegue mudar nada seu.</p><div class="botoes"><button class="botao forte" data-imp="famcriar">Compartilhar o meu</button></div>' + (n && n.t ? '' : '<p class="obsf">O Fêstiflix guarda o convite trancado no seu GitHub. Ele pede a chave uma vez.</p>') + '</div>';
-  return '<div class="altof"><div><h2>Quem está no seu Fêstiflix</h2><p>' + (erro ? esc(ERROS_NUVEM[erro.erro] || ERROS_NUVEM.github) : g ? conta(g, 'pessoa aceitou', 'pessoas aceitaram') + ' o convite' : 'Ninguém aceitou ainda') + '</p></div><button class="botao forte" data-imp="famcriar">Compartilhar o meu</button></div><div class="grupoc pessoasf">' + l.map(function (x) {
-    var q = genteDe(x); return (q.length ? q : [null]).map(function (y) { return '<button class="linhac' + (y ? '' : ' esperandof') + '" data-imp="famabre" data-k="' + esc(x.g) + '">' + gatosF(y ? [y] : []) + '<span><b>' + esc(y ? y.n : nomeConvite(x)) + '</b><small>' + (y ? 'Aceitou em ' + dataCurta(y.d) + (x.n && limpo(x.n) !== limpo(y.n) ? '. Convite de ' + esc(x.n) : '') : 'Ainda não aceitou o convite') + '</small></span>' + risco('vai') + '</button>'; }).join('');
-  }).join('') + '</div>' + (!minhaPonte() ? '<p class="obsf">Para ver aqui quem aceitou, ligue a sua ponte em Importar canais.</p>' : e ? '<p class="obsf">A sua ponte ainda está na versão antiga. Com a nova, aparece aqui quem aceitou.</p>' : '');
+  return '<div class="altof"><div><h2>Quem está no seu Fêstiflix</h2><p>' + (erro ? esc(ERROS_NUVEM[erro.erro] || ERROS_NUVEM.github) : g ? conta(g, 'pessoa aceitou', 'pessoas aceitaram') + ' o convite' : 'Ninguém aceitou ainda') + '</p></div><button class="botao forte" data-imp="famcriar">Compartilhar o meu</button></div><div class="grupoc pessoasf">' + listaGente().map(function (z) {
+    var x = z[0], q = z[1]; return (q.length ? q : [null]).map(function (y) { return '<button class="linhac' + (y ? '' : ' esperandof') + '" data-imp="famabre" data-k="' + esc(x.g) + '">' + gatosF(y ? [y] : []) + '<span><b>' + esc(y ? y.n : x.n || 'Convite sem nome') + '</b><small>' + (y ? 'Aceitou em ' + dataCurta(y.d) + (x.n && limpo(x.n) !== limpo(y.n) ? '. Convite de ' + esc(x.n) : '') : genteDe(x).length ? 'Convite antigo, com uma senha para todos' : 'Ainda não aceitou o convite') + '</small></span>' + risco('vai') + '</button>'; }).join('');
+  }).join('') + '</div>' + (!minhaPonte() ? '<h2 class="sub">A sua ponte não está ligada aqui</h2><p>Sem ela, a sua TorBox não vai para a família, e quem aceita o convite demora mais para aparecer nesta lista.</p><div class="botoes"><button class="botao leve" data-imp="ponte">Ligar a ponte</button></div>' : e ? '<p class="obsf">A sua ponte não respondeu como devia. Quem aceita o convite demora mais para aparecer aqui.</p>' : '');
 }
 function pintarFamilia() {
   var v = vistas.importar; if (!v) return; var cx = $('.familia', v), f = guardado.familia, foco = document.activeElement, eu = cx.contains(foco) && foco.dataset.imp, k = eu && foco.dataset.k, h; if (!cx) return;
@@ -862,12 +884,12 @@ function abrirPerfil(id, ir2, nome) {
   if (!p.at) { assumirGaveta(id, p); gravarPerfis(p); try { sessionStorage.setItem('zapeia-p', id); } catch (e) {} pintarTema(aparenciaDe(perfilAtual())); return chegar(ir2, nome); }
   var leve = !window.Cinema && !esperaCinema;
   try { if (p.at) guardarPerfil(p.at); var novo = cinemaNovo(); d = JSON.parse(localStorage.getItem('zapeia-p-' + id) || 'null'); guardado.fav = d && d.fav || []; guardado.rec = d && d.rec || []; travado = !leve; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', d && d.cine || novo); p.at = id; gravarPerfis(p); localStorage.setItem('zapeia-tema', aparenciaDe(p.l.filter(function (y) { return y.id === id; })[0])); sessionStorage.setItem('zapeia-p', id); } catch (e) { travado = false; return recado('O navegador não deixou guardar'); }
-  if (leve) { pintarTema(aparenciaDe(perfilAtual())); pintarSelos(); refazerTelas(); sujo = true; return chegar(ir2, nome); }
+  if (leve) { pintarTema(aparenciaDe(perfilAtual())); pintarSelos(); refazerTelas(); sujo = true; setTimeout(publicarNovo, 900); return chegar(ir2, nome); }
   location.hash = ir2 || 'inicio'; recarregar();
 }
 /* o primeiro perfil fica com o que já havia no aparelho; os outros começam limpos */
-function criarPerfil(n, a, ir2, cp) {
-  var p = perfis(), x = { id: 'p' + Date.now().toString(36), n: n.trim().slice(0, 18), a: a, m: temaAtual(), q: Date.now() }; if (!x.n) return; if (p.l.length > 7) return recado('Cabem 8 perfis por aparelho'); if (cp && !temCodigo(cp)) x.c = cp; p.l.push(x);
+function criarPerfil(n, a, ir2, cp, av) {
+  var p = perfis(), x = { id: 'p' + Date.now().toString(36), n: n.trim().slice(0, 18), a: a, m: temaAtual(), q: Date.now() }; if (!x.n) return; if (p.l.length > 7) return recado('Cabem 8 perfis por aparelho'); if (cp && !temCodigo(cp)) x.c = cp; if (av && av[1]) x.av = av; p.l.push(x);
   if (!p.at) { p.at = x.id; if (gravarPerfis(p)) { try { sessionStorage.setItem('zapeia-p', x.id); } catch (e) {} mexeuPerfil(3000, true); chegar(ir2, x.n); } return; } if (gravarPerfis(p)) abrirPerfil(x.id, ir2, x.n);
 }
 /* ---------- o cadastro de cada pessoa volta sozinho em outro aparelho ----------
@@ -976,6 +998,8 @@ function publicarCadastro() {
 function mexeuPerfil(ms, semMarca) {
   if (!semMarca) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0]; if (!x) return; x.q = Date.now(); x.r = guardado.rec.slice(0, 12); x.k = retratoCine(cinemaGuardado(), 40); gravarPerfis(p); } if (guardado.nuvem) agendarNuvem(); else mexeuTudo(); clearTimeout(tCad); tCad = setTimeout(publicarCadastro, ms === undefined ? 6000 : ms); setTimeout(avisarDono, 1200);
 }
+/* perfil ou código que acabou de nascer neste aparelho: vai logo, para o outro aparelho da pessoa e a lista de quem convidou já acharem */
+function publicarNovo() { var x = perfilAtual(), g = guardado.cd || {}; if (x && !x.falta && ((x.c && !g[resumo('codigo:' + x.c)]) || (x.cv || []).some(function (v) { return !g[resumo('vai' + v)]; }))) mexeuPerfil(0, true); }
 /* de tempos em tempos vê se o gatinho mudou em outro aparelho, e manda de novo o que o robô ainda não recolheu */
 function conferirCadastro() {
   var x = perfilAtual(); if (!x || travado || document.hidden || puxandoTudo) return; if (x.falta) { if (!ocupado()) trazerResto(); return; } if (assinaCine(retratoCine(cinemaGuardado(), 40)) !== assinaCine(x.k || {})) { mexeuPerfil(4e4); x = perfilAtual(); } if (Date.now() - (guardado.cdv || 0) < 18e5) return; guardado.cdv = Date.now(); salvar();
@@ -1218,7 +1242,7 @@ function telaPerfis() {
   $('form', v).onsubmit = function (e) {
     e.preventDefault(); var nome = n.value.trim().slice(0, 18), q = perfis(), x; if (!nome) { $('.errop', v).textContent = 'Falta o nome'; if (!naTV) n.focus(); return; }
     if ((exige || f.conv) && !f.montou) { $('.errop', v).textContent = 'Falta o gatinho. Escolha a cor ou toque no dado.'; n.blur(); if (corpo.classList.contains('teclado')) focar($('.sorte', v)); return; } n.blur(); fazendoP = null;
-    if (!f.id) return criarPerfil(nome, f.a, destinoP, f.cp); x = q.l.filter(function (y) { return y.id === f.id; })[0]; if (x) { x.n = nome; x.a = f.a; x.z = x.q = Date.now(); gravarPerfis(q); mexeuPerfil(1500, true); } editandoP = false; telaPerfis(); if (corpo.classList.contains('teclado')) focar($('.bolas button', v));
+    if (!f.id) return criarPerfil(nome, f.a, destinoP, f.cp, f.av); x = q.l.filter(function (y) { return y.id === f.id; })[0]; if (x) { x.n = nome; x.a = f.a; x.z = x.q = Date.now(); gravarPerfis(q); mexeuPerfil(1500, true); } editandoP = false; telaPerfis(); if (corpo.classList.contains('teclado')) focar($('.bolas button', v));
   };
   if (!f.id && !naTV && !('ontouchstart' in window)) n.focus();
 }
@@ -1274,7 +1298,7 @@ function telaConvite(v) {
   $('form', v).onsubmit = function (e) {
     e.preventDefault(); if (b.disabled) return; b.disabled = true; b.textContent = 'Conferindo'; er.textContent = ''; c.blur();
     conferirConvite(c.value).then(function (r) {
-      if (r.ok) { guardado.convidado = 1; salvar(); } if (eu.saiu || viva !== v || r.veio) return; if (r.ok) return abrirFeitio({ id: '', n: nomeNoConvite(r.n), a: GATO0, conv: 1, cp: r.cp || '' });
+      if (r.ok) { guardado.convidado = 1; salvar(); } if (eu.saiu || viva !== v || r.veio) return; if (r.ok) return abrirFeitio({ id: '', n: nomeNoConvite(r.n), a: GATO0, conv: 1, cp: r.cp || '', av: r.av });
       b.disabled = false; b.textContent = 'Continuar'; er.textContent = r.erro; if (corpo.classList.contains('teclado')) focar(c); else if (!('ontouchstart' in window)) c.focus();
     });
   };
@@ -1285,10 +1309,10 @@ var convP = null;   /* o perfil que a tela Perfis deve abrir para criar, com o n
 function conviteFeito() { var l = linkConvite(), f = guardado.familia; return !!(l && f && !f.dono && f.id === l.g && perfis().l.length && (!f.cp || temCodigo(f.cp))); }
 /* depois do sim: o perfil pronto já abriu sozinho; na primeira vez, a pessoa monta o gatinho. Se o aparelho já tem perfis, pergunta se o convite é de um deles */
 function depoisDoConvite(r) {
-  function segue(novo) { convP = novo ? { id: '', n: nomeNoConvite(r.n), a: GATO0, conv: 1, cp: r.cp || '' } : null; destinoP = 'inicio'; enderecar('#inicio'); ir('perfis'); }
+  function segue(novo) { convP = novo ? { id: '', n: nomeNoConvite(r.n), a: GATO0, conv: 1, cp: r.cp || '', av: r.av } : null; destinoP = 'inicio'; enderecar('#inicio'); ir('perfis'); }
   if (r.veio) return enderecar('#inicio'); var p = perfis(); if (!p.l.length) return segue(true); if (!r.cp) return segue(false);
   escolher('De quem é este convite?', p.l.map(function (x) { return [x.id, x.n]; }).concat([['novo', 'Criar um perfil novo']]), null, function (k) {
-    if (k === 'novo') return setTimeout(function () { segue(true); }, 0); var q = perfis(); q.l.forEach(function (x) { if (x.id === k) x.cv = (x.cv || []).concat(r.cp); }); gravarPerfis(q); enderecar('#inicio'); if (q.at === k) { mexeuPerfil(0, true); return ir('inicio'); } abrirPerfil(k, 'inicio');
+    if (k === 'novo') return setTimeout(function () { segue(true); }, 0); var q = perfis(); q.l.forEach(function (x) { if (x.id === k) { x.cv = (x.cv || []).concat(r.cp); if (r.av && r.av[1]) x.av = r.av; } }); gravarPerfis(q); enderecar('#inicio'); if (q.at === k) { mexeuPerfil(0, true); return ir('inicio'); } abrirPerfil(k, 'inicio');
   });
 }
 function telaFamilia() {
@@ -1341,7 +1365,7 @@ var CRIAR_PONTE = 'https://deploy.workers.cloudflare.com/?url=https://github.com
 function sortear(n) { var l = 'abcdefghjkmnpqrstvwxyz23456789', r = '', b; while (r.length < n) { b = window.crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 240) r += l[b % 30]; } return r; }
 function folhaPonte() {
   var senha = guardado.senhaPonte || (guardado.senhaPonte = sortear(20)); salvar(); focoAntes = document.activeElement; aoEscolher = null; $('h3', folha).textContent = 'Tocar tudo aqui dentro';
-  $('.opcoes', folha).innerHTML = '<div class="texto"><p>A ponte é um servidor só seu, no plano grátis da Cloudflare. Ela busca o canal em http e entrega com conexão segura. Você cria uma vez.</p><ol><li>Copie esta senha: <b class="senha">' + senha + '</b></li></ol><button class="botao leve" data-imp="senhaponte">Copiar senha</button><ol start="2"><li>Abra a Cloudflare, entre ou crie a conta e conecte o GitHub quando ela pedir.</li><li>No campo <b>SENHA</b>, cole a senha. Confirme a criação e espere terminar.</li></ol><a class="botao leve" href="' + esc(CRIAR_PONTE) + '" target="_blank" rel="noopener">Abrir a Cloudflare</a><ol start="4"><li>Copie o endereço da ponte, que termina em <b>workers.dev</b>, e cole aqui.</li></ol></div>' +
+  $('.opcoes', folha).innerHTML = '<div class="texto"><p>A ponte é um servidor só seu, no plano grátis da Cloudflare. Ela busca o canal em http e entrega com conexão segura. Você cria uma vez.</p><p>Já criou e ela parou aqui? Não crie outra: na Cloudflare, abra a zapeia-ponte, Configurações, Variáveis, e troque a <b>SENHA</b> por esta. Depois cole o endereço dela no passo 4.</p><ol><li>Copie esta senha: <b class="senha">' + senha + '</b></li></ol><button class="botao leve" data-imp="senhaponte">Copiar senha</button><ol start="2"><li>Abra a Cloudflare, entre ou crie a conta e conecte o GitHub quando ela pedir.</li><li>No campo <b>SENHA</b>, cole a senha. Confirme a criação e espere terminar.</li></ol><a class="botao leve" href="' + esc(CRIAR_PONTE) + '" target="_blank" rel="noopener">Abrir a Cloudflare</a><ol start="4"><li>Copie o endereço da ponte, que termina em <b>workers.dev</b>, e cole aqui.</li></ol></div>' +
     '<form><input id="resposta" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="zapeia-ponte.seunome.workers.dev" aria-label="Endereço da ponte"><div class="botoes"><button type="submit" class="botao forte">Ativar</button><button type="button" class="botao leve" data-imp="fechar">Cancelar</button></div></form><div class="texto"><p>O plano grátis tem limite diário de uso, e a Cloudflare pode limitar contas que passam vídeo demais. A ponte só atende com a sua senha.</p></div>';
   if (cheia()) player.appendChild(folha); else corpo.appendChild(folha); folha.hidden = false; $('.opcoes', folha).scrollTop = 0; if (corpo.classList.contains('teclado')) focar($('.botao', folha), true);
   $('form', folha).onsubmit = function (e) { e.preventDefault(); ligarPonte($('#resposta').value, $('[type=submit]', folha)); };
@@ -3091,7 +3115,7 @@ function montarApp(r) {
   migrarFamilia(); setTimeout(function () { cuidei = Date.now(); cuidarFamilia(); }, 4000);
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();
   var quieto = window.requestIdleCallback || function (f) { return setTimeout(f, 1200); };
-  setTimeout(confereSozinho, 3500); setTimeout(conferirCadastro, naTV ? 15000 : 9000); setInterval(conferirCadastro, 6e5);
+  setTimeout(confereSozinho, 3500); setTimeout(publicarNovo, naTV ? 9000 : 3000); setTimeout(conferirCadastro, naTV ? 15000 : 9000); setInterval(conferirCadastro, 6e5);
   if (naTV) { var quietoTV = quieto; quieto = function (f) { setTimeout(function () { quietoTV(f); }, 2500); }; }
   /* deixa os arquivos do On demand já baixados, sem ligar nada: ele abre mais rápido na primeira vez */
   if (naTV) setTimeout(function () { ['cinema.css', 'stremio.js', 'resolver.js', 'cinema.js'].forEach(function (u) { fetch(u).catch(function () {}); }); }, 6000);
