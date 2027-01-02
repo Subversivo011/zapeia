@@ -1,0 +1,7 @@
+/* instala a versão anterior, deixa ela achar a nova em Releases, fecha e vê se voltou atualizada. Uso: node testar-atualizacao.mjs <executável> <versão nova> */
+import { _electron } from 'playwright-core'; import fs from 'node:fs'; import path from 'node:path';
+const [, , exe, nova] = process.argv, calma = ms => new Promise(ok => setTimeout(ok, ms)), pend = path.join(process.env.LOCALAPPDATA, 'festiflix-updater', 'pending');
+const versao = async p => { const j = await p.firstWindow({ timeout: 60000 }); await calma(6000); return j.evaluate(() => window.FestiflixPC.versao); };
+let p = await _electron.launch({ executablePath: exe, timeout: 90000 }); const antes = await versao(p); console.log('instalada:', antes, 'no ar:', nova); if (antes === nova) { console.log('FALHA a versão anterior já era a nova'); process.exit(1); }
+for (let i = 0; i < 60 && !(fs.existsSync(pend) && fs.readdirSync(pend).some(x => x === 'update-info.json')); i++) await calma(4000); console.log('baixou:', fs.existsSync(pend) ? fs.readdirSync(pend) : 'nada'); await calma(4000); await p.close(); console.log('fechou'); await calma(60000);
+p = await _electron.launch({ executablePath: exe, timeout: 90000 }); const depois = await versao(p); await p.close(); console.log('depois de fechar e abrir:', depois); console.log(depois === nova ? 'ok    atualizou sozinho' : 'FALHA continua na antiga'); process.exit(depois === nova ? 0 : 1);

@@ -12,7 +12,8 @@
 .dia #menu button.aqui::before{background:radial-gradient(closest-side,var(--k2),var(--k3))}
 @media(hover:hover) and (pointer:fine){.dia #menu button:hover{color:var(--k1)}
 }
-.dia #menu .baixapc{color:var(--k4)}
+.dia #menu .pe{color:var(--k4)}
+.dia #menu .telapc{color:var(--k0)}
 .dia #menu .baixapc i{background:linear-gradient(150deg,#a66bff,#7a2ff5 60%,#5b1fd0);color:var(--k5);box-shadow:0 8px 22px -8px var(--k6)}
 .dia #menu .baixapc svg{color:var(--k1)}
 .dia .vivo{color:var(--k7)}

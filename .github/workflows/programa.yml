@@ -2,7 +2,7 @@
 name: Programa para computador
 on:
   push:
-    branches: [main, programa-pc]
+    branches: [main, 'programa-*']
     paths: ['pc/**', '.github/workflows/programa.yml']
   workflow_dispatch:
 permissions:
@@ -53,6 +53,10 @@ jobs:
         with: { name: 'fotos-${{ runner.os }}', path: pc/fotos, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: 'programa-${{ runner.os }}', path: 'pc/dist/${{ matrix.arq }}', compression-level: 0 }
+      - name: Guardar a versão que está no ar
+        if: github.ref == 'refs/heads/main' && runner.os == 'Windows'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download programa -p Festiflix-Windows.exe -p latest.yml -D antes || true
       # cada sistema publica o seu, e só se passou no teste. A etiqueta é sempre a mesma, para o endereço do botão e do atualizador nunca mudar
       - name: Publicar
         if: github.ref == 'refs/heads/main'
@@ -62,3 +66,10 @@ jobs:
           gh release edit programa --title "$T" --notes "$N" || gh release create programa --target "$GITHUB_SHA" --title "$T" --notes "$N" || sleep 10
           gh release upload programa "dist/${{ matrix.arq }}" --clobber
           [ "$RUNNER_OS" != Windows ] || gh release upload programa dist/latest.yml --clobber
+      - name: Conferir se quem tem a versão anterior recebe esta sozinho
+        if: github.ref == 'refs/heads/main' && runner.os == 'Windows'
+        run: |
+          V=$(node -p "require('./package.json').version"); A=$(sed -n 's/^version: //p' antes/latest.yml 2>/dev/null | tr -d '\r')
+          if [ -z "$A" ] || [ "$A" = "$V" ]; then echo "Mesma versão: nada para conferir."; exit 0; fi
+          powershell -Command "Start-Process -Wait antes\\Festiflix-Windows.exe -ArgumentList '/S'"; sleep 5; taskkill //F //IM Festiflix.exe 2>/dev/null || true; sleep 2
+          node testar-atualizacao.mjs "$(cygpath -w "$LOCALAPPDATA/Programs/festiflix/Festiflix.exe")" "$V"

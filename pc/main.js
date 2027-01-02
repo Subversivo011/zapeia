@@ -1,7 +1,7 @@
 'use strict';
 /* Fêstiflix para computador: uma janela só dele, sempre com a versão que está no ar.
    O programa é só a moldura. As telas, os canais e as correções vêm do site, então quase nunca é preciso baixar de novo. */
-const { app, BrowserWindow, Menu, shell, session, screen } = require('electron');
+const { app, BrowserWindow, Menu, shell, session, screen, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
 const SITE = 'https://subversivo011.github.io/zapeia/', CASA = new URL(SITE), MAC = process.platform === 'darwin';
 let janela = null;
@@ -51,9 +51,18 @@ function criar() {
     else if (t.key === 'F5' || (ctrl && k === 'r')) { janela.loadURL(SITE); e.preventDefault(); }
     else if (ctrl && (k === '0' || k === '=' || k === '+' || k === '-')) { w.setZoomLevel(k === '0' ? 0 : Math.max(-3, Math.min(4, w.getZoomLevel() + (k === '-' ? -.5 : .5)))); e.preventDefault(); }
   });
+  /* o botão do site muda sozinho quando a tela cheia entra ou sai por F11 ou pelo próprio sistema */
+  const avisa = () => setTimeout(() => { if (janela && !w.isDestroyed()) w.send('tela', janela.isFullScreen()); }, 60);
+  ['enter-full-screen', 'leave-full-screen', 'enter-html-full-screen', 'leave-html-full-screen'].forEach(n => janela.on(n, avisa));
   janela.on('close', guardarLugar); janela.on('closed', () => { janela = null; });
   janela.loadURL(SITE);
 }
+
+/* o Fêstiflix pede tela cheia da janela inteira: ao contrário da tela cheia da página, ela não cai quando a pessoa troca de tela, de perfil ou fecha um vídeo */
+ipcMain.handle('tela', (e, quer) => {
+  if (!janela || e.sender !== janela.webContents || !e.senderFrame || !daqui(e.senderFrame.url)) return false;
+  if (typeof quer === 'boolean') janela.setFullScreen(quer); return typeof quer === 'boolean' ? quer : janela.isFullScreen();
+});
 
 /* ---------- permissões: só para o próprio Fêstiflix, e só o que ele usa ---------- */
 const PODE = ['fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'persistent-storage', 'pointerLock', 'screen-wake-lock', 'mediaKeySystem', 'speaker-selection'];
@@ -77,6 +86,6 @@ function atualizar() { if (!app.isPackaged || process.platform !== 'win32') retu
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (!janela) return criar(); if (janela.isMinimized()) janela.restore(); janela.show(); janela.focus(); });
-  app.whenReady().then(() => { permissoes(); menu(); criar(); setTimeout(atualizar, 8000); app.on('activate', () => { if (!janela) criar(); }); });
+  app.whenReady().then(() => { permissoes(); menu(); criar(); setTimeout(atualizar, 8000); setInterval(atualizar, 6 * 36e5); app.on('activate', () => { if (!janela) criar(); }); });
   app.on('window-all-closed', () => { if (!MAC) app.quit(); });
 }
