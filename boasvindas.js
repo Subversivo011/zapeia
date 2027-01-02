@@ -95,7 +95,7 @@ function passoPC() {
     var h = baixou ? li(mac ? ['Abra o arquivo e arraste o Fêstiflix para a pasta <b>Aplicativos</b>.', 'Abra o Fêstiflix. Na primeira vez o Mac bloqueia: feche o aviso.', 'Em <b>Ajustes do Sistema</b>, <b>Privacidade e Segurança</b>, role até o fim e clique em <b>Abrir Mesmo Assim</b>.'] :
       ['Abra o arquivo. Se o navegador disser que ele não é baixado com frequência, escolha <b>Manter</b>.', 'Se aparecer <b>O Windows protegeu o computador</b>, clique em <b>Mais informações</b> e em <b>Executar assim mesmo</b>.', 'Ele instala e abre sozinho.']) +
       '<p class="b-miudo">O aviso aparece porque o programa não tem a assinatura paga da ' + (mac ? 'Apple' : 'Microsoft') + '. Ele começa do zero: para levar seus canais e addons, use Sincronizar, em Configurações.</p><button class="b-denovo" data-b="baixar">Baixar de novo</button>' :
-      '<button class="botao forte b-acao" data-b="baixar">' + ic(BAIXA) + 'Baixar para ' + Z.pc + '</button><button class="b-denovo" data-b="baixar" data-k="' + (mac ? 'Windows' : 'Mac') + '">Baixar para ' + (mac ? 'Windows' : 'Mac') + '</button>';
+      '<div class="selospc">' + Z.selosPC(function (x) { return 'data-b="baixar" data-k="' + x + '"'; }) + '</div>';
     return h + ('onbeforeinstallprompt' in window && !outro ? '<details' + (manual ? ' open' : '') + '><summary>Instalar sem baixar nada</summary><p>O próprio navegador cria o ícone e a janela, sem avisos.</p>' + (manual ? li(['Abra o menu ' + pontos() + ' do navegador.', 'Escolha <b>Instalar Fêstiflix</b>. No Chrome, fica em Transmitir, salvar e compartilhar.', 'Confirme e abra pelo ícone.']) : '<button class="botao leve b-acao" data-b="instalar">Instalar pelo navegador</button>') + '</details>' : ''); } };
 }
 function passo() { var k = passos[n]; return k === 'instalar' ? passoInstalar() : PASSOS[k]; }
@@ -138,7 +138,7 @@ function pintar(entra) {
   tx.innerHTML = marca !== '' ? htmlMarca() : '<h1 tabindex="-1">' + p.t + '</h1>' + (p.p ? '<p>' + p.p + '</p>' : '') + (p.x ? p.x() : ''); tx.scrollTop = 0;
   $('.b-volta', el).hidden = !n && marca === ''; $('.b-vai', el).innerHTML = marca !== '' ? 'Pronto' : fim ? so ? 'Pronto' : 'Começar' : 'Próximo';
   /* quando o que importa é instalar ou copiar o link, o botão de seguir fica quieto */
-  var quieto = !!$('.b-acao.forte', tx); $('.b-vai', el).classList.toggle('forte', !quieto); $('.b-vai', el).classList.toggle('leve', quieto);
+  var quieto = !!$('.b-acao.forte,.selospc', tx); $('.b-vai', el).classList.toggle('forte', !quieto); $('.b-vai', el).classList.toggle('leve', quieto);
   if (!entra) medir();
   if (entra) { tx.classList.remove('entra'); void tx.offsetWidth; tx.classList.add('entra'); encenar(p.c); }
   if (Z.corpo.classList.contains('teclado')) foco(); else { var h = $('h1', tx); try { h.focus({ preventScroll: true }); } catch (e) {} }

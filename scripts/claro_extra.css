@@ -27,6 +27,6 @@
 .dia .add .redondo.falta{background:var(--roxo);color:#fff}
 .dia .add small.falta{color:#8a4b00}
 .dia .quadroc{background:#fff}
-/* os botões de baixar: o do sistema da pessoa roxo com letra branca, o outro claro */
-.dia #menu .baixapc{background:#ece4fb;color:#33146e}.dia #menu .baixapc.seu,.dia #menu .baixapc.seu svg{color:#fff}.dia #menu .baixapc.seu{background:#7a2ff5}
-@media(hover:hover) and (pointer:fine){.dia #menu .baixapc:hover{background:#ddd0f7}.dia #menu .baixapc.seu:hover{background:#6a22e0}}
+/* os botões de baixar: o do sistema da pessoa roxo, o outro claro com desenho escuro */
+.dia .selopc{--b1:#fff;--b2:#e6dbfa;color:#2a1160;background:radial-gradient(120% 150% at 18% -20%,#fff,rgba(255,255,255,0) 52%),linear-gradient(160deg,var(--b1),var(--b2));box-shadow:inset 0 0 0 1px rgba(88,36,190,.2),0 12px 24px -16px rgba(60,20,140,.6)}.dia .selopc svg{stroke:#4a1cae}.dia .selopc .vidro{fill:rgba(122,47,245,.12)}.dia .selopc small{color:#6a5a8c}.dia #menu .selopc{color:#2a1160}
+.dia .selopc.seu,.dia #menu .selopc.seu{--b1:#a566ff;--b2:#5a1fd6;color:#fff;background:radial-gradient(120% 150% at 18% -20%,rgba(255,255,255,.3),rgba(255,255,255,0) 52%),linear-gradient(160deg,var(--b1),var(--b2));box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),inset 0 1px 0 rgba(255,255,255,.45),0 16px 34px -14px rgba(122,47,245,.8)}.dia .selopc.seu svg{stroke:#fff}.dia .selopc.seu .vidro{fill:rgba(255,255,255,.18)}.dia .selopc.seu small{color:rgba(255,255,255,.82)}
