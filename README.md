@@ -46,6 +46,10 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 
 Arquivos: `cinema.js`, `cinema.css`, `quero.js` (Letterboxd e Filmow), `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
 
+## Atualizar agora
+
+Em Configurações, Ajuda, *Atualizar agora* busca canais, programação e versão nova. Se houver versão nova, o app reabre pela abertura, no Início e no mesmo perfil, e avisa que foi atualizado. Sem versão nova, ele não reabre. Quando a versão chega sozinha, sem ninguém pedir, a abertura não se repete.
+
 ## O código de cada pessoa
 
 Cada perfil tem um código de 12 letras e números, em Configurações, TV e aparelhos, *Meu código*, com QR Code. Ele é só daquela pessoa e leva tudo o que ela cadastrou: nome e gatinho, favoritos, conta do Stremio, Letterboxd, Filmow, addons, chaves de serviços, canais importados, Lista para ver, onde parou em cada título e os ajustes do On demand. Ajuste novo, ou serviço novo que se ligue no futuro, entra sozinho: o que não viaja está na lista `FORA_CFG` do `app.js`. A chave da TorBox também fica de fora.

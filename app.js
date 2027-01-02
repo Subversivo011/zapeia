@@ -23,11 +23,15 @@ function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#
 function limpo(s) { s = String(s).toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s; }
 function conta(n, um, varios) { return n.toLocaleString('pt-BR') + ' ' + (n === 1 ? um : varios); }
 
-/* toda entrada no app começa pela abertura. Quando é o próprio app que recarrega, ela não repete */
 /* o Android avisa quando dá para instalar. O aviso só serve guardado, para o botão do tutorial usar depois */
 var avisoInstalar = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); avisoInstalar = e; });
-var faltaAbrir = true, cortina = null; try { faltaAbrir = !sessionStorage.getItem('zapeia-dentro'); sessionStorage.removeItem('zapeia-dentro'); } catch (e) {}
-function recarregar() { try { sessionStorage.setItem('zapeia-dentro', '1'); } catch (e) {} location.reload(); }
+/* toda entrada no app começa pela abertura. Quando é o próprio app que recarrega, ela não repete, a não ser que a pessoa tenha tocado em Atualizar agora: aí a versão nova reabre pela abertura, no mesmo perfil.
+   zapeia-dentro diz como foi a volta: abre = com a abertura, segue = sem ela. As versões até a 83 escreviam sempre 1, e nelas quem conta é a tela em que o botão fica */
+var faltaAbrir = true, cortina = null, atualizou = false, pediuVersao = 0;
+try { var volta = sessionStorage.getItem('zapeia-dentro'); sessionStorage.removeItem('zapeia-dentro'); atualizou = volta === 'abre' || (volta === '1' && /^#config(\/ajuda)?$/.test(location.hash)); faltaAbrir = !volta || atualizou; } catch (e) {}
+function acabouDePedir() { return Date.now() - pediuVersao < 9e4; }
+/* nova: está recarregando porque chegou uma versão */
+function recarregar(nova) { try { sessionStorage.setItem('zapeia-dentro', nova && acabouDePedir() ? 'abre' : 'segue'); } catch (e) {} location.reload(); }
 /* ---------- o que fica guardado neste aparelho ---------- */
 var guardado = { fav: [], rec: [], vol: 1, mudo: false, sabe: {}, dev: {}, quedas: {} };
 try { var lido = JSON.parse(localStorage.getItem('zapeia') || '{}'); Object.keys(lido).forEach(function (k) { guardado[k] = lido[k]; }); } catch (e) {}
@@ -1138,7 +1142,7 @@ function tocarAbertura(vai, fim, inicio) {
   function acabar() {
     if (acabou) return; acabou = true; clearTimeout(trava); window.removeEventListener('keydown', tecla, true); cortina = null; if (vai) { vai(); vai = null; } esvaziar(); if (cx.parentNode) cx.parentNode.removeChild(cx);
     setTimeout(function () { try { if (c) c.close(); } catch (e) {} try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} }, 1800); if (fim) fim();
-    if (naTV && viva && !$('#boas') && !viva.contains(document.activeElement)) { var b = viva === vistas.inicio && $('.vitrine .ativa') || visiveis(viva)[0]; if (b) focar(b); } if (versaoNova && podeRecarregar()) recarregar();
+    if (naTV && viva && !$('#boas') && !viva.contains(document.activeElement)) { var b = viva === vistas.inicio && $('.vitrine .ativa') || visiveis(viva)[0]; if (b) focar(b); } if (versaoNova && podeRecarregar()) recarregar(true);
   }
   /* pular: some devagar, mas só depois que houver app para mostrar */
   function pular() { if (Date.now() - desde > 900) pulou = true; if (pulou && !t0) acabar(); }
@@ -2043,7 +2047,7 @@ var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: des
   favoritar: function () { favoritar(atual.i); }, semdica: function () { guardado.semDica = 1; salvar(); var e = $('.dica'); if (e) e.parentNode.removeChild(e); }, semPC: function () { guardado.semPC = 1; salvar(); var d = $('.dicapc'); if (d) d.parentNode.removeChild(d); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa, meucodigo: meuCodigo,
   todosbusca: function () { var b = $('.vertodos', vistas.buscar), f = b && b.parentNode, l = f && f._todos, g; if (!l) return; g = document.createElement('div'); g.className = 'grade canais'; g.dataset.lista = f.dataset.lista; if (f.parentNode.classList.contains('trilhos')) f = f.parentNode; f.parentNode.replaceChild(g, f); encherGrade(g, l, function (c) { return htmlFicha(c, true); }, vistas.buscar); if (corpo.classList.contains('teclado')) focar(g.children[Math.min(29, g.children.length - 1)]); },
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
-  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, baixarWindows: function () { baixarE('Windows'); }, baixarMac: function () { baixarE('Mac'); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
+  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); pediuVersao = Date.now(); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, baixarWindows: function () { baixarE('Windows'); }, baixarMac: function () { baixarE('Mac'); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
 /* baixa e mostra como abrir */
 function baixarE(qual) { baixarPC(qual); verTuto('instalar', qual); }
 function verTuto(so, baixou) { tutorial(so, baixou).catch(function () { recado('Não carregou. Confira a internet'); }); }
@@ -2746,11 +2750,13 @@ if (window.tizen) {
   ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'ChannelUp', 'ChannelDown', 'Guide', 'Info', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (k) { try { window.tizen.tvinputdevice.registerKey(k); } catch (e) {} });
   try { window.webapis.appcommon.setScreenSaver(window.webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF); } catch (e) {}
 }
-/* instalado na TV: sem service worker, é aqui que ele percebe a versão nova */
+/* instalado na TV: sem service worker, é aqui que ele percebe a versão nova. O botão Atualizar agora também pergunta por aqui */
+var versaoTV = null;
 if ((window.tizen || window.appLG) && location.protocol !== 'https:') {
   /* a TV costuma só esconder o app. Ao voltar, e de hora em hora, vê se o site tem versão nova e recarrega quando nada está tocando */
-  var cascaTV = '', veCasca = function () {
-    fetch(new URL('sw.js?t=' + Date.now(), document.baseURI).href).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = t.match(/zapeia-casca-(\d+)/); if (!m) return; if (!cascaTV) cascaTV = m[1]; else if (m[1] !== cascaTV && podeRecarregar() && !tv && !(window.Cinema && window.Cinema.aberto())) recarregar(); }).catch(function () {});
+  var cascaTV = '', veCasca = function () { versaoTV().then(function (nova) { if (nova && podeRecarregar() && !tv) recarregar(true); }); };
+  versaoTV = function () {
+    return fetch(new URL('sw.js?t=' + Date.now(), document.baseURI).href).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = t.match(/zapeia-casca-(\d+)/); if (!m) return false; if (!cascaTV) cascaTV = m[1]; if (m[1] !== cascaTV) versaoNova = true; return m[1] !== cascaTV; }).catch(function () { return false; });
   };
   setTimeout(veCasca, 5000); setInterval(veCasca, 36e5); document.addEventListener('visibilitychange', function () { if (!document.hidden) veCasca(); });
 }
@@ -2790,7 +2796,7 @@ function buscarCanais() {
 /* nada aqui pode deixar a pessoa esperando para sempre */
 function noMaximo(p, ms, senao) { return new Promise(function (ok, erro) { var t = setTimeout(function () { ok(senao); }, ms); p.then(function (x) { clearTimeout(t); ok(x); }, function (e) { clearTimeout(t); erro(e); }); }); }
 function buscarVersao() {
-  if (!registro) return Promise.resolve(false);
+  if (!registro) return versaoTV ? versaoTV() : Promise.resolve(false);
   return Promise.resolve().then(function () { return registro.update(); }).then(function () { return versaoNova || !!(registro.installing || registro.waiting); }, function () { return versaoNova; });
 }
 function atualizar() {
@@ -2802,7 +2808,7 @@ function atualizar() {
     .then(function () {
       if (novos < 0 && !falhou) { if (viva === vistas.inicio) { telaInicio(); previa(); } else if (viva === vistas.favoritos) telaFavoritos(); }
       if (versao && meus.length) guardado.conferir = Date.now();
-      if (versao && podeRecarregar()) { salvar(); recado('Abrindo a versão nova', 9000); if (versaoNova) recarregar(); return new Promise(function (ok) { setTimeout(ok, 8000); }); }
+      if (versao && podeRecarregar()) { salvar(); recado('Abrindo a versão nova', 9000); if (versaoNova) recarregar(true); return new Promise(function (ok) { setTimeout(ok, 8000); }); }
       return new Promise(function (ok) { setTimeout(ok, Math.max(0, 700 - (Date.now() - ini))); }).then(function () {
         var fundo = !falhou && conferirMeus(); recado(falhou ? 'Sem internet agora. Seus canais continuam aqui' : versao ? 'Versão nova pronta. Ela entra quando você abrir o Fêstiflix de novo' : novos > 0 ? 'Atualizado, com ' + conta(novos, 'canal novo', 'canais novos') : fundo ? 'Conferindo seus canais em segundo plano' : 'Tudo atualizado', falhou || versao ? 4000 : fundo ? 3200 : 0);
       });
@@ -2863,14 +2869,17 @@ function portaDe() {
   if ((/[?&]familia\b/.test(location.search) || h === 'familia') && !guardado.familia) return 'familia';
   if (exigePerfil() && !/^(ligar|entrar|codigo)\b/.test(h)) return 'perfis';
   /* com perfil, pergunta a cada entrada; o toque também libera o som da abertura */
-  return !direto && (p.l.length ? faltaAbrir || (p.l.length > 1 && ja !== p.at) : !p.l.length && !guardado.pediuP && (guardado.familia || guardado.nuvem || guardado.org)) ? 'perfis' : '';
+  return !direto && (p.l.length ? (faltaAbrir && !atualizou) || (p.l.length > 1 && ja !== p.at) : !p.l.length && !guardado.pediuP && (guardado.familia || guardado.nuvem || guardado.org)) ? 'perfis' : '';
 }
 function porta() {
   var h = location.hash.slice(1), d = portaDe(); if (d === 'familia') return enderecar('#familia'); if (h === 'familia') { enderecar('#inicio'); h = 'inicio'; }
   if (d) { destinoP = h && h !== 'perfis' ? decodeURIComponent(h) : 'inicio'; enderecar('#perfis'); }
 }
 if (faltaAbrir) prepararAbertura().catch(function () {});
-if (!portaDe()) tocarAbertura(null, null, true); else if ($('#abertura')) $('#abertura').parentNode.removeChild($('#abertura'));
+/* depois de atualizar, o app reabre no Início e avisa */
+function dizerNovo() { if (atualizou) recado('Fêstiflix atualizado', 3500); }
+if (atualizou) enderecar('#inicio');
+if (!portaDe()) { if (!tocarAbertura(null, dizerNovo, true)) setTimeout(dizerNovo, 1800); } else if ($('#abertura')) $('#abertura').parentNode.removeChild($('#abertura'));
 /* voltar depois de meia hora fora também é entrar */
 var saiuEm = 0; document.addEventListener('visibilitychange', function () { if (document.hidden) { saiuEm = Date.now(); return; } if (saiuEm && Date.now() - saiuEm > 18e5 && corpo.classList.contains('pronto') && player.hidden && !tv && !(window.Cinema && window.Cinema.aberto()) && viva !== vistas.perfis && viva !== vistas.familia) { faltaAbrir = true; if (perfis().l.length) { destinoP = decodeURIComponent(location.hash.slice(1)) || 'inicio'; return ir('perfis'); } if (tocarAbertura(null, null, true)) cortina.espera = false; } });
 if (/[?&]familia\b/.test(location.search)) { var lm = $('link[rel=manifest]'); if (lm) lm.href = 'icones/familia.webmanifest'; }
@@ -2893,11 +2902,11 @@ function semLista() { palco.innerHTML = '<div class="vista viva"><div class="cab
 var abriuEm = Date.now(), mexeu = abriuEm;
 if (window.FestiflixPC) {
   ['mousemove', 'mousedown', 'keydown', 'wheel'].forEach(function (t) { window.addEventListener(t, function () { mexeu = Date.now(); }, { passive: true, capture: true }); });
-  setInterval(function () { buscarVersao(); }, 18e5); setInterval(function () { if (versaoNova && Date.now() - mexeu > 12e4 && podeRecarregar()) { salvar(); recarregar(); } }, 2e4);
+  setInterval(function () { buscarVersao(); }, 18e5); setInterval(function () { if (versaoNova && Date.now() - mexeu > 12e4 && podeRecarregar()) { salvar(); recarregar(true); } }, 2e4);
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var jaTinha = !!navigator.serviceWorker.controller, recarregou = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (recarregou) return; if (!jaTinha) { jaTinha = true; return; } if (!podeRecarregar() || (window.FestiflixPC && Date.now() - abriuEm > 9e4)) { versaoNova = true; return; } recarregou = true; recarregar(); });
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (recarregou) return; if (!jaTinha) { jaTinha = true; return; } if (!podeRecarregar() || (window.FestiflixPC && Date.now() - abriuEm > 9e4 && !acabouDePedir())) { versaoNova = true; return; } recarregou = true; recarregar(true); });
   navigator.serviceWorker.register('sw.js').then(function (r) { registro = r; }, function () {});
 }
 })();
