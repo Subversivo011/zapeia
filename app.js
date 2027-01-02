@@ -90,11 +90,15 @@ function idPluto(c) { var m = /jmp2\.uk\/plu-([0-9a-f]{24})/.exec(c.u.join(' '))
 /* boa parte do Samsung TV Plus vem só em HEVC: toca no iPhone e na TV, mas depende da placa de vídeo no computador */
 var hevc = null;
 function tocaHevc() {
-  if (naTV || apple) return true; if (hevc === null) { var M = window.MediaSource, t = 'video/mp4; codecs="hvc1.1.6.L120.90"'; hevc = !!(M && M.isTypeSupported && M.isTypeSupported(t)) || !!document.createElement('video').canPlayType(t); }
+  if (naTV) return true; if (apple) return !!window.ManagedMediaSource; if (hevc === null) { var M = window.MediaSource, t = 'video/mp4; codecs="hvc1.1.6.L120.90"'; hevc = !!(M && M.isTypeSupported && M.isTypeSupported(t)) || !!document.createElement('video').canPlayType(t); }
   return hevc;
 }
 /* c.h: 1 = só existe em HEVC; lista = quais endereços são HEVC */
-function enderecos(c) { if (c._u) return c._u.concat(c.u.filter(function (u) { return c._u.indexOf(u) < 0; })).slice(0, 6); return c.h && c.h !== 1 && !tocaHevc() ? c.u.filter(function (u, i) { return c.h.indexOf(i) < 0; }) : c.u.slice(); }
+/* HEVC em trechos .ts (Samsung TV Plus, LG): o player do iPhone só tira o som. Lá esses endereços vão para o fim e tocam pelo motor próprio */
+function ehHevc(c, u) { return c.h === 1 || (Array.isArray(c.h) && c.h.indexOf(c.u.indexOf(u)) >= 0); }
+function hevcNoFim(c, us) { return apple && c.h && c.h !== 1 ? us.filter(function (u) { return !ehHevc(c, u); }).concat(us.filter(function (u) { return ehHevc(c, u); })) : us; }
+function enderecos(c) { return hevcNoFim(c, enderecos0(c)); }
+function enderecos0(c) { if (c._u) return c._u.concat(c.u.filter(function (u) { return c._u.indexOf(u) < 0; })).slice(0, 6); return c.h && c.h !== 1 && !tocaHevc() ? c.u.filter(function (u, i) { return c.h.indexOf(i) < 0; }) : c.u.slice(); }
 function semHevc(c) { return c.h === 1 && !tocaHevc(); }
 function soPluto(c) { return guardado.pluto === 0 && c.u.every(function (u) { return /jmp2\.uk\/plu-/.test(u); }); }
 /* atalho: no iPhone, o link http entregue pelo player do sistema. 1 = funcionou neste aparelho, 0 = não funciona
@@ -1073,12 +1077,12 @@ function conferirMisto(c) {
     .then(function (sim) { if (corte) corte.abort(); if (sim !== !!antes) { guardado.misto = sim; salvar(); sujo = true; } });
 }
 /* ---------- som sem imagem ----------
-   No iPhone, o player do sistema às vezes toca só o som: lista que começa por uma versão só de áudio, som em faixa separada, ou vídeo HEVC em trechos .ts.
+   No iPhone, o player do sistema às vezes toca só o som: lista que começa por uma versão só de áudio, ou vídeo HEVC em trechos .ts.
    Nesses casos o motor próprio vai na frente, e em qualquer canal um vigia confere se a imagem chegou */
 var prefereH = {}, aceitaSom = false;
 function listaDificil(t) {
   var vs = [], l = t.split(/\r?\n/), i, k; for (i = 0; i < l.length; i++) if (l[i].indexOf('#EXT-X-STREAM-INF') === 0) { k = i + 1; while (l[k] !== undefined && (!l[k] || l[k][0] === '#')) k++; vs.push([(l[i].match(/CODECS="([^"]*)"/) || [])[1] || '', l[k] || '']); }
-  return vs.some(function (v) { return /hvc1|hev1/.test(v[0]); }) || (vs.some(function (v) { return v[0] && !/avc|hvc|hev|vp0?9|av01|mp4v/.test(v[0]); }) && vs.some(function (v) { return /avc/.test(v[0]); })) || (/#EXT-X-MEDIA:[^\n]*TYPE=AUDIO[^\n]*URI=/.test(t) && vs.some(function (v) { return /tracks-v\d+a\d+\//.test(v[1]); }));
+  return vs.some(function (v) { return /hvc1|hev1/.test(v[0]); }) || (vs.some(function (v) { return v[0] && !/avc|hvc|hev|vp0?9|av01|mp4v/.test(v[0]); }) && vs.some(function (v) { return /avc/.test(v[0]); }));
 }
 function conferirMestre(c) {
   if (!apple || !Hls || !Hls.isSupported()) return Promise.resolve(); var us = enderecos(c).filter(function (u) { return !semCadeado(u) && /m3u8|jmp2\.uk/i.test(u) && prefereH[u] === undefined; }).slice(0, 2); if (!us.length) return Promise.resolve();
@@ -1115,8 +1119,9 @@ function rotasDaPonte(u, temHls) {
 function roteiro(c) {
   if (soPluto(c) || semHevc(c)) return [];
   var s = guardado.sabe[c.i], us = enderecos(c), r = [], temHls = Hls && Hls.isSupported();
+  if (s && s[1] && apple && ehHevc(c, s[2])) s = null;
   if (s && s[1] && us.indexOf(s[2]) > 0) { us.splice(us.indexOf(s[2]), 1); us.unshift(s[2]); }
-  else if (!(s && s[1]) && guardado.dev[c.i] && us.indexOf(guardado.dev[c.i][2]) > 0) { s = guardado.dev[c.i][2]; us.splice(us.indexOf(s), 1); us.unshift(s); s = null; }
+  else if (!(s && s[1]) && guardado.dev[c.i] && us.indexOf(guardado.dev[c.i][2]) > 0 && !(apple && ehHevc(c, guardado.dev[c.i][2]))) { s = guardado.dev[c.i][2]; us.splice(us.indexOf(s), 1); us.unshift(s); s = null; }
   us.forEach(function (u) {
     if (semCadeado(u)) {
       if (apple) u = emLista(u);
@@ -1134,7 +1139,7 @@ function roteiro(c) {
     if (/^(ts|flv|mpegts)$/i.test(fim)) { if (mse) r.push([u, 't']); r.push([u, 'n']); return; }
     if (/\.mpd(\?|$)/.test(u)) { if (window.MediaSource || window.ManagedMediaSource) r.push([u, 'd']); return; }
     var ms = []; if (temHls) ms.push('h'); if (nativoHls || !temHls) ms.push('n');
-    if (ms.length > 1 && (apple || naTV || c.e === 1) && !(apple && (prefereH[u] || c.h))) ms.reverse();
+    if (ms.length > 1 && (apple || naTV || c.e === 1) && !(apple && (prefereH[u] || ehHevc(c, u)))) ms.reverse();
     if (s && s[1] && s[2] === u && !prefereH[u] && ms.indexOf(s[3]) > 0) ms.reverse();
     if (!/^m3u8?$/i.test(fim) && mse) ms.push('t');
     ms.forEach(function (m) { r.push([u, m]); });
@@ -1236,7 +1241,7 @@ function semSinal() {
   if (tv) return tvFalhou();
   if (idPluto(atual) && !naTV) return abrirPluto();
   if (semHevc(atual)) {
-    player.classList.remove('sintonizando'); player.classList.add('semsinal'); $('#sintonia .aviso').textContent = atual.n + ' usa um formato de vídeo (HEVC) que este navegador não toca. Ele toca no iPhone e na TV.';
+    player.classList.remove('sintonizando'); player.classList.add('semsinal'); $('#sintonia .aviso').textContent = atual.n + ' usa um formato de vídeo (HEVC) que este aparelho não toca. Na TV ele toca.';
     $('#sintonia .acoes').innerHTML = '<button class="botao forte" data-faz="proximo">Próximo canal</button>'; mostrarControles(); if (corpo.classList.contains('teclado') && !player.classList.contains('mini')) focar($('#sintonia .acoes button'), true); return;
   }
   var solto = atual.u.filter(function (u) { return u.slice(0, 5) === 'http:'; })[0];
@@ -1380,7 +1385,7 @@ function previa() {
   tPrevia = setTimeout(function () {
     if (!podePrevia()) return;
     if (previa.canal.st && !(previa.canal._quando && Date.now() - previa.canal._quando < 45000)) { renovarLinks(previa.canal).then(function (r) { if (r && minha === vezPrevia) previa(); }); return; }
-    var capa = palcoPrevia(), v = capa && $('video', capa), c = previa.canal, s = guardado.sabe[c.i], u = s && s[1] && c.u.indexOf(s[2]) >= 0 ? s[2] : enderecos(c)[0]; if (!v) return;
+    var capa = palcoPrevia(), v = capa && $('video', capa), c = previa.canal, s = guardado.sabe[c.i], u = s && s[1] && c.u.indexOf(s[2]) >= 0 && !(apple && ehHevc(c, s[2])) ? s[2] : enderecos(c)[0]; if (!v || (apple && ehHevc(c, u))) return;
     v.muted = true; v.onplaying = function () { function mostra() { if (minha === vezPrevia) capa.classList.add('passando'); } if (v.requestVideoFrameCallback && guardado.conta && guardado.conta[apple && nativoHls ? 'n' : 'm']) v.requestVideoFrameCallback(mostra); else if (v.videoWidth) mostra(); else setTimeout(function () { if (v.videoWidth) mostra(); }, 2500); };
     var toca = function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); };
     if (apple && nativoHls) { v.src = u; toca(); return; }
@@ -2130,7 +2135,7 @@ function atualizar() {
 })();
 
 /* o que o On demand usa daqui */
-window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: tocaHevc, cel: function () { return cel; },
+window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
