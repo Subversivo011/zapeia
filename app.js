@@ -1586,10 +1586,10 @@ document.addEventListener('keydown', function (e) {
   if (tv && folha.hidden) { if (tvTecla(c, k, dir, e.repeat)) { e.preventDefault(); return; } }
   if (dir) { if (noTexto && e.target.value && (dir === 'esquerda' || dir === 'direita' || (e.target.tagName === 'TEXTAREA' && !(dir === 'baixo' && e.target.selectionStart >= e.target.value.length)))) return; e.preventDefault(); corpo.classList.add('teclado'); focar._repete = e.repeat; return mover(dir); }
   if (c === 13) { if (e.repeat && e.target.dataset && e.target.dataset.i && !e.target.dataset.gp) { e.preventDefault(); if (!okDesde) { okDesde = 1; segurou = true; favoritar(e.target.dataset.i); } return; } if (aberto && folha.hidden && (e.target === corpo || e.target === video)) { mostrarControles(); focar($('#controles .grande'), true); e.preventDefault(); } corpo.classList.add('teclado'); return; }
-  if (c === 10009 || c === 461 || k === 'Escape' || (k === 'Backspace' && !noTexto)) { if (voltar()) e.preventDefault(); else if (k === 'Backspace' || c === 10009) { e.preventDefault(); if (viva !== vistas.inicio) history.back(); else if (window.tizen) escolher('Sair do Fêstiflix?', [[1, 'Sair'], [0, 'Ficar']], 0, function (sim) { if (sim) try { window.tizen.application.getCurrentApplication().exit(); } catch (x) {} }); } return; }
+  if (c === 10009 || c === 461 || k === 'Escape' || (k === 'Backspace' && !noTexto)) { if (voltar()) e.preventDefault(); else if (k === 'Backspace' || c === 10009 || window.appLG) { e.preventDefault(); if (viva !== vistas.inicio) history.back(); else if (window.tizen || window.appLG) escolher('Sair do Fêstiflix?', [[1, 'Sair'], [0, 'Ficar']], 0, function (sim) { if (sim) try { if (window.appLG) window.close(); else window.tizen.application.getCurrentApplication().exit(); } catch (x) {} }); } return; }
   if (noTexto) return;
-  if (c === 427 || k === 'PageUp' || k === 'ChannelUp') { if (aberto) { e.preventDefault(); zapear(1); } return; }
-  if (c === 428 || k === 'PageDown' || k === 'ChannelDown') { if (aberto) { e.preventDefault(); zapear(-1); } return; }
+  if (c === 427 || c === 33 || k === 'PageUp' || k === 'ChannelUp') { if (aberto) { e.preventDefault(); zapear(1); } return; }
+  if (c === 428 || c === 34 || k === 'PageDown' || k === 'ChannelDown') { if (aberto) { e.preventDefault(); zapear(-1); } return; }
   if (c === 415 || c === 10252 || c === 19 || k === 'MediaPlayPause' || ((k === ' ' || k === 'k') && aberto && e.target.tagName !== 'BUTTON')) { if (atual) { e.preventDefault(); pausar(); mostrarControles(); } return; }
   if (k === '/') { e.preventDefault(); return ir('buscar'); }
   if (!aberto) return;
@@ -2090,7 +2090,7 @@ function tvEscolhe(i) { var c = tv.linhas[i]; if (!c) return; tvGuia(false); tvI
 
 /* ---------- Modo TV: controle remoto, teclado, dedo e mouse ---------- */
 function tvTecla(c, k, dir, repete) {
-  var g = tv.guia, acao = $('#sintonia .acoes button'), n = /^[0-9]$/.test(k) ? +k : c >= 48 && c <= 57 ? c - 48 : c >= 96 && c <= 105 ? c - 96 : -1, sobe = c === 427 || k === 'PageUp' || k === 'ChannelUp', desce = c === 428 || k === 'PageDown' || k === 'ChannelDown'; corpo.classList.add('teclado');
+  var g = tv.guia, acao = $('#sintonia .acoes button'), n = /^[0-9]$/.test(k) ? +k : c >= 48 && c <= 57 ? c - 48 : c >= 96 && c <= 105 ? c - 96 : -1, sobe = c === 427 || c === 33 || k === 'PageUp' || k === 'ChannelUp', desce = c === 428 || c === 34 || k === 'PageDown' || k === 'ChannelDown'; corpo.classList.add('teclado');
   if (n >= 0) { tvDigito(n); return true; }
   if (c === 10009 || c === 461 || k === 'Escape' || k === 'Backspace') { if (repete) return true; if (tv.digitado) { tv.digitado = ''; clearTimeout(tv.tNum); $('.numero', caixaTV).hidden = true; } else if (g) tvGuia(false); else fechar(); return true; }
   if (k === 'm') { tvFaz('som'); return true; } if (k === 'f') { telaCheia(); return true; } if (k === 'g' || k === 'l' || c === 458) { tvGuia(!g); return true; } if (c === 457 || k === 'i') { mostrarControles(); return true; }
@@ -2126,7 +2126,7 @@ if (window.tizen) {
   try { window.webapis.appcommon.setScreenSaver(window.webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF); } catch (e) {}
 }
 /* instalado na TV: sem service worker, é aqui que ele percebe a versão nova */
-if (window.tizen && location.protocol !== 'https:') {
+if ((window.tizen || window.appLG) && location.protocol !== 'https:') {
   /* a TV costuma só esconder o app. Ao voltar, e de hora em hora, vê se o site tem versão nova e recarrega quando nada está tocando */
   var cascaTV = '', veCasca = function () {
     fetch(new URL('sw.js?t=' + Date.now(), document.baseURI).href).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = t.match(/zapeia-casca-(\d+)/); if (!m) return; if (!cascaTV) cascaTV = m[1]; else if (m[1] !== cascaTV && podeRecarregar() && !tv && !(window.Cinema && window.Cinema.aberto())) recarregar(); }).catch(function () {});

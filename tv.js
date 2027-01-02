@@ -93,6 +93,7 @@ window.addEventListener('keydown', function (e) {
 /* ---------- o que é de outro site: no celular pelo QR Code, ou no navegador da TV ---------- */
 function navegador(u) {
   function nao() { Z.recado('A TV não abriu esse site. Use o QR Code.', 4000); }
+  if (window.appLG && window.PalmServiceBridge) { try { var p = new window.PalmServiceBridge(); p.onservicecallback = function (r) { try { if (JSON.parse(r).returnValue === false) nao(); } catch (e) {} }; p.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'com.webos.app.browser', params: { target: u } })); } catch (e) { nao(); } return; }
   if (!window.tizen || location.protocol === 'https:') { var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a._vai = true; corpo.appendChild(a); a.click(); corpo.removeChild(a); return; }
   try { window.tizen.application.launchAppControl(new window.tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', u, null, null, null), 'org.tizen.browser', function () {}, nao); } catch (e) { nao(); }
 }

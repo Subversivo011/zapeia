@@ -1,0 +1,16 @@
+{
+  "id": "com.subversivo.festiflix",
+  "version": "1.0.0",
+  "vendor": "Subversivo",
+  "type": "web",
+  "main": "index.html",
+  "title": "Fêstiflix",
+  "appDescription": "TV ao vivo, filmes e séries",
+  "icon": "icone-80.png",
+  "largeIcon": "icone-130.png",
+  "bgColor": "#0d0522",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": ["application.launcher"],
+  "handlesRelaunch": false
+}

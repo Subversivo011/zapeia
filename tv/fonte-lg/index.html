@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fêstiflix</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<style>#espera{position:fixed;z-index:999;left:0;top:0;width:100%;height:100%;background:#0d0522;color:#fff;font:28px/1.5 sans-serif;text-align:center}#espera p{position:absolute;left:0;right:0;top:42%;margin:0;padding:0 10%}</style>
+</head>
+<body>
+<div id="espera"><p></p></div>
+<script>
+/* Carregador: busca a página do Fêstiflix no site a cada entrada. Nada do app fica gravado aqui, então mudar o site já muda a TV. */
+(function () {
+  window.appLG = true;   /* o app.js lê isto para cuidar do botão Voltar e da versão nova */
+  var SITE = 'https://subversivo011.github.io/zapeia/', espera = document.getElementById('espera'), aviso = espera.firstChild, pronto = false, pedindo = false, relogio = 0, velha = false;
+  function falhou() { pedindo = false; if (pronto) return; aviso.innerHTML = 'O Fêstiflix não carregou.<br>Confira a internet da TV. Ele tenta de novo sozinho, ou aperte OK.'; clearTimeout(relogio); relogio = setTimeout(buscar, 8000); }
+  function buscar() {
+    if (pronto || pedindo) return; pedindo = true; clearTimeout(relogio);
+    var x = new XMLHttpRequest(); x.open('GET', SITE + 'tv/app.html?t=' + Date.now()); x.timeout = 15000; x.onerror = x.ontimeout = falhou;
+    x.onload = function () { if (x.status !== 200 || x.responseText.indexOf('app.js') < 0) return falhou(); try { montar(x.responseText); } catch (e) { falhou(); } }; x.send();
+  }
+  function montar(t) {
+    var d = new DOMParser().parseFromString(t, 'text/html'), scripts = [], folhas = 1, base = document.createElement('base'); pronto = true;
+    base.href = SITE; document.head.appendChild(base); document.title = d.title;
+    function leva(de, para) {
+      [].slice.call(de.childNodes).forEach(function (n) {
+        if (n.nodeName === 'SCRIPT') { if (de === d.head && !n.getAttribute('src')) return roda(n); return scripts.push(n); }
+        if (n.nodeName === 'TITLE' || n.nodeName === 'BASE' || (n.nodeName === 'META' && n.getAttribute('charset'))) return;
+        var c = document.importNode(n, true); if (c.nodeName === 'LINK' && c.rel === 'stylesheet') { folhas++; c.onload = c.onerror = estilo; } para.appendChild(c);
+      });
+    }
+    function roda(n) { var s = document.createElement('script'), i; for (i = 0; i < n.attributes.length; i++) s.setAttribute(n.attributes[i].name, n.attributes[i].value); s.async = false; s.text = n.text; if (s.src) s.onerror = function () { if (/app\.js/.test(s.src)) { pronto = false; aviso.innerHTML = 'O Fêstiflix não carregou.<br>Confira a internet da TV. Ele tenta de novo sozinho.'; setTimeout(function () { location.reload(); }, 8000); } }; else return document.head.appendChild(s); if (/app\.js/.test(s.src)) s.onload = function () { if (espera.parentNode) espera.parentNode.removeChild(espera); }; document.body.appendChild(s); }
+    function estilo() { if (--folhas) return; folhas = -1; leva(d.body, document.body); scripts.forEach(roda); }
+    leva(d.head, document.head); setTimeout(function () { if (folhas > 0) { folhas = 1; estilo(); } }, 10000); estilo();
+  }
+  document.addEventListener('keydown', function (e) { if (pronto) return; if (e.keyCode === 13 && !velha) buscar(); if (e.keyCode === 461) window.close(); });
+  /* até 2017, o navegador da TV não entende as variáveis do estilo, e a tela saía quebrada */
+  velha = !(window.CSS && CSS.supports && CSS.supports('--a', '0'));
+  if (velha) aviso.innerHTML = 'O navegador desta TV é antigo demais para o Fêstiflix.<br>Ele funciona em TVs LG de 2018 em diante.'; else buscar();
+})();
+</script>
+</body>
+</html>
