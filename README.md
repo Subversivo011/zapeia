@@ -93,6 +93,7 @@ Na TV o app é mais leve: telas fora de vista não são desenhadas, fileiras e l
 | `cadastro.js`, `scripts/cadastros.py` | O código de cada pessoa: tranca tudo o que é dela no aparelho, leva para os outros e guarda no ramo `cadastros` |
 | `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |
+| `scripts/icones.py`, `scripts/pacote_lg.py` | Refazem o logo e todos os ícones a partir das medidas dele, e o pacote da LG |
 | `scripts/montar.py`, `scripts/logos.py` | Montam a lista e preparam os logos para o fundo preto |
 | `scripts/brasil.py` | Ordem da TV aberta, nomes com acento e canais deixados de fora |
 | `brasil.m3u`, `tudo.m3u` | As mesmas listas para usar em aplicativos de IPTV |
