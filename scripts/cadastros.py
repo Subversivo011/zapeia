@@ -6,6 +6,7 @@ import hashlib, json, os, re, subprocess, sys, time, urllib.request
 SERV = ('https://ntfy.sh', 'https://ntfy.adminforge.de', 'https://ntfy.hostux.net')
 TOPICO, RAMO, PASTA = os.environ.get('TOPICO', 'festiflix-cadastros-1'), 'cadastros', '_perfis'
 VERSOES, TETO, MAIS = 3, 3800, 30000   # versões guardadas de cada um, tamanho máximo e quantas pessoas cabem
+DESDE = 1798913310000   # o que é de antes da estreia são os testes
 PEDACO, PEDACOS, MALAS = 3600, 60, 400   # a mala (tudo o que a pessoa cadastrou) vem em pedaços: tamanho, quantos e quantas por vez
 
 
@@ -24,7 +25,7 @@ def mensagens(s, topico, maximo):
         except Exception: continue
 
 
-def certo(x): return isinstance(x, dict) and isinstance(x.get('w'), str) and re.fullmatch(r'[0-9a-f]{64}', x['w']) and type(x.get('q')) is int and 0 < x['q'] < (time.time() + 900) * 1000
+def certo(x): return isinstance(x, dict) and isinstance(x.get('w'), str) and re.fullmatch(r'[0-9a-f]{64}', x['w']) and type(x.get('q')) is int and DESDE < x['q'] < (time.time() + 900) * 1000
 
 
 def mala(s, x):
