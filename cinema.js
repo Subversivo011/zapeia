@@ -726,17 +726,22 @@ function pintarDestaque(s, m) {
 /* os destaques passam sozinhos a cada 7 segundos e também pelas setas. Esperam enquanto a pessoa mexe neles ou mexe o mouse em cima, e um pouco mais com o mouse no botão Ver. O mouse parado não segura: o destaque ocupa quase a tela toda. Param com a tela rolada para baixo, com um filme aberto ou se o aparelho pede menos movimento */
 var tDest = 0;
 function passarSozinho(s, p, n) {
-  var mexeu = Date.now(), calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, emCima = false; function toca() { mexeu = Date.now(); } function onde() { return Math.round(p.scrollLeft / Math.max(1, p.clientWidth)); }
+  var mexeu = Date.now(), calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, emCima = false, segura = 0; function toca() { mexeu = Date.now(); } function onde() { return Math.round(p.scrollLeft / Math.max(1, p.clientWidth)); }
   s._passa = function (d) {
-    var i = onde(), v = (i + d + n) % n, a = document.activeElement; mexeu = Date.now(); if (Z.corpo.classList.contains('teclado') && p.contains(a)) { a = $('.botao', p.children[v]); if (a) return Z.focar(a, true); }
+    var i = onde(), v = (i + d + n) % n, a = document.activeElement; mexeu = segura = Date.now(); if (Z.corpo.classList.contains('teclado') && p.contains(a)) { a = $('.botao', p.children[v]); if (a) return Z.focar(a, true); }
     if (Math.abs(v - i) === 1 && !calmo) return Z.rolar(p, 'left', v * p.clientWidth); p.classList.add('trocando'); setTimeout(function () { p.style.scrollBehavior = 'auto'; p.scrollLeft = v * p.clientWidth; p.style.scrollBehavior = ''; p.classList.remove('trocando'); }, calmo ? 0 : 220);
   };
   s.insertAdjacentHTML('beforeend', [[-1, 'volta', 'Destaque anterior'], [1, 'vai', 'Próximo destaque']].map(function (x) { return '<button class="setad ' + (x[0] < 0 ? 'antes' : 'depois') + '" data-cine="passad" data-k="' + x[0] + '" tabindex="-1" aria-label="' + x[2] + '">' + ico(x[1]) + '</button>'; }).join(''));
   ['touchstart', 'touchend', 'wheel', 'pointerdown'].forEach(function (e) { s.addEventListener(e, toca, { passive: true }); }); s.addEventListener('mousemove', function (e) { if (!e.movementX && !e.movementY) return; toca(); emCima = !!e.target.closest('.palco .botao'); }); s.addEventListener('mouseleave', function () { emCima = false; });
-  clearInterval(tDest); if (calmo) return; tDest = setInterval(function () {
-    if (!document.contains(s)) return clearInterval(tDest); if (document.hidden || F.aberto || aqui !== 'inicio' || !vista.classList.contains('viva')) return toca();
-    if (Date.now() - mexeu < (emCima ? 15000 : 7000) || (Z.naTV && Date.now() - teclou < 9000) || vista.scrollTop > s.offsetHeight * .55 || document.getElementById('boas') || !(document.getElementById('escolha') || { hidden: true }).hidden) return; s._passa(1);
-  }, 1000);
+  clearInterval(tDest); if (calmo) return; var pt = $('.pontos', s), cheio = 0, era = onde(); pt.classList.add('carrega');
+  /* a bolinha do destaque atual vai enchendo: quando completa, passa. Se a espera recomeça, ela esvazia junto */
+  function encher(v) { v = Math.round(Math.min(1, v) * 1000) / 1000; if (v !== cheio) { cheio = v; pt.style.setProperty('--carga', v); } }
+  /* na troca, a bolinha fica como está até a próxima assumir, e a próxima já nasce vazia */
+  p.addEventListener('scroll', function () { var i = onde(); if (i === era) return; era = i; segura = 0; pt.classList.add('nova'); encher(0); }, { passive: true });
+  tDest = setInterval(function () {
+    if (!document.contains(s)) return clearInterval(tDest); if (document.hidden || F.aberto || aqui !== 'inicio' || !vista.classList.contains('viva') || vista.scrollTop > s.offsetHeight * .55 || document.getElementById('boas') || !(document.getElementById('escolha') || { hidden: true }).hidden) { toca(); return encher(0); }
+    var foi = (Date.now() - Math.max(mexeu, Z.naTV ? teclou : 0)) / (emCima ? 15000 : 7000); if (Date.now() - segura < 900) return; pt.classList.remove('nova'); if (foi < 1) return encher(foi); encher(1); s._passa(1);
+  }, 200);
 }
 function dados(m, dur) { return [m.a && esc(String(m.a).replace(/[–-]$/, '')), dur && esc(dur), (m.g || []).length && esc((m.g || []).slice(0, 3).map(pt).join(', '))].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(''); }
 
