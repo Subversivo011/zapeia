@@ -39,7 +39,7 @@ Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o 
 
 ## Instalar na TV LG
 
-`tv/festiflix-lg.ipk` é o app para TVs LG de 2018 em diante (webOS 4 ou mais novo). Ele entra pelo Developer Mode da LG com o [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases), pela rede Wi-Fi. O tempo do Developer Mode acaba em cerca de 40 dias: é preciso tocar em EXTEND antes, senão a TV apaga o app. O pacote leva o mesmo carregador da Samsung, então mudar o site já muda a TV. O código está em `tv/fonte-lg`. Para refazer o pacote: `npx -p @webos-tools/cli ares-package tv/fonte-lg -o tv` e troque o nome do arquivo.
+`tv/festiflix-lg.ipk` é o app para TVs LG de 2018 em diante (webOS 4 ou mais novo). Ele entra pelo Developer Mode da LG com o [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases), com o computador na mesma rede da TV, por Wi-Fi ou cabo. O tempo do Developer Mode acaba em cerca de 40 dias: é preciso tocar em EXTEND antes, senão a TV apaga o app. O pacote leva o mesmo carregador da Samsung, então mudar o site já muda a TV. O código está em `tv/fonte-lg`. Para refazer o pacote: `npx -p @webos-tools/cli ares-package tv/fonte-lg -o tv` e troque o nome do arquivo.
 
 ## O que é cada arquivo
 
