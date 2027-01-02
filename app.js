@@ -1221,7 +1221,7 @@ function estadoC() {
 function linhaConf(vai, ic, t, s, est, foto) { return '<button class="linhac" ' + vai + '><i' + (foto ? ' class="foto" data-gato="' + foto + '">' + miolo(foto) : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + (est ? '<em class="est e-' + est[0] + '">' + esc(est[1]) + '</em>' : '') + risco('vai') + '</button>'; }
 function grupoC(t, linhas) { return (t ? '<h3>' + t + '</h3>' : '') + '<div class="grupoc">' + linhas.filter(Boolean).join('') + '</div>'; }
 function resumoC(k, e) {
-  return k === 'filmes' ? e.ad || e.c.lbx || e.c.fwx ? [e.ad && conta(e.ad, 'addon', 'addons'), (e.c.lbx || e.c.fwx) && 'listas'].filter(Boolean).join(' e ') : 'Addons, TorBox e listas' :
+  return k === 'filmes' ? e.ad || e.c.lbx || e.c.fwx ? [e.ad && conta(e.ad, 'addon', 'addons'), (e.c.lbx || e.c.fwx) && (e.ad ? 'listas' : 'Lista ligada')].filter(Boolean).join(' e ') : 'Addons, TorBox e listas' :
     k === 'canais' ? meus.length ? conta(meus.length, 'canal importado', 'canais importados') : 'Traga a sua lista' :
     k === 'pessoas' ? e.ps ? conta(e.ps, 'perfil', 'perfis') + (e.fa ? ' e família' : '') : e.fa ? 'Família ligada' : 'Um espaço para cada um' :
     k === 'aparelhos' ? e.n ? erroNuvem ? 'A sincronização falhou' : 'Sincronizado ' + hora(e.n.em) : naTV ? 'Traga tudo do celular' : 'Leve tudo para a TV' :
