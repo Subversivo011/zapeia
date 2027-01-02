@@ -1,4 +1,4 @@
-/* Boas-vindas: mostra como mexer no Fêstiflix, como instalar no iPhone e no Android e como abrir em cada marca de TV.
+/* Boas-vindas: mostra como mexer no Fêstiflix, como instalar no iPhone, no Android e no computador e como abrir em cada marca de TV.
    Uma sala escura e um aparelho só, que é a luz do lugar e muda de forma a cada passo. O triângulo vermelho do logo aponta onde tocar.
    Abre uma vez em cada aparelho e fica em Configurações, Ajuda. Carregado pelo app.js só quando precisa. */
 (function () {
@@ -7,9 +7,9 @@ var Z = window.Zapeia, $ = Z.$, $$ = Z.$$, esc = Z.esc, UA = navigator.userAgent
 var ios = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), android = /Android/.test(UA) && !Z.naTV, toque = ios || android;
 /* dentro do Instagram, do Chrome e de outros, o caminho do iPhone é abrir no Safari */
 var safari = ios && /Safari\//.test(UA) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\/|YaBrowser|Instagram|FBA[NV]/.test(UA);
-var noApp = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode:standalone)').matches), calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+var noApp = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode:standalone)').matches) || !!window.FestiflixPC, calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 var endereco = (location.host + location.pathname).replace(/\/(index\.html)?$/, ''), link = location.href.split('#')[0];
-var el = null, passos = [], n = 0, marca = '', sistema = '', canais = [], filmes = [], vez = 0, relogio = 0, focoAntes = null, aoFim = null, manual = false, instalado = false, so = '';
+var el = null, passos = [], n = 0, marca = '', sistema = '', canais = [], filmes = [], vez = 0, relogio = 0, focoAntes = null, aoFim = null, manual = false, instalado = false, baixou = false, so = '';
 
 /* ---------- as TVs: o que fazer depende do sistema, e a mesma marca pode ter mais de um ---------- */
 var FAVORITO = 'Guarde nos favoritos para abrir rápido da próxima vez.';
@@ -56,6 +56,10 @@ var CENAS = {
   android: { m: 'fone', h: function () {
       return '<div class="d-site">' + MARCA + '</div><div class="d-chrome"><span>' + esc(location.host) + '</span><i class="d-pt">' + pontos() + '</i></div><div class="d-balao alto"><span><i></i></span><span class="forte">' + ic(BAIXA) + 'Instalar app</span><span><i></i></span></div><div class="d-inicio">' + grade('novo') + '</div>'; },
     r: [['0', 1300, 100, 210, 0, '#8b45ff', 0], ['0', 800, 180, 36, 1, '', 0], ['1', 800, 150, 180, 0, '', 1], ['1', 900, 110, 104, 1, '', 1], ['2', 3000, 62, 300, 0, '#b14dff', 2]] },
+  pc: { m: 'tv', h: function () {
+      return '<div class="d-pasta"><img src="icones/icone-180.png" alt=""><em>Fêstiflix</em></div><div class="d-janela d-nav"><div class="d-faixa"><i></i><i></i><i></i><span>' + esc(endereco) + '</span></div>' + MARCA + '<span class="d-bt">' + ic(BAIXA) + 'Baixar</span><div class="d-desce"><img src="icones/icone-180.png" alt=""><span><b>Fêstiflix</b><u></u></span></div></div>' +
+        '<div class="d-janela d-prog"><div class="d-faixa"><em>Fêstiflix</em><i></i><i></i><i></i></div><div class="d-lado">' + [CASA, CLAQUETE, LOSANGO, ESTRELA].map(function (d, i) { return '<i' + (i ? '' : ' class="aqui"') + '>' + ic(d) + '</i>'; }).join('') + '</div><div class="d-palco"><div class="d-sinal"></div><b>Ao vivo</b><span class="d-bt">' + ic(PLAY, true) + 'Assistir</span></div><div class="d-fila">' + canais.slice(0, 5).map(function (c) { return '<span class="d-canal">' + logo(c) + '</span>'; }).join('') + '</div></div>'; },
+    r: [['0', 1200, 330, 226, 0, '#8b45ff'], ['0', 900, 227, 186, 1], ['1', 2100, 330, 226], ['2', 1000, 120, 150], ['2', 900, 52, 60, 1, '#b14dff'], ['3', 3400, 330, 226, 0, '#a873ff']] },
   tv: { m: 'tv', h: function () {
       return '<div class="d-lado">' + [CASA, CLAQUETE, LOSANGO, ESTRELA].map(function (d, i) { return '<i' + (i ? '' : ' class="aqui"') + '>' + ic(d) + '</i>'; }).join('') + '</div><div class="d-palco"><div class="d-sinal"></div><b>Ao vivo</b><span class="d-bt">' + ic(PLAY, true) + 'Assistir</span></div><div class="d-fila">' + canais.slice(0, 5).map(function (c) { return '<span class="d-canal">' + logo(c) + '</span>'; }).join('') + '<u></u></div>' +
         '<div class="d-navega"><span><em>' + esc(endereco) + '</em></span>' + MARCA + '</div>'; },
@@ -78,9 +82,20 @@ var PASSOS = {
 function passoInstalar() {
   if (ios && !safari) return { c: 'iphone', t: 'Abra no Safari', p: 'No iPhone, é pelo Safari que o Fêstiflix funciona melhor e vai para a Tela de Início.', x: function () { return li(['Copie o link e cole no Safari.', 'No Safari, toque em ' + pontos(true) + ' e em <b>Compartilhar</b>.', 'Escolha <b>Adicionar à Tela de Início</b>.']) + '<button class="botao forte b-acao" data-b="copiar">' + ic(COPIAR) + 'Copiar o link</button>'; } };
   if (ios) return { c: 'iphone', t: 'Coloque na Tela de Início', p: 'Ele abre em tela cheia, como um aplicativo. Faça isso primeiro: o ícone começa do zero, sem o que você já fez no Safari.', x: function () { return li(['Toque em ' + pontos(true) + ' e depois em ' + ic(DIVIDIR) + ' <b>Compartilhar</b>. Em alguns aparelhos, Compartilhar já fica na barra.', 'Escolha <b>Adicionar à Tela de Início</b>.', 'Toque em <b>Adicionar</b> e abra pelo ícone.']); } };
+  if (Z.pc && !instalado) return passoPC();
   var cel = android;
   return { c: 'android', t: instalado ? 'Instalado' : cel ? 'Instale o aplicativo' : 'Instale no computador', p: instalado ? 'Agora é só abrir pelo ícone do Fêstiflix.' : cel ? 'Ele abre em tela cheia e fica junto dos seus outros aplicativos.' : 'Ele ganha um ícone e abre em uma janela só dele.', x: function () {
     if (instalado) return ''; return '<button class="botao forte b-acao" data-b="instalar">' + ic(BAIXA) + 'Instalar o app</button>' + (manual ? li(cel ? ['Toque em ' + pontos() + ' no canto do navegador.', 'Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.', 'Confirme e abra pelo ícone.'] : ['Abra o menu ' + pontos() + ' do navegador.', 'Escolha <b>Instalar Fêstiflix</b>. No Chrome, fica em Transmitir, salvar e compartilhar.', 'Confirme e abra pelo ícone.']) : ''); } };
+}
+/* Windows e Mac: o programa de pc/. Sem a assinatura paga da Microsoft e da Apple, os dois avisam antes de abrir, e é melhor a pessoa saber disso aqui */
+function passoPC() {
+  var mac = Z.pc === 'Mac', arq = mac ? 'Festiflix-Mac.dmg' : 'Festiflix-Windows.exe';
+  return { c: 'pc', t: baixou ? 'Baixando. Agora é só abrir' : 'Baixe para o ' + Z.pc, p: baixou ? 'O arquivo <b>' + arq + '</b> vai para a pasta Downloads.' : 'O Fêstiflix ganha uma janela só dele e um ícone no computador. As novidades chegam sozinhas.', x: function () {
+    var h = baixou ? li(mac ? ['Abra o arquivo e arraste o Fêstiflix para a pasta <b>Aplicativos</b>.', 'Abra o Fêstiflix. Na primeira vez o Mac bloqueia: feche o aviso.', 'Em <b>Ajustes do Sistema</b>, <b>Privacidade e Segurança</b>, role até o fim e clique em <b>Abrir Mesmo Assim</b>.'] :
+      ['Abra o arquivo. Se o navegador disser que ele não é baixado com frequência, escolha <b>Manter</b>.', 'Se aparecer <b>O Windows protegeu o computador</b>, clique em <b>Mais informações</b> e em <b>Executar assim mesmo</b>.', 'Ele instala e abre sozinho.']) +
+      '<p class="b-miudo">O aviso aparece porque o programa não tem a assinatura paga da ' + (mac ? 'Apple' : 'Microsoft') + '. Ele começa do zero: para levar seus canais e addons, use Sincronizar, em Configurações.</p><button class="b-denovo" data-b="baixar">Baixar de novo</button>' :
+      '<button class="botao forte b-acao" data-b="baixar">' + ic(BAIXA) + 'Baixar o programa</button>';
+    return h + ('onbeforeinstallprompt' in window ? '<details' + (manual ? ' open' : '') + '><summary>Instalar sem baixar nada</summary><p>O próprio navegador cria o ícone e a janela, sem avisos.</p>' + (manual ? li(['Abra o menu ' + pontos() + ' do navegador.', 'Escolha <b>Instalar Fêstiflix</b>. No Chrome, fica em Transmitir, salvar e compartilhar.', 'Confirme e abra pelo ícone.']) : '<button class="botao leve b-acao" data-b="instalar">Instalar pelo navegador</button>') + '</details>' : ''); } };
 }
 function passo() { var k = passos[n]; return k === 'instalar' ? passoInstalar() : PASSOS[k]; }
 
@@ -157,7 +172,7 @@ function clique(e) {
   if (a === 'marcas') return semMarca();
   if (a === 'sistema') { sistema = k; pintar(); return foco($('.b-abas [aria-pressed=true]', el)); }
   if (a === 'copiar') { var ok = function () { Z.recado('Link copiado. Agora cole no Safari', 4000); }, nao = function () { Z.recado(link, 9000); }; return navigator.clipboard ? navigator.clipboard.writeText(link).then(ok, nao) : nao(); }
-  if (a === 'instalar') return instalar();
+  if (a === 'instalar') return instalar(); if (a === 'baixar') { Z.baixarPC(); baixou = true; return pintar(); }
 }
 function semMarca() { var era = marca; marca = ''; pintar(); if (Z.corpo.classList.contains('teclado')) foco($$('.b-marcas button', el)[era]); }
 function cena(f) { var c = $('.cena:not(.sai)', el); if (c && calmo) c.dataset.f = f; }
@@ -180,8 +195,8 @@ function tecla(e) {
 }
 /* o: {canais, so: 'tv' ou 'instalar' para abrir só essa parte, fim} */
 function abrir(o) {
-  if (el) return; o = o || {}; canais = o.canais || []; aoFim = o.fim || null; focoAntes = document.activeElement; manual = false; n = 0; marca = ''; so = o.so || '';
-  var podeInstalar = !noApp && !instalado && (toque || 'onbeforeinstallprompt' in window);
+  if (el) return; o = o || {}; canais = o.canais || []; aoFim = o.fim || null; focoAntes = document.activeElement; manual = false; baixou = !!o.baixou; n = 0; marca = ''; so = o.so || '';
+  var podeInstalar = !noApp && !instalado && (toque || Z.pc || 'onbeforeinstallprompt' in window);
   passos = Z.naTV ? ['controle'] : o.so ? [o.so] : ios && podeInstalar ? ['instalar', 'vivo', 'zap', 'cinema', 'lista', 'tv'] : ['vivo', 'zap', 'cinema', 'lista'].concat(podeInstalar ? ['instalar'] : [], ['tv']);
   return Z.noMaximo(fetch('acervo/destaques.json').then(function (r) { return r.json(); }).then(function (d) { filmes = (d.movie || []).concat(d.series || []).slice(0, 12).map(function (x) { return { n: x.br || x.name, p: x.poster, f: x.background }; }); }).catch(function () {}), 1200).then(function () { if (el) return; montar(); doc.classList.add('comboas'); Z.pararTV(); pintar(true); setTimeout(function () { if (el) el.classList.add('sim'); }, 30); });
 }

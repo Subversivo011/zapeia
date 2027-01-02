@@ -61,6 +61,10 @@
 .dica p svg{display:inline;width:18px;height:18px;vertical-align:-3px;color:#fff}
 .dica>button{position:absolute;right:4px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#cbb6f2}
 .dica>button svg{width:18px;height:18px}
+.dicapc{max-width:760px;margin-top:22px;margin-bottom:6px;padding-right:60px}.dicapc>div{flex:1;min-width:0}.dicapc b{font-size:20px}.dicapc p{font-size:15.500px}
+.dicapc>.botao{position:static;flex:none;width:auto;height:48px;margin:0 0 0 20px;padding:0 24px 0 18px;color:#fff;box-shadow:none}.dicapc>.botao svg{width:22px;height:22px;fill:none}.dicapc>.fechad{top:50%;right:8px;margin-top:-22px;border-radius:50%}
+@media(hover:hover) and (pointer:fine){.dicapc>.fechad:hover{background:rgba(255,255,255,.12);color:#fff}}
+@media(max-width:620px){.dicapc{flex-wrap:wrap}.dicapc>div{flex:1 1 60%}.dicapc>.botao{margin:14px 0 0;width:100%;justify-content:center}.dicapc>.fechad{top:10px;margin-top:0}}
 
 /* ---------- listas ---------- */
 .cel .cabeca{padding:calc(14px + var(--topo)) var(--margem) 8px}
