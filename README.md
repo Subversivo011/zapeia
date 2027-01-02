@@ -13,6 +13,7 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha com sinopse, notas e direção, temporadas, legendas e continuar assistindo. Os vídeos vêm dos addons da pessoa. Os que entregam link direto tocam na hora; os que só têm torrent tocam pela TorBox de quem ligou a chave em Serviços e tem a ponte: MP4 vai direto; MKV, AVI e HEVC vão convertidos por ela, o que pede a ponte atualizada e o plano Pro. O Fêstiflix não traz addon de torrent nem procura torrents por conta própria.
 
 - **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Fêstiflix mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
+- **Configurar addon**: quem avisa que é configurável (`configurable` ou `configurationRequired` no manifesto) ganha uma engrenagem na lista. Ela abre a página do addon dentro do Fêstiflix, e o link que a página gera entra no lugar do antigo em todos os perfis e aparelhos. Addon da conta do Stremio é trocado só aqui; a conta não muda.
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
 - **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.
 

@@ -36,10 +36,13 @@ function juntarFamilia() {
 }
 /* addons colocados direto aqui: os mesmos em todos os perfis e em todos os aparelhos com o código. Ligar e desligar continua sendo de cada perfil */
 function proprio(a) { return !a.base && !a.fam && !a.conta; }
+/* addons da conta do Stremio que foram configurados aqui: {endereço na conta: endereço configurado}. O configurado fica no lugar dele, e a conta não muda */
+function configurados() { var l = Z.proprios().l, r = {}; Object.keys(l).forEach(function (u) { if (l[u].v) r[l[u].v] = u; }); return r; }
+function substitui(u) { var x = Z.proprios().l[u]; return x && x.v || ''; }
 function juntarProprios() {
-  var d = Z.proprios(), n = S.addons.length, tem = {}, ids = {}, mexeu; S.addons = S.addons.filter(function (a) { return !(proprio(a) && !d.l[a.u] && d.x[a.u]); }); mexeu = S.addons.length !== n;
+  var d = Z.proprios(), n = S.addons.length, tem = {}, ids = {}, cf = configurados(), mexeu; S.addons = S.addons.filter(function (a) { return !(proprio(a) && !d.l[a.u] && d.x[a.u]) && !(a.conta && cf[a.u]); }); mexeu = S.addons.length !== n;
   S.addons.forEach(function (a) { tem[a.u] = 1; if (a.conta && a.m) ids[a.m.id] = 1; if (proprio(a) && !d.l[a.u]) d.l[a.u] = { n: a.m ? a.m.name : '', id: a.m ? a.m.id : '', q: 1 }; });
-  Object.keys(d.l).sort(function (a, b) { return d.l[a].q - d.l[b].q; }).forEach(function (u) { if (tem[u] || (d.l[u].id && ids[d.l[u].id]) || P.endereco(u) !== u) return; S.addons.unshift({ u: u, nome: String(d.l[u].n || '').slice(0, 60) }); mexeu = true; }); return mexeu;
+  Object.keys(d.l).sort(function (a, b) { return d.l[a].q - d.l[b].q; }).forEach(function (u) { if (tem[u] || (!d.l[u].v && d.l[u].id && ids[d.l[u].id]) || P.endereco(u) !== u) return; S.addons.unshift({ u: u, nome: String(d.l[u].n || '').slice(0, 60) }); mexeu = true; }); return mexeu;
 }
 window.addEventListener('pagehide', salvarJa);
 
@@ -278,9 +281,9 @@ function puxarConta(primeira) {
   puxando = Promise.all([
     chamar('getUser', { authKey: k }).then(function (u) { if (S.conta) S.conta.email = String(u && u.email || ''); }, function (e) { if (e.code === 1) throw e; }),
     chamar('addonCollectionGet', { type: 'AddonCollectionGet', authKey: k, update: true }).then(function (r) {
-      var l = (r && r.addons || []).filter(function (a) { return a && a.transportUrl && a.manifest && a.manifest.id; }), era = {}; S.addons.forEach(function (a) { era[a.u] = a; });
-      var novos = l.map(function (a) { var v = era[a.transportUrl] || {}; return { u: a.transportUrl, m: enxuto(a.manifest), q: Date.now(), on: v.on, conta: 1 }; }), tem = {}; novos.forEach(function (a) { tem[a.m.id] = 1; tem[a.u] = 1; });
-      S.addons = novos.concat(S.addons.filter(function (a) { return !a.conta && !tem[a.u] && !(a.m && tem[a.m.id]); })); return l.length;
+      var l = (r && r.addons || []).filter(function (a) { return a && a.transportUrl && a.manifest && a.manifest.id; }), era = {}, cf = configurados(); S.addons.forEach(function (a) { era[a.u] = a; });
+      var novos = l.map(function (a) { var v = era[a.transportUrl] || {}, c = cf[a.transportUrl]; if (c) return era[c] && !era[c].conta ? era[c] : null; return { u: a.transportUrl, m: enxuto(a.manifest), q: Date.now(), on: v.on, cfg: v.cfg, conta: 1 }; }).filter(Boolean), tem = {}; novos.forEach(function (a) { if (a.conta) tem[a.m.id] = 1; tem[a.u] = 1; });
+      S.addons = novos.concat(S.addons.filter(function (a) { return !a.conta && !tem[a.u] && (!(a.m && tem[a.m.id]) || substitui(a.u)); })); return l.length;
     }),
     chamar('datastoreGet', { type: 'DatastoreGet', authKey: k, collection: 'libraryItem', ids: [], all: true }).then(function (l) {
       if (!Array.isArray(l)) return; S.conta.lib = l.filter(function (x) { return x && x._id && x.name && (!x.removed || x.temp); }).sort(function (a, b) { return String(b._mtime).localeCompare(String(a._mtime)); }).slice(0, 600).map(function (x) {
@@ -324,6 +327,7 @@ function pagina(nome, fazer) {
 function abrir(caminho) {
   if (!vista) { vista = Z.criarVista('cinema'); vista.classList.add('cine'); vista.addEventListener('error', capaQuebrada, true); }
   var p = String(caminho || '').split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), nome = p[0] || 'inicio', chave = ['inicio', 'buscar', 'addons', 'biblioteca'].indexOf(nome) >= 0 ? nome : nome === 'streaming' ? 'streaming/' + p[1] : p.join('/');
+  if (nome === 'configurar' && !cfgAlvo) { Z.enderecar('#cinema/addons'); nome = chave = 'addons'; } if (chave !== 'configurar' && paginas.configurar) { vista.removeChild(paginas.configurar); delete paginas.configurar; if (aqui === 'configurar') aqui = ''; }
   if (nome !== 'tocar' && F.aberto) fecharFilme(); if (nome === 'tocar') { if (!F.aberto) Z.enderecar('#cinema'); else return; nome = chave = 'inicio'; }
   if (aqui && paginas[aqui]) { paginas[aqui]._topo = vista.scrollTop; paginas[aqui]._foco = vista.contains(document.activeElement) ? document.activeElement : paginas[aqui]._foco; }
   var volta = paginas[chave] && paginas[chave]._cheia;
@@ -334,6 +338,7 @@ function abrir(caminho) {
   if (nome === 'inicio') { if (!volta || velho === 'tudo') telaInicio(pg); else if (velho === 'livres') { if ($('.delivres', pg)) encherL($('.delivres', pg)); } else if (velho) linhasDaPessoa(pg); velho = ''; }
   else if (nome === 'buscar') { if (!volta) telaBuscar(pg); else if (!Z.naTV && !('ontouchstart' in window)) $('input', pg).focus(); }
   else if (nome === 'addons') telaAddons(pg);
+  else if (nome === 'configurar') telaConfigurar(pg);
   else if (nome === 'servicos') telaServicos(pg);
   else if (nome === 'biblioteca') telaBiblioteca(pg);
   else if (nome === 'streaming') { if (!volta || p[2]) telaStreaming(pg, p[1], p[2]); }
@@ -855,14 +860,60 @@ function papel(a) {
 }
 function telaAddons(pg) {
   pg.innerHTML = topo('Addons e conta', true) + '<section class="contac"></section><section class="meusadd"><h2>Seus addons</h2><p>São eles que trazem capas, vídeos e legendas. Qualquer addon do Stremio serve.</p><div class="listadd"></div><button class="botao leve" data-cine="adicionar">' + ico('mais') + 'Adicionar addon</button><p class="levar">' + (Z.guardado.nuvem ? 'O que você adicionar ou remover aqui muda sozinho nos aparelhos ligados ao seu código.' : 'Por enquanto, o que você adicionar fica só neste aparelho.') + '</p>' + (Z.guardado.nuvem ? '' : '<button class="botao leve" data-vai="importar/nuvem">Levar para todos os aparelhos</button>') + '</section>';
-  pintarConta(); preparar().then(function () {
+  pintarConta(); preparar().then(function () { pintarAddons(pg); verConfig(pg); });
+}
+function pintarAddons(pg) {
     var c = $('.listadd', pg); if (!c) return; var hs = S.addons.map(function (a, i) {
       var m = a.m || { name: a.nome || a.u.replace(/^https?:\/\//, '').split('/')[0], resources: [], catalogs: [], types: [] }, r = m.resources.map(function (x) { return typeof x === 'string' ? x : x.name; }), f = [r.indexOf('catalog') >= 0 && m.catalogs.length && 'capas', r.indexOf('stream') >= 0 && 'vídeos', r.indexOf('subtitles') >= 0 && 'legendas', r.indexOf('meta') >= 0 && 'fichas'].filter(Boolean), tv = !barrado(a) && m.catalogs.some(P.ehDeTV);
-      return '<div class="add' + (a.on === false || barrado(a) ? ' off' : '') + '"><span class="logoadd">' + (m.logo ? '<img src="' + esc(m.logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + ico('pecas') + '</span><span class="q"><b>' + esc(m.name) + '</b><small>' + esc(barrado(a) || (a.m ? maiuscula(f.join(', ') || 'sem conteúdo que o Fêstiflix use') + (a.conta ? ', da sua conta' : a.fam ? ', da família' : '') : 'Não respondeu')) + '</small></span>' + (tv ? '<button class="ficha" data-cine="canais" data-k="' + i + '">Importar canais</button>' : '') + (a.conta || a.base || a.fam ? '' : botaoR('tirar" data-k="' + i, 'lixo', 'Remover ' + esc(m.name))) + '' + (barrado(a) ? '' : '<button class="chavinha" role="switch" aria-checked="' + (a.on !== false) + '" data-cine="ligar" data-k="' + i + '" aria-label="' + esc(m.name) + '"><i></i></button>') + '</div>'; }), gr = {}; S.addons.forEach(function (a, i) { var g = papel(a); (gr[g] = gr[g] || []).push(hs[i]); });
+      return '<div class="add' + (a.on === false || barrado(a) ? ' off' : '') + '"><span class="logoadd">' + (m.logo ? '<img src="' + esc(m.logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + ico('pecas') + '</span><span class="q"><b>' + esc(m.name) + '</b><small>' + esc(barrado(a) || (a.m ? maiuscula(f.join(', ') || 'sem conteúdo que o Fêstiflix use') + (a.conta ? ', da sua conta' : a.fam ? ', da família' : substitui(a.u) ? ', configurado aqui' : '') : 'Não respondeu')) + '</small>' + (faltaConfig(a) ? '<small class="falta">Falta configurar</small>' : '') + '</span>' + (tv ? '<button class="ficha" data-cine="canais" data-k="' + i + '">Importar canais</button>' : '') + (a.conta || a.base || a.fam ? '' : botaoR('tirar" data-k="' + i, 'lixo', 'Remover ' + esc(m.name))) + (paginaConfig(a) ? '<button class="redondo' + (faltaConfig(a) ? ' falta' : '') + '" data-cine="configurar" data-k="' + i + '" aria-label="Configurar ' + esc(m.name) + '">' + Z.risco('engrenagem') + '</button>' : '') + (barrado(a) ? '' : '<button class="chavinha" role="switch" aria-checked="' + (a.on !== false) + '" data-cine="ligar" data-k="' + i + '" aria-label="' + esc(m.name) + '"><i></i></button>') + '</div>'; }), gr = {}; S.addons.forEach(function (a, i) { var g = papel(a); (gr[g] = gr[g] || []).push(hs[i]); });
     $('.meusadd > p', pg).textContent = Z.conta(S.addons.length, 'addon', 'addons') + (S.conta ? ', os mesmos da sua conta' : '') + '. Cada um faz uma coisa: só os de vídeo aparecem na hora de assistir.';
     c.innerHTML = PAPEIS.map(function (x) { return gr[x[0]] ? '<h3>' + x[1] + '<i>' + gr[x[0]].length + '</i></h3><p>' + x[2] + '</p>' + gr[x[0]].join('') : ''; }).join('');
-  });
 }
+/* ---------- configurar um addon ----------
+   No Stremio, a configuração mora no endereço: a página /configure do addon gera um link novo, que entra no lugar do antigo. */
+var cfgAlvo = null;
+function faltaConfig(a) { return !!(a.m && !a.fam && !barrado(a) && a.m.behaviorHints && a.m.behaviorHints.configurationRequired); }
+/* o endereço da página de configuração, ou nada se o addon não tem uma. O que veio da família quem configura é quem compartilhou */
+function paginaConfig(a) {
+  if (!a || !a.m || a.fam || barrado(a)) return ''; var h = a.m.behaviorHints || {};
+  return h.configurable || h.configurationRequired ? a.u.replace(/\/manifest\.json(\?.*)?$/i, '/configure') : a.cfg || '';
+}
+/* addon feito com o kit do Stremio para de dizer que é configurável depois de configurado. Aí quem diz é o manifesto original, um nível acima no endereço */
+function verConfig(pg) {
+  var l = S.addons.filter(function (a) { return a.m && a.cfg === undefined && !a.base && !a.fam && !barrado(a) && !paginaConfig(a) && /^https?:\/\/[^\/]+\/[^?]+\/manifest\.json/i.test(a.u); }); if (!l.length) return;
+  Promise.all(l.map(function (a) {
+    var r = a.u.replace(/\/[^\/]+\/manifest\.json(\?.*)?$/i, ''); return P.pegar(r + '/manifest.json', 8000).then(function (m) { var h = m && m.behaviorHints || {}; return m && String(m.id) === a.m.id && (h.configurable || h.configurationRequired) ? r + '/configure' : ''; }, function (e) { return e.tipo === 'vazio' || e instanceof SyntaxError ? '' : undefined; })
+      .then(function (p) { S.addons.forEach(function (x) { if (x.u === a.u) x.cfg = p; }); return p; });
+  })).then(function (ps) { salvar(); if (aqui === 'addons' && ps.some(Boolean)) pintarAddons(pg); });
+}
+/* novo: ainda não está na lista, porque só funciona depois de configurado */
+function configurar(a, novo) { cfgAlvo = { a: a, novo: !!novo, p: paginaConfig(a) }; if (cfgAlvo.p) ir('configurar'); }
+function telaConfigurar(pg) {
+  var c = cfgAlvo, n = c.a.m.name, toque = 'ontouchstart' in window, passos = Z.naTV ? ['Abra a página no celular pelo QR Code e escolha as opções.', 'No fim, copie o link que ela gera.', 'Aperte OK no campo abaixo e mande o link pelo celular.'] : ['Escolha as opções na página abaixo.', 'Copie o link que ela gera: use o botão de copiar ou ' + (toque ? 'segure o dedo' : 'clique com o botão direito') + ' no de instalar.', (toque ? 'Toque' : 'Clique') + ' em Colar e salvar.'];
+  pg.innerHTML = topo('Configurar ' + n, true) + '<section class="servf confa"><ol>' + passos.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' + (Z.naTV ? '<button class="botao leve" data-cine="abrircfg">Abrir no celular</button>' : '') + '<div class="linhacfg"><textarea id="linkcfg" rows="1" placeholder="Link gerado" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Link gerado pela página do addon"></textarea><button class="botao forte" data-cine="colarcfg">' + (Z.naTV ? 'Salvar' : 'Colar e salvar') + '</button></div><p class="dizs" role="status"></p></section>' +
+    (Z.naTV ? '' : '<iframe class="quadroc" title="Página de configuração de ' + esc(n) + '" src="' + esc(c.p) + '" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox" allow="clipboard-write" referrerpolicy="no-referrer"></iframe><section class="foracfg"><p>A página não apareceu ou precisa entrar em outra conta?</p><button class="botao leve" data-cine="abrircfg">' + ico('fora') + ' Abrir em outra aba</button></section>');
+  $('#linkcfg', pg).addEventListener('paste', function () { setTimeout(function () { var x = $('#linkcfg', pg); if (x && P.endereco(x.value)) salvarConfig(x.value); }, 0); });
+}
+function dizerCfg(t) { var p = paginas.configurar && $('.dizs', paginas.configurar); if (p) p.textContent = t; }
+function salvarConfig(t) {
+  var c = cfgAlvo, u = P.endereco(t), n = { u: u }; if (!c || c.indo) return; if (!u) return dizerCfg('Esse não é o link do addon. O certo começa com stremio:// ou termina em manifest.json.'); if (barrado(n)) return dizerCfg(barrado(n) + '.');
+  function casa(x) { return x.split('/')[2].toLowerCase(); } c.indo = true; dizerCfg('Conferindo o link.');
+  lerManifesto(n).then(function () {
+    c.indo = false; if (c !== cfgAlvo) return; if (n.m.behaviorHints.configurationRequired) return dizerCfg('Esse link ainda é o de antes da configuração. Termine na página do addon e copie o link que aparece no fim.');
+    if (c.novo) { entrarAddon(n); return fecharConfig(n.m.name + ' configurado e adicionado'); }
+    if (n.m.id !== c.a.m.id && casa(u) !== casa(c.a.u)) return Z.escolher('Esse link é de outro addon: ' + n.m.name + '. Colocar no lugar de ' + c.a.m.name + '?', [[1, 'Trocar'], [0, 'Não trocar']], null, function (s) { if (s) trocarConfig(c, n); else dizerCfg('Nada mudou.'); });
+    trocarConfig(c, n);
+  }, function (e) { c.indo = false; dizerCfg(e.message === 'naoaddon' ? 'Esse link não é de um addon.' : 'O addon não respondeu. Confira a internet e tente de novo.'); });
+}
+function trocarConfig(c, n) {
+  var a = S.addons.filter(function (x) { return x.u === c.a.u; })[0] || c.a, i = S.addons.indexOf(a), ja = S.addons.filter(function (x) { return x.u === n.u && x !== a; })[0], sub = a.conta ? a.u : substitui(a.u);
+  if (ja) return dizerCfg('Você já tem ' + n.m.name + ' com essa mesma configuração.');
+  /* há addon que guarda a configuração no servidor dele e mantém o link: aí basta ler de novo */
+  if (n.u === a.u) { a.m = n.m; a.q = n.q; }
+  else { if (a.on === false) n.on = false; if (a.cfg) n.cfg = a.cfg; Z.trocarAddon(a.u, n.u, n.m, sub); if (i < 0) S.addons.unshift(n); else S.addons.splice(i, 1, n); }
+  guardados = {}; ordemGuardados = []; fontesG = {}; salvar(); mudou(); fecharConfig(n.m.name + ' configurado' + (a.conta && n.u !== a.u ? '. Na sua conta do Stremio, ele continua como estava' : ''));
+}
+function fecharConfig(t) { cfgAlvo = null; if (aqui === 'configurar') CL.volta(); Z.recado(t, 4500); }
 function pintarConta() {
   if (Z.naTV && window.TV) { if (ligando && ligando.c && !ligando.viu) { ligando.viu = 1; window.TV.stremio(ligando, function () { if (ligando) ligando.fim = true; ligando = null; pintarConta(); }); } else if (S.conta && !ligando && pintarConta.era) window.TV.fechar(); pintarConta.era = !!ligando; }
   var pg = paginas.addons, c = pg && $('.contac', pg); if (!c) return;
@@ -1001,12 +1052,13 @@ function comMeusCanais(base) {
   Object.keys(cs).forEach(function (i) { var m = meusYT[i]; if (chaveDe('yt') && !recusada('yt') && (!m || Date.now() - m.q > 432e5) && !(S.ytTentou && Date.now() - S.ytTentou[i] < 36e5)) { S.ytTentou = S.ytTentou || {}; S.ytTentou[i] = Date.now(); lerCanalYT(i, cs[i]).then(function () { esperaL = null; pintarServicos(); if (/^livres/.test(aqui) && paginas[aqui]) { var p = aqui.split('/'); telaLivres(paginas[aqui], p[1] || '', p[2] || ''); } }, nada); } });
   r = []; Object.keys(cs).forEach(function (i) { ((meusYT[i] || {}).l || []).forEach(function (x) { if (tem[x.y] || (S.semL && Date.now() - S.semL[x.y] < 6048e5)) return; tem[x.y] = 1; var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; }); y.ch = x.s + '-' + x.y; y.id = y.ch; r.push(y); }); }); return base.concat(r);
 }
+function entrarAddon(a) { S.addons.unshift(a); Z.anotarAddon(a.u, a.m); salvar(); mudou(); if (aqui === 'addons') telaAddons(paginas.addons); }
 function adicionar(u) {
   u = P.endereco(u); if (!u) return Z.recado('Cole o link que termina em manifest.json ou começa com stremio://', 5000); var ja = S.addons.filter(function (a) { return a.u === u; })[0];
   if (ja) { if (!ja.conta || Z.proprios().l[u]) return Z.recado('Esse addon já está aqui'); Z.anotarAddon(u, ja.m); return Z.recado((ja.m ? ja.m.name : 'Esse addon') + ' já veio da sua conta. Agora ele fica mesmo se você desconectar o Stremio', 6000); }
   Z.recado('Abrindo o addon'); var a = { u: u }; lerManifesto(a).then(function () {
-    if (a.m.behaviorHints.configurationRequired) return Z.recado(a.m.name + ' precisa ser configurado antes. Use o link que a página dele gera', 6000);
-    var soTV = a.m.catalogs.length && a.m.catalogs.every(P.ehDeTV); S.addons.unshift(a); Z.anotarAddon(u, a.m); salvar(); mudou(); if (aqui === 'addons') telaAddons(paginas.addons); Z.recado(a.m.name + ' adicionado' + (soTV ? '. Os canais dele entram em Importar canais' : ''), soTV ? 5000 : 0);
+    if (a.m.behaviorHints.configurationRequired) { Z.recado(a.m.name + ' precisa ser configurado antes de entrar', 4000); return configurar(a, true); }
+    var soTV = a.m.catalogs.length && a.m.catalogs.every(P.ehDeTV); entrarAddon(a); Z.recado(a.m.name + ' adicionado' + (soTV ? '. Os canais dele entram em Importar canais' : ''), soTV ? 5000 : 0);
   }, function (e) { Z.recado(e.message === 'naoaddon' ? 'Esse link não é de um addon' : 'O addon não respondeu ou não deixa o navegador ler', 5000); });
 }
 
@@ -1218,7 +1270,11 @@ var CL = {
   tiralivre: function () { var pg = paginas[aqui], x = pg._x; Z.escolher('Esquecer onde você parou em ' + x.n + '?', [[1, 'Esquecer'], [0, 'Manter']], null, function (sim) { if (!sim) return; delete S.lv[x.ch]; salvar(); velho = velho || 'livres'; telaLivre(pg, x.ch); Z.recado('Na próxima vez, começa do início'); }); },
   denovo: function () { telaTitulo(paginas[aqui], aqui.split('/')[1], aqui.split('/').slice(2).join('/')); }, tocar: function (d) { var pg = paginas[aqui], g = d.g && pg._gs && pg._gs[+d.g]; escolherFonte(pg, pg._todas[+d.k], g ? reservas(pg._gs, g) : []); }, maisfontes: function () { var pg = paginas[aqui]; pg._lim = (pg._lim || 30) + 60; pintarFontes(pg, pg._todas, 0, 1); },
   abrirliga: function () { if (ligando) window.open(ligando.l, '_blank', 'noopener'); }, cancelar: function () { if (ligando) ligando.fim = true; ligando = null; pintarConta(); }, puxar: function () { puxarConta().then(function (n) { Z.recado(n === null ? 'O Stremio não respondeu agora' : 'Conta atualizada'); }); pintarConta(); }, sair: function () { Z.escolher('Desconectar do Stremio?', [[1, 'Desconectar'], [0, 'Manter']], null, function (s) { if (s) { sair(); Z.recado('Conta desconectada'); } }); },
-  adicionar: function () { Z.perguntar('Link do addon', '', adicionar); }, ligar: function (d, b) { var a = S.addons[+d.k]; a.on = a.on === false; if (a.on) delete a.on; salvar(); velho = 'tudo'; b.setAttribute('aria-checked', a.on !== false); b.parentNode.classList.toggle('off', a.on === false); }, tirar: function (d) { var a = S.addons[+d.k]; Z.escolher('Remover ' + (a.m ? a.m.name : a.nome || 'o addon') + ' de todos os perfis' + (Z.guardado.nuvem ? ' e aparelhos' : '') + '?', [[1, 'Remover'], [0, 'Manter']], null, function (s) { if (!s) return; Z.anotarAddon(a.u, null, true); S.addons.splice(S.addons.indexOf(a), 1); salvar(); velho = 'tudo'; telaAddons(paginas.addons); }); },
+  adicionar: function () { Z.perguntar('Link do addon', '', adicionar, 8000); }, configurar: function (d) { configurar(S.addons[+d.k]); }, abrircfg: function () { if (!cfgAlvo) return; if (Z.naTV && cfgAlvo.p.length > 900) return Z.recado('O link deste addon é grande demais para um QR Code. Configure pelo celular, em Addons', 6000); window.open(cfgAlvo.p, '_blank', 'noopener'); },
+  colarcfg: function () {
+    var x = $('#linkcfg'), c = navigator.clipboard; if (x.value.trim()) return salvarConfig(x.value); function nao() { x.focus(); dizerCfg('Cole o link no campo.'); } if (Z.naTV || !c || !c.readText) return nao();
+    c.readText().then(function (t) { if (!P.endereco(t)) return dizerCfg('O que está copiado não é o link do addon. Copie o link na página dele e tente de novo.'); x.value = t.trim(); salvarConfig(t); }, nao);
+  }, ligar: function (d, b) { var a = S.addons[+d.k]; a.on = a.on === false; if (a.on) delete a.on; salvar(); velho = 'tudo'; b.setAttribute('aria-checked', a.on !== false); b.parentNode.classList.toggle('off', a.on === false); }, tirar: function (d) { var a = S.addons[+d.k], sub = substitui(a.u); Z.escolher('Remover ' + (a.m ? a.m.name : a.nome || 'o addon') + ' de todos os perfis' + (Z.guardado.nuvem ? ' e aparelhos' : '') + '?' + (sub && S.conta ? ' Volta o da sua conta do Stremio.' : ''), [[1, 'Remover'], [0, 'Manter']], null, function (s) { if (!s) return; Z.anotarAddon(a.u, null, true); S.addons.splice(S.addons.indexOf(a), 1); salvar(); velho = 'tudo'; telaAddons(paginas.addons); if (sub && S.conta) puxarConta(); }); },
   denovonota: function (d) { falhaNotas = ''; pedirNotas(d.v, 'movie', true); pintarNotas(d.v); }, chave: function () { voltarPara = aqui; ir('servicos'); },
   reconhecer: function () { var c = $('#colaserv'); colarServico(c ? c.value : ''); }, abrirserv: function (d) { window.open(SERVS[d.k][2], '_blank', 'noopener'); },
   ligarleg: function () { var l = S.addons.filter(function (a) { return /opensubtitles/i.test((a.m && a.m.id || '') + ' ' + a.u) && !barrado(a); }), a; if (l.length) { l.forEach(function (x) { delete x.on; }); salvar(); mudouServicos(); return Z.recado('Legendas ligadas'); } a = { u: PADRAO[3], base: 1 }; lerManifesto(a).then(function () { S.addons.push(a); salvar(); mudouServicos(); Z.recado('Legendas ligadas'); }, function () { Z.recado('O OpenSubtitles não respondeu. Tente daqui a pouco'); }); },

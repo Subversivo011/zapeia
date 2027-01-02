@@ -24,3 +24,6 @@
 /* o play do logo é branco: no claro ele ganha uma sombra roxa para aparecer na folha */
 .dia #menu .marca img,.dia .entrada>.simbolo{filter:drop-shadow(0 3px 9px rgba(46,16,104,.42))}
 .dia #abre{background:#0d0522}
+.dia .add .redondo.falta{background:var(--roxo);color:#fff}
+.dia .add small.falta{color:#8a4b00}
+.dia .quadroc{background:#fff}

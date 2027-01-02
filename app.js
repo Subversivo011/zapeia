@@ -433,6 +433,12 @@ function anotarAddon(u, m, tira) {
   var d = proprios(), t = Date.now(); if (tira) { t = Math.max(t, (d.l[u] && d.l[u].q || 0) + 1); delete d.l[u]; d.x[u] = t; } else { d.l[u] = { n: m && m.name || '', id: m && m.id || '', q: Math.max(t, (d.x[u] || 0) + 1) }; delete d.x[u]; }
   salvar(); agendarNuvem();
 }
+/* a configuração de um addon mora no endereço dele: configurar é trocar um endereço pelo outro. v = o endereço que está na conta do Stremio e que este substitui aqui, sem mudar a conta */
+function trocarAddon(velho, novo, m, v) {
+  var f = guardado.familia; if (velho !== novo && proprios().l[velho]) anotarAddon(velho, null, true); anotarAddon(novo, m); if (v) guardado.ads.l[novo].v = v;
+  /* o que a pessoa decidiu sobre mandar este addon para a família vale para o endereço novo */
+  if (f && f.dono && velho !== novo) ['fora', 'sim'].forEach(function (k) { if (f[k] && f[k][velho]) f[k][novo] = 1; }); salvar();
+}
 /* coleções pequenas que viajam com os canais: api = chaves de serviços, cyt = canais do YouTube escolhidos */
 function colecao(n) { return guardado[n] || (guardado[n] = { l: {}, x: {} }); }
 function anotarEm(n, k, v) {
@@ -939,9 +945,9 @@ function pintarMeus() {
       (marcados ? '' : '<button class="editar" data-imp="editar" data-k="' + c.i + '" aria-label="Editar ' + esc(c.n) + '"><svg viewBox="0 0 24 24"><path d="M5 19h3.500L19 8.500 15.500 5 5 15.500z"/></svg></button>') + '</div>';
   }, v);
 }
-function perguntar(titulo, valor, cb) {
+function perguntar(titulo, valor, cb, max) {
   focoAntes = document.activeElement; aoEscolher = null; $('h3', folha).textContent = titulo;
-  $('.opcoes', folha).innerHTML = '<form><input id="resposta" type="text" maxlength="120" autocomplete="off"><div class="botoes"><button type="submit" class="botao forte">Salvar</button><button type="button" class="botao leve" data-imp="fechar">Cancelar</button></div></form>';
+  $('.opcoes', folha).innerHTML = '<form><input id="resposta" type="text" maxlength="' + (max || 120) + '" autocomplete="off"><div class="botoes"><button type="submit" class="botao forte">Salvar</button><button type="button" class="botao leve" data-imp="fechar">Cancelar</button></div></form>';
   var i = $('#resposta'); i.value = valor; folha.hidden = false; i.focus(); i.select();
   $('form', folha).onsubmit = function (e) { e.preventDefault(); var x = i.value.trim(); fecharEscolha(); if (x) cb(x); };
 }
@@ -2206,7 +2212,7 @@ function atualizar() {
 })();
 
 /* o que o On demand usa daqui */
-window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
+window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, trocarAddon: trocarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro });
 if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
