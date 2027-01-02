@@ -59,6 +59,13 @@ def preparar_logo(url, grande=False):
         return [nome, int(placa)]
     except Exception: return None
 
+def logo_pluto(links):
+    """A Pluto TV publica o logo de cada canal dela; serve para quem não tem logo na base do iptv-org."""
+    for l in links:
+        m = re.search(r'jmp2\.uk/plu-([0-9a-f]{24})', l['url'])
+        if m: return [f'https://images.pluto.tv/channels/{m[1]}/colorLogoPNG.png']
+    return []
+
 # ---------- montagem ----------
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--api'); ap.add_argument('--testes')
@@ -148,7 +155,7 @@ def main():
         if not gr: gr = sorted({DE_PARA[x] for x in (c['categories'] if c else []) if x in DE_PARA}) or [GRUPOS.index('variedades')]
         if gra: gr = (gr if c else [GRUPOS.index(gra['g'])]) + [GRUPOS.index(x) for x in gra['s']]
         if cid in ABERTA: gr = [0] + [x for x in gr if x not in (0, 11)]
-        g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']) or (gra and gra['l']) or None, logos=([extras[chave_nome(nome)]] if g['br'] and chave_nome(nome) in extras else []) + ((gra and gra['ls']) or []))
+        g.update(id=cid if c else 'x' + hashlib.md5(cid.encode()).hexdigest()[:9], nome=nome, gr=gr, bons=bons[:5], logo=logo(c and c['id'], g['feed'] and g['feed']['id']) or (gra and gra['l']) or None, logos=([extras[chave_nome(nome)]] if g['br'] and chave_nome(nome) in extras else []) + ((gra and gra['ls']) or []) + logo_pluto(bons))
         if g['br'] and c and c['country'] != 'BR': g['id'] += '~BR'
         if variantes[cid] > 1 and not g['br']: g['id'] += '~' + '-'.join(g['idiomas'][:2])
         lista.append(g)

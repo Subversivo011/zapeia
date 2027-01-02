@@ -1871,12 +1871,15 @@ function anotar(c, r) {
 /* ---------- conferência dos canais importados, em segundo plano: testa cada um e procura o logo de quem não tem. Começa ao importar e ao puxar a tela; avisa no fim ---------- */
 var conf = null, nomesDeLogo = null, ultimaConf = 0;
 /* sem ninguém pedir: confere de novo quem está há mais de 6 horas sem teste */
-function confereSozinho() { if (meus.length && !naTV && !conf && !tv && player.hidden && !document.hidden && Date.now() - ultimaConf > 6e5 && (guardado.conferir || meus.some(function (c) { return (testadoHa(c) > 216e5 && !foraDaqui(c)) || (!c.l && !c._lv); }))) conferirMeus(true); }
+function confereSozinho() { if (meus.length && !naTV && !conf && !tv && player.hidden && !document.hidden && Date.now() - ultimaConf > 6e5 && (guardado.conferir || meus.some(function (c) { return (testadoHa(c) > 216e5 && !foraDaqui(c)) || (!c.l && !c._lv) || (!c.l && !c.lg && c._lm !== 1 && marcaDoNome(c)); }))) conferirMeus(true); }
 setInterval(confereSozinho, 45000);
 function paisesDe(c) { if (!c.o) return ['BR']; for (var i = 0; i < info.idiomas.length; i++) if (info.idiomas[i][0] === c.o[0]) return info.idiomas[i][5] || []; return []; }
 function testadoHa(c) { var d = guardado.dev[c.i], s = guardado.sabe[c.i]; return Date.now() - Math.max(d ? d[0] : 0, s && s[1] ? s[0] : 0); }
 function faltaTestar(c) { return !(foraDaqui(c) && !guardado.ponte) && testadoHa(c) > (visivel(c) ? 36e5 : 6e5); }
-function faltaLogo(c) { return c.l ? false : c.lg && !(c._lv < 0) ? c._lv !== 1 : Date.now() + (c._lv || 0) > 2 * 864e5; }
+/* canal com nome de streaming usa a marca que já está no On demand */
+var MARCAS_S = { primevideo: 'amp.svg', amazonprimevideo: 'amp.svg', amazonprime: 'amp.svg', 'disney+': 'dnp.svg', disneyplus: 'dnp.svg', 'appletv+': 'atp.svg', appletv: 'atp.svg', appletvplus: 'atp.svg', 'paramount+': 'pmp.svg', paramountplus: 'pmp.svg', hbomax: 'hbm.svg', max: 'hbm.svg', netflix: 'nfx.svg', globoplay: 'gop.svg', crunchyroll: 'cru.svg', mubi: 'mbi.svg', peacock: 'pcp.svg', 'discovery+': 'dpe.webp', discoveryplus: 'dpe.webp' };
+function marcaDoNome(c) { var k = partes(c).k.split('|')[0]; return MARCAS_S.hasOwnProperty(k) ? 'marcas/s/' + MARCAS_S[k] : ''; }
+function faltaLogo(c) { return c.l ? false : !c.lg && c._lm !== 1 && marcaDoNome(c) ? true : c.lg && !(c._lv < 0) ? c._lv !== 1 : Date.now() + (c._lv || 0) > 2 * 864e5; }
 /* logos do próprio Fêstiflix, por nome e país */
 function logosDaCasa() { var m = {}; base.br.concat(base.mundo).forEach(function (c) { if (!c.l) return; var k = chaveNome(c.n) + '|' + (c.p || 'BR'); if (!m[k]) m[k] = c; m[c.l] = c; }); return m; }
 function conferirMeus(quieto) {
@@ -1909,6 +1912,7 @@ function procurarLogo(c, casa, minha) {
   function vale(u, r, novo) { var era = [c.lg, c.k, c.f].join(); c.lg = u; c._lv = 1; if (r.k) { c.k = r.k; if (r.f) c.f = r.f; else delete c.f; } else { delete c.k; delete c.f; } if (novo) { c.lb = 1; minha.logos++; } if (novo || [c.lg, c.k, c.f].join() !== era) { minha.mudou = true; trocarLogo(c); } }
   return (c.lg && !(c._lv < 0) ? A.ver(c.lg) : Promise.resolve({ ok: false })).then(function (r) {
     if (r.ok) return vale(c.lg, r); if (r.ok === null && !r.wiki) return;
+    var mn = marcaDoNome(c); if (mn && c._lm !== 1) { c._lm = 1; return A.ver(mn).then(function (r) { if (r.ok) return vale(mn, r, true); }); }
     var duvida = false, p = A.pistas(c.n), x = null; (p.pais ? [p.pais] : []).concat(ps.slice(0, 14)).some(function (pais) { return p.chaves.some(function (k) { return (x = casa[k + '|' + pais]); }); });
     if (x) { c.l = x.l; if (x.f) c.f = x.f; else delete c.f; if (x.k) c.k = x.k; else delete c.k; c.lb = 1; minha.logos++; minha.mudou = true; return trocarLogo(c); }
     var us = nomesDeLogo ? A.procurar(nomesDeLogo, c.n, ps, c.t) : [];
