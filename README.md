@@ -25,9 +25,10 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 - **Sinopses em português do Brasil**: vêm do TMDB, para quem tem a chave, ou de `dados/sinopses`, que o mesmo robô preenche. O que faltar é traduzido na hora pela ponte da pessoa (ou por um tradutor público, com limite diário) e fica guardado no aparelho.
 - **Configurar addon**: quem avisa que é configurável (`configurable` ou `configurationRequired` no manifesto) ganha uma engrenagem na lista. Ela abre a página do addon dentro do Fêstiflix, e o link que a página gera entra no lugar do antigo em todos os perfis e aparelhos. Addon da conta do Stremio é trocado só aqui; a conta não muda.
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
+- **Quero ver**: em Configurações, Letterboxd, cada perfil liga o seu só com o nome de usuário. A Watchlist pública vem sozinha e é relida a cada três horas. O Fêstiflix pergunta aos addons sobre cada título, aos poucos e só com o On demand na tela, e separa em *Já dá para ver* e *Ainda não*. Com a TorBox ligada, conta o que já está pronto nela; o que ela ainda precisa baixar fica em *Ainda não*, com a etiqueta. Quem lê a lista é o [letterboxd-stremio](https://github.com/harunsahinol/letterboxd-stremio), um conector aberto que recebe só o nome de usuário. Se ele sair do ar, vale a última lista lida. O Filmow bloqueia leitura por outros programas, então não entra.
 - **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.
 
-Arquivos: `cinema.js`, `cinema.css`, `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
+Arquivos: `cinema.js`, `cinema.css`, `quero.js` (lista do Letterboxd), `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
 
 ## Importar canais
 
