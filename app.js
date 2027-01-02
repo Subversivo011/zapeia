@@ -597,6 +597,10 @@ function pintarTema(t) {
 }
 function aparenciaDe(x) { return (x ? x.m : guardado.tema) === 'claro' ? 'claro' : 'escuro'; }
 function escolherTema(t) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0]; if (x) { x.m = t; gravarPerfis(p); } else { guardado.tema = t; salvar(); } pintarTema(t); $$('[data-aparencia]', vistas.config).forEach(function (b) { b.setAttribute('aria-checked', b.dataset.aparencia === t); }); }
+/* selos da Fê nos filmes: ligados até a pessoa desligar. Cada perfil guarda a sua escolha, como o claro e escuro */
+function selosFe() { var x = perfilAtual() || guardado; return x.sf !== 0; }
+function pintarSelos() { document.documentElement.classList.toggle('semfe', !selosFe()); }
+function trocarSelos(b) { var p = perfis(), x = p.l.filter(function (y) { return y.id === p.at; })[0], o = x || guardado; if (o.sf === 0) delete o.sf; else o.sf = 0; if (x) gravarPerfis(p); else salvar(); pintarSelos(); b.setAttribute('aria-checked', selosFe()); }
 var travado = false, destinoP = '', editandoP = false, fazendoP = null, abaG = 0;
 function gatoVale(a) { var p = String(a || '').split('.'); return p.length === GATO.length && p.every(function (x, i) { return /^\d+$/.test(x) && +x < GATO[i][1]; }); }
 function opcoesG(a) { var o = {}; a.split('.').forEach(function (x, i) { o[GATO[i][0]] = +x; }); return o; }
@@ -616,7 +620,7 @@ function abrirPerfil(id, ir2, nome) {
   var p = perfis(), d = null; if (p.at === id) { try { sessionStorage.setItem('zapeia-p', id); } catch (e) {} return chegar(ir2, nome); }
   var leve = !window.Cinema && !esperaCinema;
   try { if (p.at) guardarPerfil(p.at); var novo = cinemaNovo(); d = JSON.parse(localStorage.getItem('zapeia-p-' + id) || 'null'); guardado.fav = d && d.fav || []; guardado.rec = d && d.rec || []; travado = !leve; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', d && d.cine || novo); p.at = id; gravarPerfis(p); localStorage.setItem('zapeia-tema', aparenciaDe(p.l.filter(function (y) { return y.id === id; })[0])); sessionStorage.setItem('zapeia-p', id); } catch (e) { travado = false; return recado('O navegador não deixou guardar'); }
-  if (leve) { pintarTema(aparenciaDe(perfilAtual())); refazerTelas(); sujo = true; return chegar(ir2, nome); }
+  if (leve) { pintarTema(aparenciaDe(perfilAtual())); pintarSelos(); refazerTelas(); sujo = true; return chegar(ir2, nome); }
   location.hash = ir2 || 'inicio'; recarregar();
 }
 /* o primeiro perfil fica com o que já havia no aparelho; os outros começam limpos */
@@ -804,7 +808,8 @@ function telaConfig() {
     '<h2>Aparência</h2><div class="aparencias" role="radiogroup" aria-label="Aparência">' + [['claro', 'Claro'], ['escuro', 'Escuro']].map(function (x) { return '<button data-aparencia="' + x[0] + '" role="radio" aria-checked="' + (temaAtual() === x[0]) + '"><i class="amostra a-' + x[0] + '" aria-hidden="true"><u></u><u></u><u></u><u></u><u></u></i><b>' + x[1] + '</b></button>'; }).join('') + '</div><p class="obsf">' + (pa ? 'Fica salvo no perfil ' + esc(pa.n) + '. Cada pessoa escolhe a sua.' : 'Fica salvo neste aparelho. Com perfis, cada pessoa escolhe a sua.') + '</p>' +
     '<h2>Canais ao vivo</h2><div class="grupoc">' + linhaConf('data-vai="importar"', 'baixar', 'Importar canais', 'Lista M3U, links ou addon do Stremio') + linhaConf('data-vai="importar/meus"', 'canais', 'Meus canais', meus.length ? conta(meus.length, 'canal importado', 'canais importados') + '. Mude nome, categoria ou apague' : 'Nenhum canal importado ainda') + linhaConf('data-vai="importar/nuvem"', 'aparelhos', 'Sincronizar canais e addons', n ? erroNuvem ? 'A última sincronização falhou' : 'Ligado. Sincronizado ' + hora(n.em) : 'Os mesmos no celular, na TV e no computador') + '</div>' +
     '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
-    '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) + '</div>' +
+    '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) +
+    '<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme</small></span><u class="chavef"></u></button></div>' +
     '<h2>Fêstiflix</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
   linhaLigar(v); pintarGatos(v);
 }
@@ -1473,6 +1478,7 @@ document.addEventListener('click', function (e) {
   if (d.i) { if (viva) viva._foco = b; var l = b.closest('[data-lista]'); return abrir(porId[d.i], l && listas[l.dataset.lista]); }
   if (d.l) { if (viva) viva._foco = b; return ir('idioma/' + d.l); }
   if (d.aparencia) return escolherTema(d.aparencia);
+  if (d.selosfe) return trocarSelos(b);
   if (d.perfil) return d.perfil === 'semsenha' ? chegar('inicio') : tocarPerfil(d.perfil);
   if (d.tema) { var hb = b.closest('.hub'), rp; guardado.tema = +d.tema; salvar(); abrirTema(hb, +d.tema); rp = $('.painels', hb).getBoundingClientRect(); if (rp.top > window.innerHeight * .62) rolar(viva, 'top', viva.scrollTop + rp.top - window.innerHeight * .34); return; }
   if (d.aba) { var ha = b.closest('.hub'); abrirTema(ha, ha._tema, +d.aba); if (corpo.classList.contains('teclado')) focar($('.tira.sim', ha), true); return; }
@@ -2216,7 +2222,7 @@ window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paise
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro });
 if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
-(function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); })();
+(function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); pintarSelos(); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
 function portaDe() {
   var h = location.hash.slice(1), p = perfis(), ja = '', direto = /^(ver|entrar|tv|ligar)\b/.test(h); try { ja = sessionStorage.getItem('zapeia-p') || ''; } catch (e) {}
