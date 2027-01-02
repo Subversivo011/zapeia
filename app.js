@@ -9,7 +9,7 @@ var corpo = document.body, UA = navigator.userAgent;
 var naTV = /Tizen|SMART-TV|SmartTV|Web0S|NetCast|HbbTV|BRAVIA|GoogleTV|AFT[A-Z]/i.test(UA);
 var apple = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && /Safari/.test(UA) && !/Chrome|Chromium|Edg/.test(UA));
 var iphone = /iPhone|iPod/.test(UA);
-if (naTV) corpo.classList.add('natv');
+if (naTV) { corpo.classList.add('natv'); if (!document.querySelector('link[href="tv.css"]')) { var folhaTV = document.createElement('link'); folhaTV.rel = 'stylesheet'; folhaTV.href = 'tv.css'; document.head.appendChild(folhaTV); } }
 
 var GRUPOS = [['aberta', 'TV aberta'], ['noticias', 'Notícias'], ['esportes', 'Esportes'], ['filmes', 'Filmes e séries'], ['infantil', 'Infantil e animes'], ['musica', 'Música'],
   ['entretenimento', 'Entretenimento'], ['cultura', 'Cultura e educação'], ['agro', 'Agro e natureza'], ['religiosos', 'Religiosos'], ['publicos', 'Canais públicos'], ['variedades', 'Regionais e variedades'],
@@ -782,6 +782,16 @@ window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem
 /* ---------- configurações: tudo o que se ajusta fica atrás da engrenagem ---------- */
 function ligados() { var d = colecao('api').l, n = [['tmdb', 'TMDB'], ['yt', 'YouTube'], ['omdb', 'OMDb'], ['torbox', 'TorBox']].filter(function (x) { return d[x[0]]; }).map(function (x) { return x[1]; }); if (guardado.mdb) n.push('MDBList'); return n.length ? 'Ligados: ' + n.join(', ') : 'Cole uma chave e o Fêstiflix reconhece de qual serviço é'; }
 function linhaConf(vai, ic, t, s, gato) { return '<button class="linhac" ' + vai + '><i' + (gato ? ' class="foto" data-gato="' + gato + '">' + miolo(gato) : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
+/* celular: manda para a TV o que ela pediu pelo QR Code (par.js) */
+function telaLigar(cod) {
+  var v = vistas.ligar || criarVista('ligar'); v.innerHTML = '<div class="ligartv"><h1>Ligar uma TV</h1></div>';
+  biblioteca('par.js').then(function () { if (viva === v) window.Par.telaCelular(v, cod || '', window.Zapeia); }, function () { v.innerHTML = '<div class="ligartv"><h1>Ligar uma TV</h1><p>Não abriu. Confira a internet e tente de novo.</p></div>'; });
+}
+/* na TV, o atalho para trazer tudo do celular vem primeiro; nos outros aparelhos, a porta para mandar */
+function linhaLigar(v) {
+  if (naTV) $('.ajustes', v).insertAdjacentHTML('afterbegin', '<div class="grupoc">' + linhaConf('data-faz="doCelular"', 'aparelhos', 'Ligar com o celular', 'Traz seus canais, addons e notas por QR Code') + '</div>');
+  else { var l = $('[data-vai="importar/nuvem"]', v); if (l) l.insertAdjacentHTML('afterend', linhaConf('data-vai="ligar"', 'canais', 'Ligar uma TV', 'Manda seus canais, addons e notas para a TV')); }
+}
 function telaConfig() {
   var v = vistas.config || criarVista('config'), c = {}, n = guardado.nuvem, fa = guardado.familia, pa = perfilAtual(); try { c = JSON.parse(localStorage.getItem('zapeia-cinema') || '{}'); } catch (e) {} var ad = (c.addons || []).filter(function (a) { return !a.base; }).length;
   v.innerHTML = '<div class="cabeca simples"><button class="redondo voltar" data-faz="atras" aria-label="Voltar">' + risco('volta') + '</button><h1>Configurações</h1></div><div class="ajustes">' +
@@ -790,7 +800,7 @@ function telaConfig() {
     '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
     '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) + '</div>' +
     '<h2>Fêstiflix</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
-  pintarGatos(v);
+  linhaLigar(v); pintarGatos(v);
 }
 var PARTES = { '': ['Importar canais', 'Cole uma lista M3U, o link de uma lista, links soltos ou o link de um addon do Stremio com canais de TV. '], meus: ['Meus canais', ''], nuvem: ['Sincronizar', ''], familia: ['Família', ''] };
 function parteImportar(p) { var v = vistas.importar; p = PARTES[p] ? p : ''; if (v.dataset.parte !== p) v.scrollTop = 0; v.dataset.parte = p; $('h1', v).textContent = PARTES[p][0]; $('.expl', v).textContent = PARTES[p][1]; }
@@ -1040,7 +1050,7 @@ function abrirCinema(caminho) {
 }
 var abrirGrupo = -1;   /* tema ou serviço que a aba Brasil deve abrir já filtrado */
 function mostrar(nome, extra) {
-  if (['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar', 'importar', 'config', 'cinema', 'perfis', 'familia'].indexOf(nome) < 0) nome = 'inicio';
+  if (['inicio', 'brasil', 'idiomas', 'idioma', 'favoritos', 'buscar', 'importar', 'config', 'cinema', 'perfis', 'familia', 'ligar'].indexOf(nome) < 0) nome = 'inicio';
   if (nome === 'cinema') abrirCinema(extra);
   if (nome === 'inicio' && (!vistas.inicio || (sujo && (viva !== vistas.inicio || (viva.scrollTop < 10 && !corpo.classList.contains('teclado')))))) { telaInicio(); sujo = false; }
   if (nome === 'brasil' && !vistas.brasil) telaBrasil(); if (vistas[nome] && vistas[nome]._velha) renovar(vistas[nome]);
@@ -1051,7 +1061,8 @@ function mostrar(nome, extra) {
   if (nome === 'buscar') telaBuscar();
   if (nome === 'importar') telaImportar(extra);
   if (nome === 'config') telaConfig();
-  if (nome === 'perfis') { fazendoP = null; editandoP = false; telaPerfis(); } if (nome === 'familia') telaFamilia(); corpo.classList.toggle('semmenu', nome === 'perfis' || nome === 'familia');
+  if (nome === 'perfis') { fazendoP = null; editandoP = false; telaPerfis(); } if (nome === 'familia') telaFamilia(); corpo.classList.toggle('semmenu', nome === 'perfis' || nome === 'familia' || nome === 'ligar');
+  if (nome === 'ligar') telaLigar(extra); else if (window.Par) window.Par.sair();
   var v = vistas[nome], mudou = v !== viva; viva = v; setTimeout(verAlto, 60); setTimeout(verAlto, 900);
   Object.keys(vistas).forEach(function (k) { vistas[k].classList.toggle('viva', vistas[k] === v); });
   $$('#menu button').forEach(function (b) { b.classList.toggle('aqui', b.dataset.vai === (nome === 'idioma' || nome === 'idiomas' ? cel ? 'brasil' : 'idiomas' : nome === 'importar' || nome === 'perfis' ? 'config' : nome)); });
@@ -1089,7 +1100,7 @@ function sintonizar(c, lista) {
   player.classList.remove('semsinal', 'parado', 'fora'); player.classList.add('sintonizando'); player.classList.toggle('favorito', guardado.fav.indexOf(c.i) >= 0);
   modo('cheio'); document.title = c.n + ' no Fêstiflix'; tvFaixa(); pintarPassagem();
   if ('mediaSession' in navigator && window.MediaMetadata) {
-    try { navigator.mediaSession.metadata = new MediaMetadata({ title: c.n, artist: 'Fêstiflix', artwork: c.l ? [{ src: new URL('logos/' + c.l + '.webp', location.href).href }] : [] });
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: c.n, artist: 'Fêstiflix', artwork: c.l ? [{ src: new URL('logos/' + c.l + '.webp', document.baseURI).href }] : [] });
       navigator.mediaSession.setActionHandler('nexttrack', function () { zapear(1); }); navigator.mediaSession.setActionHandler('previoustrack', function () { zapear(-1); }); } catch (e) {}
   }
   var minha = vez;
@@ -1488,11 +1499,17 @@ function focar(el, semRolar) {
   var f = el.closest('.fileira,.filtros,.vitrine,.blocos.muitos,.tiras'), s = focar._repete ? 'auto' : 'smooth';
   var vai = function (c, eixo, ate) { var o = { behavior: s }; o[eixo] = ate; try { c.scrollTo(o); } catch (e) { c[eixo === 'left' ? 'scrollLeft' : 'scrollTop'] = ate; } };
   if (f) vai(f, 'left', el.offsetLeft - f.clientWidth / 2 + el.offsetWidth / 2);
-  var v = el.closest('.vista'); if (v && !el.closest('.filtros')) { var r = el.getBoundingClientRect(), rv = v.getBoundingClientRect(); vai(v, 'top', el.closest('.agora') ? 0 : v.scrollTop + r.top - rv.top - rv.height / 2 + r.height / 2); }
+  /* fileira de filtros só puxa a tela quando está fora dela */
+  var v = el.closest('.vista'), semPuxar = el.closest('.filtros') && (function (q) { return q.top > 0 && q.bottom < window.innerHeight; })(el.getBoundingClientRect()); if (v && !semPuxar) { var r = el.getBoundingClientRect(), rv = v.getBoundingClientRect(); vai(v, 'top', el.closest('.agora') ? 0 : v.scrollTop + r.top - rv.top - rv.height / 2 + r.height / 2); }
   var og = el.closest('.opsg'); if (og && og.scrollHeight > og.clientHeight + 4) { var re = el.getBoundingClientRect(), ro = og.getBoundingClientRect(); og.scrollTop += re.top - ro.top - ro.height / 2 + re.height / 2; }
   var o = el.closest('.opcoes'); if (o) o.scrollTop = el.offsetTop - o.clientHeight / 2;
 }
 function visiveis(raiz) { return $$('button:not(.seta),input:not([type=file]),textarea,summary,a.botao', raiz).filter(function (b) { return b.offsetParent !== null && !b.disabled && b.tabIndex >= 0; }); }
+/* onde o controle começa numa tela: o botão principal, senão o primeiro item que não seja do cabeçalho */
+function primeiro(v) {
+  var r = v && $('.pg.ativa', v) || v; if (!r) return null; var p = $('.vitrine .ativa,.palco .botao.forte,.fichac .botao,input[type=search]', r); if (p && p.offsetParent !== null) return p;
+  var l = visiveis(r); return l.filter(function (b) { return !b.closest('.alto,.cabeca'); })[0] || l[0] || null;
+}
 function vizinho(de, dir, itens) {
   var r = de.getBoundingClientRect(), cx = (r.left + r.right) / 2, melhor = null, nota = 1e9;
   itens.forEach(function (b) {
@@ -2091,6 +2108,14 @@ if (window.tizen) {
   ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'ChannelUp', 'ChannelDown', 'Guide', 'Info', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (k) { try { window.tizen.tvinputdevice.registerKey(k); } catch (e) {} });
   try { window.webapis.appcommon.setScreenSaver(window.webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF); } catch (e) {}
 }
+/* instalado na TV: sem service worker, é aqui que ele percebe a versão nova */
+if (window.tizen && location.protocol !== 'https:') {
+  /* a TV costuma só esconder o app. Ao voltar, e de hora em hora, vê se o site tem versão nova e recarrega quando nada está tocando */
+  var cascaTV = '', veCasca = function () {
+    fetch(new URL('sw.js?t=' + Date.now(), document.baseURI).href).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = t.match(/zapeia-casca-(\d+)/); if (!m) return; if (!cascaTV) cascaTV = m[1]; else if (m[1] !== cascaTV && podeRecarregar() && !tv && !(window.Cinema && window.Cinema.aberto())) recarregar(); }).catch(function () {});
+  };
+  setTimeout(veCasca, 5000); setInterval(veCasca, 36e5); document.addEventListener('visibilitychange', function () { if (!document.hidden) veCasca(); });
+}
 
 /* ---------- partida ---------- */
 if (!document.pictureInPictureEnabled && !(video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture'))) $('[data-faz=pip]').hidden = true;
@@ -2183,10 +2208,12 @@ function atualizar() {
 /* o que o On demand usa daqui */
 window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
+Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro });
+if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
 function portaDe() {
-  var h = location.hash.slice(1), p = perfis(), ja = '', direto = /^(ver|entrar|tv)\b/.test(h); try { ja = sessionStorage.getItem('zapeia-p') || ''; } catch (e) {}
+  var h = location.hash.slice(1), p = perfis(), ja = '', direto = /^(ver|entrar|tv|ligar)\b/.test(h); try { ja = sessionStorage.getItem('zapeia-p') || ''; } catch (e) {}
   if ((/[?&]familia\b/.test(location.search) || h === 'familia') && !guardado.familia) return 'familia';
   /* com perfil, pergunta a cada entrada; o toque também libera o som da abertura */
   return !direto && (p.l.length ? faltaAbrir || (p.l.length > 1 && ja !== p.at) : !p.l.length && !guardado.pediuP && (guardado.familia || guardado.nuvem || guardado.org)) ? 'perfis' : '';
@@ -2202,7 +2229,7 @@ if (/[?&]familia\b/.test(location.search)) { var lm = $('link[rel=manifest]'); i
 Promise.all([pegar('dados/brasil.json'), pegar('dados/info.json'), lerMeus(), noMaximo(Promise.all([carregarGrade(), carregarCenas()]), 2500)]).then(function (r) { return new Promise(function (ok, erro) { if (cortina) cortina.espera = false; quandoDer(function () { try { montarApp(r); ok(); } catch (e) { erro(e); } }); }); }).catch(function (e) { if (window.console) console.error(e); if (cortina) cortina.espera = false; quandoDer(semLista); });
 function montarApp(r) {
   base.br = r[0]; info = r[1]; base.idiomas = info.idiomas; recompor(); porta(); rota(); corpo.classList.add('pronto');
-  if (naTV) focar($('.vitrine .ativa') && viva === vistas.inicio ? $('.vitrine .ativa') : visiveis(viva)[0]);
+  if (naTV) focar(primeiro(viva));
   if (guardado.familia) setTimeout(function () { if (guardado.familia.dono) enviarFamilia(); else buscarFamilia(); }, 4000);
   if (meus.length && !guardado.org) organizarMeus(true); if (guardado.nuvem) sincronizar();
   var quieto = window.requestIdleCallback || function (f) { return setTimeout(f, 1200); };

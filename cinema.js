@@ -4,7 +4,7 @@
 'use strict';
 var $ = Z.$, $$ = Z.$$, esc = Z.esc, P = window.Stremio;
 var API = 'https://api.strem.io/api/', LIGA = 'https://link.stremio.com/api/v2/', CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
-var PADRAO = [CINEMETA, new URL('acervo/manifest.json', location.href).href, 'https://watchhub.strem.io/manifest.json', 'https://opensubtitles-v3.strem.io/manifest.json'];
+var PADRAO = [CINEMETA, new URL('acervo/manifest.json', document.baseURI).href, 'https://watchhub.strem.io/manifest.json', 'https://opensubtitles-v3.strem.io/manifest.json'];
 var GENEROS = { Action: 'Ação', Adventure: 'Aventura', Animation: 'Animação', Biography: 'Biografia', Comedy: 'Comédia', Crime: 'Crime', Documentary: 'Documentário', Drama: 'Drama', Family: 'Família', Fantasy: 'Fantasia', History: 'História', Horror: 'Terror', Mystery: 'Mistério', Romance: 'Romance', 'Sci-Fi': 'Ficção científica', 'Science Fiction': 'Ficção científica', Sport: 'Esporte', Thriller: 'Suspense', War: 'Guerra', Western: 'Faroeste', Music: 'Música', Musical: 'Musical', News: 'Notícias', Short: 'Curta', 'Reality-TV': 'Reality', 'Talk-Show': 'Entrevistas', 'Game-Show': 'Jogos', Kids: 'Infantil' };
 var I = {
   oculto: '<path d="M4 4l16 16M9.900 5.800A9.600 9.600 0 0 1 12 5.500c5 0 8.300 4 9.300 6.500a11.500 11.500 0 0 1-2.700 3.800M6.300 7.600A12 12 0 0 0 2.700 12c1 2.500 4.300 6.500 9.300 6.500 1.600 0 3-.4 4.200-1M9.900 10a3 3 0 0 0 4.100 4.100"/>',
@@ -210,7 +210,7 @@ function telaFe(pg, g) {
   pg.innerHTML = topo('Fê recomenda', true) + '<div class="filtros soltos"></div><div class="gradec"></div>'; $('.alto h1', pg).insertAdjacentHTML('beforebegin', rostoFe());
   recomendaFe().then(function (l) {
     var ops = Object.keys(GENEROS).filter(function (x, i, o) { return o.map(pt).indexOf(pt(x)) === i && daFe(l, x).length; }), ver = daFe(l, g), gr = $('.gradec', pg), n = 0; if (g && ops.map(pt).indexOf(pt(g)) < 0) ops.unshift(g);
-    $('.filtros', pg).innerHTML = [''].concat(ops).map(function (x) { return '<button class="ficha' + (pt(x) === pt(g) ? ' sim' : '') + '" data-cine="trocar" data-k="fe' + (x ? '/' + esc(x) : '') + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join(''); var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft = f.offsetLeft - 60;
+    $('.filtros', pg).innerHTML = [''].concat(ops).map(function (x) { return '<button class="ficha' + (pt(x) === pt(g) ? ' sim' : '') + '" data-cine="trocar" data-k="fe' + (x ? '/' + esc(x) : '') + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join(''); var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft += f.getBoundingClientRect().left - f.parentNode.getBoundingClientRect().left - 60;
     if (!ver.length) { gr.insertAdjacentHTML('afterend', '<div class="vazio"><strong>' + (l.length ? 'Nada da Fê aqui.' : 'Não carregou.') + '</strong>' + (l.length ? '' : 'Confira a internet e tente de novo.') + '</div>'); return; }
     (function mais() { var p = ver.slice(n, n += 60); gr.insertAdjacentHTML('beforeend', p.map(htmlPoster).join('')); emPortugues(p); olharNotas(gr); if (n < ver.length) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (z.parentNode) gr.removeChild(z); mais(); }); } })();
   });
@@ -602,7 +602,7 @@ function telaLista(pg, chave, g) {
     var gen = dono && extra(dono.c, 'genre'), ops = gen && (gen.options || dono.c.genres) || [], ano = ops.length && /^\d{4}$/.test(ops[0]), tudo = pai && pai.ks ? pai.k : gen && gen.isRequired ? '' : k.k;
     if (!k.ks && gen && gen.isRequired && !g) g = ops[0];
     pg.innerHTML = topo(k.ks ? k.t : ano || !g ? tituloCat(k.a, k.c, g) : pt(g) + ', ' + nomeTipo(k.c.type, true), true) + (ops.length ? '<div class="filtros soltos">' + (tudo ? [''] : []).concat(ops).map(function (x) { return '<button class="ficha' + (x === (g || '') ? ' sim' : '') + '" data-cine="trocar" data-k="' + esc('lista/' + (x ? dono.k + '/' + x : tudo)) + '">' + esc(x ? pt(x) : 'Todos') + '</button>'; }).join('') + '</div>' : '') + '<div class="gradec"></div>';
-    var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft = f.offsetLeft - 60;
+    var f = $('.filtros .sim', pg); if (f) f.parentNode.scrollLeft += f.getBoundingClientRect().left - f.parentNode.getBoundingClientRect().left - 60;
     if (k.c.type === 'movie') { var d = document.createElement('div'); d.className = 'topofe'; pg.insertBefore(d, $('.gradec', pg)); linhaFe(d, g || ''); }
     encherGradec($('.gradec', pg), k, g);
   });
@@ -702,7 +702,7 @@ function temporada(pg, s) {
   var vs = pg._vs, ts = []; vs.forEach(function (v) { if (ts.indexOf(v.s) < 0) ts.push(v.s); }); var l = vs.filter(function (v) { return v.s === s; }), agora = Date.now(); pg._s = s;
   $('.epis', pg).innerHTML = (ts.length > 1 ? '<div class="filtros soltos">' + ts.map(function (x) { return '<button class="ficha' + (x === s ? ' sim' : '') + '" data-cine="temporada" data-k="' + x + '">' + (x ? 'Temporada ' + x : 'Especiais') + '</button>'; }).join('') + '</div>' : '') + l.map(function (v) {
     var p = parou(v.v), fut = v.q > agora; return '<button class="epi' + (p && p.ok ? ' visto' : '') + '" data-cine="fontes" data-v="' + esc(v.v) + '"' + (fut ? ' disabled' : '') + '><span class="foto">' + (v.th ? '<img src="' + esc(v.th) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') + (p && p.ok ? '<i class="visto">' + ico('feito') + '</i>' : p && p.d && p.o ? '<i class="barra"><i style="width:' + Math.min(100, p.o / p.d * 100).toFixed(1) + '%"></i></i>' : '') + '</span><span class="txt"><b>' + (v.e ? v.e + '. ' : '') + esc(v.n || 'Episódio ' + v.e) + '</b><small>' + (v.q ? (fut ? 'Estreia em ' : '') + new Date(v.q).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }) : '') + '</small>' + (v.d ? '<span class="res">' + esc(v.d) + '</span>' : '') + '</span></button>'; }).join('');
-  var f = $('.epis .ficha.sim', pg); if (f) f.parentNode.scrollLeft = f.offsetLeft - 80;
+  var f = $('.epis .ficha.sim', pg); if (f) f.parentNode.scrollLeft += f.getBoundingClientRect().left - f.parentNode.getBoundingClientRect().left - 80;
 }
 
 /* ---------- onde assistir: pergunta a todos os addons ao mesmo tempo ---------- */
@@ -864,6 +864,7 @@ function telaAddons(pg) {
   });
 }
 function pintarConta() {
+  if (Z.naTV && window.TV) { if (ligando && ligando.c && !ligando.viu) { ligando.viu = 1; window.TV.stremio(ligando, function () { if (ligando) ligando.fim = true; ligando = null; pintarConta(); }); } else if (S.conta && !ligando && pintarConta.era) window.TV.fechar(); pintarConta.era = !!ligando; }
   var pg = paginas.addons, c = pg && $('.contac', pg); if (!c) return;
   if (S.conta) c.innerHTML = '<div class="cartaoc ok"><h2>Stremio conectado</h2><p>' + (S.conta.email ? esc(S.conta.email) + '. ' : '') + (puxando ? 'Trazendo seus addons e sua biblioteca.' : Z.conta(S.addons.filter(function (a) { return a.conta; }).length, 'addon', 'addons') + ' e ' + Z.conta((S.conta.lib || []).filter(function (x) { return x.lib; }).length, 'título na biblioteca', 'títulos na biblioteca') + '.') + '</p><p class="obs">O Fêstiflix lê a sua conta e não muda nada nela. O que você assistir aqui fica marcado só neste navegador.</p>' + (!puxando && comCanais().length ? '<p>' + (comCanais().length === 1 ? comCanais()[0].m.name.replace(/[<>&"]/g, '') + ' tem canais ao vivo.' : comCanais().length + ' addons têm canais ao vivo.') + ' Eles entram na parte de canais do Fêstiflix.</p>' : '') + '<div class="botoes">' + (!puxando && comCanais().length ? '<button class="botao forte" data-cine="canaistodos">Importar canais</button>' : '') + '<button class="botao leve" data-cine="puxar">Atualizar</button><button class="botao leve" data-cine="sair">Desconectar</button></div></div>';
   else if (ligando) c.innerHTML = '<div class="cartaoc">' + (ligando.c ? '<h2>Seu código</h2><p class="codigoc">' + esc(ligando.c) + '</p><p>Abra o site do Stremio, entre na sua conta e confirme o código. Depois volte aqui: o Fêstiflix percebe sozinho.</p>' + (ligando.qr && !Z.cel() ? '<img class="qr" src="' + esc(ligando.qr) + '" alt="QR code para ' + esc(ligando.l) + '" width="180" height="180">' : '') + '<p class="obs">' + esc(ligando.l.replace('https://', '')) + '</p><div class="botoes"><button class="botao forte" data-cine="abrirliga">Abrir o Stremio</button><button class="botao leve" data-cine="cancelar">Cancelar</button></div><p class="andac"><i class="roda"></i>Esperando você confirmar</p>' : '<p class="andac"><i class="roda"></i>Pedindo um código ao Stremio</p>') + '</div>';
@@ -928,6 +929,7 @@ function pintarServicos() {
       (ids.length ? '<ul>' + ids.map(function (i) { var m = meusYT[i]; return '<li><span>' + esc(cs[i].n || 'Canal') + '<small>' + (m ? Z.conta(m.l.length, 'filme', 'filmes') : 'Ainda não carregou') + '</small></span><button class="redondo" data-cine="tirarcanal" data-k="' + esc(i) + '" aria-label="Tirar ' + esc(cs[i].n || 'canal') + '">' + ico('lixo') + '</button></li>'; }).join('') + '</ul>' : '') +
       (s === 'torbox' && !Z.guardado.ponte ? '<button class="botao leve" data-imp="ponte">Criar a ponte</button>' : '') + (daFam ? '<p class="passo">Veio da família. Se colar uma chave sua, vale a sua.</p>' : k ? '<button class="botao leve" data-cine="tirarserv" data-k="' + s + '">Desligar</button>' : '') + (!k || ruim ? '<button class="botao leve" data-cine="abrirserv" data-k="' + s + '">' + ico('fora') + ' Pegar a chave</button>' : '') + '</div>';
   }).join('') + cartaoLegendas();
+  if (Z.naTV) $$('[data-cine=abrirserv]', cx).forEach(function (b) { if (b.dataset.k !== 'torbox') b.textContent = 'Ligar pelo celular'; });
 }
 /* a API do OpenSubtitles não aceita pedido de navegador; as legendas deles chegam pelo addon oficial, que já vem ligado e não pede chave */
 function cartaoLegendas() {
@@ -1111,16 +1113,18 @@ function proximo() {
 }
 function tocarYT(id, o) {
   if (!/^[\w-]{6,20}$/.test(id || '')) return; var fl = o && o.livre, p = fl && pontoL(fl), de = p ? Math.max(0, Math.floor(p[0]) - 3) : 0, web = /^https?:/.test(location.origin);
+  /* no app instalado na TV a página não tem endereço, e o YouTube recusa: o player abre por uma página do site */
+  F.ytde = web ? 'https://www.youtube-nocookie.com' : new URL(document.baseURI).origin;
   parar0(); abrirFilme(o && o.n ? { id: o.id, n: o.n } : { n: 'Trailer' }, fl ? o.sub : 'Trailer'); F.o = null; F.yt = fl ? { ch: fl, id: id, t: de, d: 0, pausa: false, ouviu: false } : null; el.className = 'noyt mostra' + (fl ? ' nolivre' : '');
-  $('.yt', el).innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&hl=pt-BR&cc_lang_pref=pt' + (fl ? '&enablejsapi=1' + (web ? '&origin=' + encodeURIComponent(location.origin) : '') + (de ? '&start=' + de : '') : '') + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + (fl ? esc(o.n) : 'Trailer') + '"></iframe>';
+  $('.yt', el).innerHTML = '<iframe src="' + (web ? 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&hl=pt-BR&cc_lang_pref=pt' + (fl ? '&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (de ? '&start=' + de : '') : '') : new URL('tv/yt.html', document.baseURI).href + '?v=' + id + (de ? '&start=' + de : '')) + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + (fl ? esc(o.n) : 'Trailer') + '"></iframe>';
   if (fl) { var y = F.yt, n = 0, i = setInterval(function () { if (F.yt !== y || !F.aberto || (y.ouviu && n > 3) || ++n > 60) return clearInterval(i); mandarYT({ event: 'listening' }); mandarYT({ event: 'command', func: 'addEventListener', args: ['onError'] }); }, 500); }
 }
 /* conversa com o player do YouTube: guarda o ponto do filme, avisa quando ele saiu do ar e obedece ao controle da TV */
-function mandarYT(m) { var q = $('.yt iframe', el); m.id = 1; m.channel = 'widget'; if (q && q.contentWindow) try { q.contentWindow.postMessage(JSON.stringify(m), 'https://www.youtube-nocookie.com'); } catch (e) {} }
+function mandarYT(m) { var q = $('.yt iframe', el); m.id = 1; m.channel = 'widget'; if (q && q.contentWindow) try { q.contentWindow.postMessage(JSON.stringify(m), F.ytde); } catch (e) {} }
 function comandoYT(f, a) { mandarYT({ event: 'command', func: f, args: a || [] }); }
 function pontoYT() { var y = F.yt; if (!y || y.d < 60 || y.t < 30) return; S.lv = S.lv || {}; if (y.t / y.d > .95) delete S.lv[y.ch]; else S.lv[y.ch] = [Math.round(y.t), Math.round(y.d), Date.now()]; var ks = Object.keys(S.lv); if (ks.length > 40) { ks.sort(function (a, b) { return S.lv[a][2] - S.lv[b][2]; }); delete S.lv[ks[0]]; } salvar(); }
 window.addEventListener('message', function (e) {
-  if (!F.yt || !F.aberto || !/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return; var q = $('.yt iframe', el), m; if (!q || e.source !== q.contentWindow) return; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; } if (!m) return; var y = F.yt, i = m.info;
+  if (!F.yt || !F.aberto || (e.origin !== F.ytde && !/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin))) return; var q = $('.yt iframe', el), m; if (!q || e.source !== q.contentWindow) return; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; } if (!m) return; var y = F.yt, i = m.info;
   y.ouviu = true; if (m.event === 'onError' || (i && i.videoData && i.videoData.errorCode)) return caiuYT();
   if (i && typeof i === 'object') { if (i.duration) y.d = i.duration; if (typeof i.playerState === 'number') y.pausa = i.playerState !== 1 && i.playerState !== 3; if (i.currentTime) { y.t = i.currentTime; if (Date.now() - (y.g || 0) > 5000) { y.g = Date.now(); pontoYT(); } } }
 });
@@ -1197,6 +1201,8 @@ function tecla(e, dir) {
   if (c === 415 || c === 19 || c === 10252 || k === 'MediaPlayPause' || ((k === ' ' || k === 'k') && !(a && a.tagName === 'BUTTON' && el.contains(a)))) { e.preventDefault(); FF.toca(); mostrar(); return true; } if (c === 412) { pular(-10); return true; } if (c === 417) { pular(10); return true; }
   if (k === 'f' && !Z.naTV) { telaCheia(); return true; } if (k === 'c') { menuLegenda(); return true; }
   if (c === 13) { if (!v) { e.preventDefault(); mostrar(); $('.grandef', el).focus(); return true; } mostrar(); return true; }
+  /* na TV, da barra do tempo o controle desce para o primeiro botão, que é Legendas */
+  if (Z.naTV && v && faixa && dir === 'baixo') { var pa = Z.visiveis($('.acoesf', el))[0]; if (pa) { e.preventDefault(); mostrar(); pa.focus(); return true; } }
   if (dir) { e.preventDefault(); Z.corpo.classList.add('teclado'); if ((!v && (dir === 'esquerda' || dir === 'direita')) || (faixa && (dir === 'esquerda' || dir === 'direita'))) { pular(dir === 'esquerda' ? -10 : 10); if (faixa) mostrar(); return true; } var era = v; mostrar(); if (!era || !el.contains(a) || a === el) { $('.errof', el).hidden ? $('.grandef', el).focus() : $('.errof button', el).focus(); return true; } var n = Z.vizinho(a, dir, Z.visiveis(el)); if (n) n.focus(); return true; }
   return false;
 }
@@ -1230,5 +1236,15 @@ var CL = {
 };
 function partes(k) { var p = k.split('/'); return p[0] === 'lista' ? ['lista', p[1]].concat(p.length > 2 ? [p.slice(2).join('/')] : []) : p; }
 firmarGuardados();
+/* na TV, login e chave são pelo celular, com QR Code (tv.js) */
+if (Z.naTV) {
+  var abrirSite = CL.abrirserv, PELO_CEL = ['tmdb', 'yt', 'mdb', 'omdb'];
+  var peloCel = function (s) { window.TV.chave(s, function (x) { var r = reconhecer(x), k = r && r.tipo === 'chave' && r.s === s ? r.v : x.trim(); return Promise.resolve(ligarServ(s, k)).then(function () {
+    /* na ficha, a nota entra na hora no lugar do botão Ligar */
+    var q = aqui.split('/'); if (chaveDe(s) && q[0] === 'titulo') { Z.focar($('.fichac .botao', paginas[aqui]), true); pedirNotas(q[2], q[1], true); pintarNotas(q[2]); }
+    return chaveDe(s) ? { ok: 1, m: SERVS[s][0] + ' ligado na TV.' } : { ok: 0, m: 'O ' + SERVS[s][0] + ' não aceitou essa chave. Copie de novo.' }; }); }); };
+  CL.abrirserv = function (d) { if (window.TV && PELO_CEL.indexOf(d.k) >= 0) peloCel(d.k); else abrirSite(d); };
+  CL.chave = function () { if (window.TV) peloCel('mdb'); else ir('servicos'); };
+}
 window.Cinema = { servicos: mudouServicos, proprios: function () { if (!juntarProprios()) return; pronto = null; salvarJa(); preparar().then(mudou); }, salvar: salvarJa, travar: function () { travado = true; }, familia: function () { if (juntarFamilia()) { mudou(); if (aqui === 'addons' && paginas.addons) telaAddons(paginas.addons); } }, abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
 })(window.Zapeia);

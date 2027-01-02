@@ -1,0 +1,105 @@
+/* Só para TV (body.natv). Tudo em --u, que é 1 px numa tela de 1920: a TV vê o mesmo desenho em 720p, 1080p e 4K. Cor: roxo é o que está escolhido, branco é onde o controle está. */
+:root{--u:calc(100vw/1920);--fo:#f6f2fc;--fot:#150e24;--painel:#0d0719}
+.dia{--fo:#33146e;--fot:#fff;--painel:#fff}
+body.natv{--topo:0px;--base:0px;--lado:calc(132*var(--u));--margem:calc(60*var(--u));--bloco:calc(300*var(--u));--vao:calc(26*var(--u));font-size:calc(24*var(--u))}
+.natv *{cursor:none!important}
+
+/* menu: só os ícones enquanto a pessoa navega; com o controle nele, abre com os nomes */
+.natv #menu{width:var(--lado);align-items:flex-start;padding-left:calc(20*var(--u));z-index:8}
+.natv #menu .marca{top:calc(34*var(--u));left:calc(36*var(--u))}.natv #menu .marca img{width:calc(56*var(--u));height:calc(60*var(--u))}
+.natv #menu button{display:flex;flex-direction:row;justify-content:flex-start;width:calc(92*var(--u));height:calc(80*var(--u));margin:calc(3*var(--u)) 0;padding:0 calc(26*var(--u));border-radius:calc(28*var(--u));font-size:calc(28*var(--u));font-weight:600;color:#b4a8c9;white-space:nowrap;overflow:hidden;transition:none}
+.natv #menu svg{flex:none;width:calc(40*var(--u));height:calc(40*var(--u));stroke-width:1.7}
+.natv #menu button span,.natv #menu .largo span{display:none;margin:0 0 0 calc(24*var(--u));font-size:1em;letter-spacing:0}
+.natv #menu button span.so-cel{display:none!important}
+.natv #menu button.aqui{color:#fff;background:rgba(139,69,255,.38)}.natv #menu button.aqui::before{display:none}.natv #menu button.aqui svg{color:#fff}
+.natv #menu::before{content:"";position:absolute;z-index:-1;left:0;top:0;bottom:0;width:calc(760*var(--u));background:linear-gradient(90deg,var(--painel) 46%,rgba(13,7,25,0));opacity:0;pointer-events:none}
+.natv.menuaberto #menu::before{opacity:1}
+.natv.menuaberto #menu button{width:calc(380*var(--u))}.natv.menuaberto #menu button span{display:block}
+.natv #menu .quemtv{padding:0 calc(14*var(--u));height:calc(92*var(--u));margin-bottom:calc(14*var(--u))}.natv #menu .quemtv .bolap{flex:none;width:calc(64*var(--u));height:calc(64*var(--u));margin:0;font-size:calc(28*var(--u))}
+.natv #menu .quemtv span{margin-left:calc(18*var(--u));line-height:1.15;text-align:left}.natv #menu .quemtv small{display:block;margin-top:calc(4*var(--u));font-size:calc(21*var(--u));font-weight:500;opacity:.75}
+.natv.teclado #menu button:focus{background:var(--fo)!important;color:var(--fot)!important;box-shadow:none!important}.natv.teclado #menu button:focus svg{color:var(--fot)!important}
+.dia .natv #menu{background:none;box-shadow:none}.dia .natv #menu button{color:#5b4a80}.dia .natv #menu button.aqui{color:#33146e;background:rgba(139,69,255,.2)}.dia .natv #menu button.aqui svg{color:#33146e}.dia .natv #menu::before{background:linear-gradient(90deg,#fff 46%,rgba(255,255,255,0))}
+
+/* foco: botões ficam brancos, capas ganham anel e crescem */
+.natv.teclado .botao:focus,.natv.teclado .ficha:focus,.natv.teclado .tira:focus,.natv.teclado .redondo:focus,.natv.teclado .oficial:focus,.natv.teclado .chavinha:focus,.natv.teclado .vertudo:focus{background:var(--fo)!important;color:var(--fot)!important;box-shadow:0 0 0 calc(4*var(--u)) rgba(139,69,255,.9)!important;outline:0}
+.natv.teclado .botao:focus svg,.natv.teclado .ficha:focus svg,.natv.teclado .tira:focus svg,.natv.teclado .redondo:focus svg,.natv.teclado .oficial:focus svg{color:var(--fot);fill:none}.natv.teclado .botao.forte:focus svg{fill:currentColor}
+.natv.teclado .cartao:focus .botao{background:var(--fo);color:var(--fot);box-shadow:0 0 0 calc(4*var(--u)) rgba(139,69,255,.9)}
+.natv.teclado .canal:focus .vidro,.natv.teclado .poster:focus .foto,.natv.teclado .cont:focus .foto,.natv.teclado .livre:focus .foto{transform:scale(1.07);box-shadow:0 0 0 calc(5*var(--u)) var(--fo),0 calc(18*var(--u)) calc(60*var(--u)) calc(-6*var(--u)) rgba(139,69,255,.95)}
+.natv.teclado .bloco:focus,.natv.teclado .genero:focus,.natv.teclado .foral:focus,.natv.teclado .fonte:focus,.natv.teclado .epi:focus{box-shadow:0 0 0 calc(5*var(--u)) var(--fo)!important}
+.natv .hub .bloco{opacity:1}.natv .bloco.sim{box-shadow:inset 0 calc(-8*var(--u)) 0 rgba(255,255,255,.92)}
+.natv.teclado .linhac:focus{background:var(--fo)!important;color:var(--fot)!important;box-shadow:none!important}.natv.teclado .linhac:focus b{color:inherit!important}.natv.teclado .linhac:focus small,.natv.teclado .linhac:focus>svg{color:inherit!important;opacity:.8}
+.natv.teclado .canal:focus .nome,.natv.teclado .livre:focus .nome,.natv.teclado .poster:focus .nome{color:var(--texto)}
+.natv.teclado input:focus,.natv.teclado textarea:focus,.natv.teclado .busca input:focus{box-shadow:none}.natv.teclado .busca:focus-within{box-shadow:0 0 0 calc(5*var(--u)) var(--fo)}
+.natv.teclado textarea:focus,.natv.teclado .campop input:focus,.natv.teclado .opcoes input:focus,.natv.teclado .fazg input:focus{box-shadow:0 0 0 calc(5*var(--u)) var(--fo)}
+
+/* a capa já tem o anel; o botão em volta dela não precisa de outro */
+.natv.teclado .poster:focus,.natv.teclado .cont:focus,.natv.teclado .livre:focus{box-shadow:none!important;outline:0}
+/* em cima de foto escura, o foco é claro também no modo claro */
+.dia .natv.teclado .palco .botao:focus,.dia .natv.teclado .cartao:focus .botao,.dia .natv.teclado .fichac .botao:focus{background:#f6f2fc!important;color:#150e24!important}.dia .natv.teclado .palco .botao:focus svg,.dia .natv.teclado .fichac .botao:focus svg{color:#150e24}
+/* letras de sofá: nada abaixo de 21 */
+.natv .cabeca h1,.natv .cine .alto h1{font-size:calc(72*var(--u))}
+.natv .prateleira h2,.natv .linhat h3,.natv .ondebr h2,.natv .parecidos h2{font-size:calc(34*var(--u))}
+.natv .canal .nome,.natv .cine .poster .nome,.natv .cont .nome,.natv .livre .nome{font-size:calc(24*var(--u));line-height:1.3}
+.natv .canal .nota,.natv .livre small,.natv .cont small,.natv .paises em{font-size:calc(21*var(--u));line-height:1.35}
+.natv .ficha,.natv .tira{height:calc(64*var(--u));padding:0 calc(28*var(--u));border-radius:calc(32*var(--u));font-size:calc(24*var(--u));margin-right:calc(12*var(--u))}
+.natv .botao{height:calc(74*var(--u));padding:0 calc(38*var(--u)) 0 calc(30*var(--u));border-radius:calc(37*var(--u));font-size:calc(25*var(--u));margin-right:calc(16*var(--u))}
+.natv .redondo{width:calc(68*var(--u));height:calc(68*var(--u))}
+.natv .vista .bloco{font-size:calc(26*var(--u))}
+.natv .foto>b,.natv .canal .vidro b{font-size:calc(23*var(--u))}
+.natv .notas i,.natv .cine .poster .fe b,.natv .escondido{font-size:calc(21*var(--u))!important}.natv .selol,.natv .selol i{font-size:calc(19*var(--u))}.natv .selol{height:auto;padding:calc(4*var(--u)) calc(12*var(--u))}
+.natv .cine .fileira>.livre{width:calc(360*var(--u));margin-right:calc(24*var(--u))}.natv .gradel{grid-gap:calc(34*var(--u)) calc(26*var(--u));gap:calc(34*var(--u)) calc(26*var(--u));grid-template-columns:repeat(5,minmax(0,1fr))}
+.natv .foral{max-width:calc(1100*var(--u));padding:calc(22*var(--u)) calc(26*var(--u))}.natv .foral b{font-size:calc(25*var(--u))}.natv .foral small{font-size:calc(22*var(--u))}
+.natv .linhac{min-height:calc(104*var(--u))}.natv .linhac b{font-size:calc(27*var(--u))}.natv .linhac small{font-size:calc(22*var(--u))}.natv .aparencias b{font-size:calc(23*var(--u))}
+.natv .obsf,.natv .credito,.natv .sumidos,.natv .credits,.natv .dicac,.natv .obsl,.natv .ondebr small,.natv .relato summary,.natv .passo,.natv .levar p,.natv .listadd p,.natv .obs{font-size:calc(22*var(--u));line-height:1.45}
+.natv .placar small,.natv .fatos dt,.natv .epi small,.natv .epi .res,.natv .fonte small,.natv .add small,.natv .ligar small{font-size:calc(21*var(--u))}
+.natv .placar .dizer2,.natv .oficial,.natv .ondebr a,.natv .embr{font-size:calc(23*var(--u))}.natv .oficial{height:calc(62*var(--u));border-radius:calc(31*var(--u));padding:0 calc(28*var(--u)) 0 calc(22*var(--u))}
+.natv .epi b,.natv .fonte b,.natv .add b{font-size:calc(25*var(--u))}
+.natv .listadd h3,.natv .serv h3{font-size:calc(28*var(--u))}.natv .listadd h3 i,.natv .serv h3 i{font-size:calc(21*var(--u));line-height:1.5}.natv .serv p{font-size:calc(23*var(--u))}
+.natv .servs{max-width:calc(1400*var(--u))}.natv .generos .genero,.natv .cine .fileira>.genero{font-size:calc(24*var(--u))}
+.natv #recado{font-size:calc(26*var(--u))}
+.natv .opcoes>button{min-height:calc(84*var(--u));font-size:calc(26*var(--u))}.natv .folha h3{font-size:calc(34*var(--u))}.natv .opcoes>button:focus{background:var(--fo)!important;color:var(--fot)!important;box-shadow:none!important}
+.natv .seta{display:none!important}
+
+/* campos e botões pequenos */
+.natv input,.natv textarea{font-size:calc(26*var(--u))!important}.natv .servf .botao{margin-top:calc(22*var(--u))}
+.natv .serv .botao,.natv .convite .botao{height:calc(62*var(--u));padding:0 calc(28*var(--u));border-radius:calc(31*var(--u));font-size:calc(23*var(--u))}.natv .convite{max-width:calc(1300*var(--u))}.natv .convite h2{font-size:calc(28*var(--u))}.natv .convite p{font-size:calc(23*var(--u))}
+.natv .cine .poster .foto b,.natv .livre .foto b,.natv .cont .foto b{font-size:calc(21*var(--u))}.natv .vista .tempo>span,.natv .vista .tempo,.natv .vista .bloco.detema b{font-size:calc(23*var(--u))}
+/* Chrome antigo corta nome curto com reticências por causa da letra apertada */
+.natv .vista .bloco b{overflow:visible;text-overflow:clip;letter-spacing:0}
+.natv .comguia #video,.natv .comguia #sintonia{right:calc(26*var(--u))}
+/* players: controles maiores, longe da borda, e o foco branco */
+.natv .painelf header{padding:calc(44*var(--u)) calc(60*var(--u)) 0}.natv .painelf h2{font-size:calc(38*var(--u))}.natv .painelf header p{font-size:calc(24*var(--u))}.natv .painelf header button{width:calc(72*var(--u));height:calc(72*var(--u));margin-right:calc(20*var(--u))}
+.natv .painelf footer{padding:0 calc(60*var(--u)) calc(46*var(--u))}.natv .tempof{font-size:calc(26*var(--u))}.natv .tempof span{min-width:calc(96*var(--u))}.natv .tempof input{height:calc(44*var(--u))}
+.natv .acoesf button{height:calc(68*var(--u));padding:0 calc(28*var(--u));border-radius:calc(34*var(--u));font-size:calc(26*var(--u))}.natv .acoesf svg{width:calc(34*var(--u));height:calc(34*var(--u))}
+.natv .meiof button{width:calc(104*var(--u));height:calc(104*var(--u));margin:0 calc(22*var(--u))}.natv .meiof .grandef{width:calc(132*var(--u));height:calc(132*var(--u))}.natv .meiof svg{width:calc(56*var(--u));height:calc(56*var(--u))}
+.natv.teclado #filme button:focus,.natv.teclado #controles button:focus{background:var(--fo);color:#150e24;box-shadow:0 0 0 calc(4*var(--u)) rgba(139,69,255,.95)}.natv.teclado #filme .meiof button:focus,.natv.teclado #controles button:focus{border-radius:50%}.natv.teclado #filme button:focus svg,.natv.teclado #controles button:focus svg{color:#150e24}
+.dia .natv.teclado #filme button:focus,.dia .natv.teclado #controles button:focus{background:#f6f2fc}
+.natv.teclado #filme .tempof input:focus{box-shadow:0 0 0 calc(4*var(--u)) #f6f2fc;border-radius:calc(22*var(--u))}
+.natv .legendac{font-size:calc(46*var(--u))}
+/* campo de texto: diz o que o OK faz */
+.nocampo.natv::after{content:"Aperte OK para escrever";position:fixed;z-index:9;right:calc(60*var(--u));bottom:calc(44*var(--u));padding:calc(14*var(--u)) calc(28*var(--u));border-radius:calc(30*var(--u));background:var(--fo);color:var(--fot);font-size:calc(24*var(--u));font-weight:600}
+.nocampo.natv.comqr::after{display:none}
+
+/* quadro com QR Code */
+#qrtv{position:fixed;z-index:40;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(5,2,12,.94);color:#f6f2fc}
+.dia #qrtv{background:rgba(246,242,252,.97);color:#1d1033}
+#qrtv .folhaqr{display:flex;align-items:center;width:calc(1480*var(--u))}
+#qrtv .ladoqr{flex:none;width:calc(520*var(--u));margin-right:calc(96*var(--u));text-align:center}
+#qrtv .qrd{display:block;width:100%;height:calc(520*var(--u));border-radius:calc(28*var(--u));background:#fff;stroke:none}
+#qrtv .codqr{margin:calc(26*var(--u)) 0 0;font:800 calc(50*var(--u))/1.1 var(--titulo);letter-spacing:.05em;white-space:nowrap}
+#qrtv h2{font-size:calc(58*var(--u));line-height:1.08;letter-spacing:-.025em}
+#qrtv ol{margin:calc(34*var(--u)) 0 0;padding:0 0 0 calc(40*var(--u));font-size:calc(29*var(--u));line-height:1.42}#qrtv li{margin-bottom:calc(16*var(--u));padding-left:calc(8*var(--u))}
+#qrtv .andac{justify-content:flex-start;padding:0;margin-left:0;text-align:left;margin-top:calc(30*var(--u));font-size:calc(26*var(--u))}#qrtv .botoes{display:flex;flex-wrap:wrap;margin-top:calc(36*var(--u))}
+#qrtv .botao{height:calc(74*var(--u));padding:0 calc(38*var(--u));margin:0 calc(16*var(--u)) calc(14*var(--u)) 0}
+
+/* TV de 2018 (Chrome 56): sem grid, as grades viram linhas que quebram */
+@supports not (display:grid){
+.natv .grade,.natv .blocos,.natv .decanais .blocos.muitos,.natv .quadrosg,.natv .fatos dl,.natv .gradec,.natv .apps,.natv .gradel,.natv .explorar{display:flex;flex-wrap:wrap}
+.natv .grade>*{width:var(--bloco);margin:0 var(--vao) calc(30*var(--u)) 0}
+.natv .blocos>*,.natv .decanais .blocos.muitos>*{flex:none;width:calc(262*var(--u));margin:0 calc(18*var(--u)) calc(18*var(--u)) 0}
+.natv .gradec>*{width:calc(208*var(--u))!important;margin:0 calc(20*var(--u)) calc(28*var(--u)) 0}
+.natv .gradel>*{width:calc(310*var(--u));margin:0 calc(24*var(--u)) calc(34*var(--u)) 0}
+.natv .apps>*{width:calc(520*var(--u));margin:0 calc(14*var(--u)) calc(14*var(--u)) 0}
+.natv .quadrosg>*{width:22%;margin:0 2% calc(12*var(--u)) 0}
+.natv .fatos dl>div{width:46%;margin-right:4%}.natv .fatos .largo{width:96%}
+}

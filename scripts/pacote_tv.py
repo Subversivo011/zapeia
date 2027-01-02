@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Monta tv/zapeia.wgt (app da TV Samsung) a partir do index.html do site. Rodar sempre que o index.html mudar."""
+"""Monta o app da TV Samsung. O pacote (tv/zapeia.wgt) leva só um carregador: a cada entrada ele busca tv/app.html no site.
+tv/app.html é a cópia do index.html preparada para a TV. Rodar sempre que o index.html mudar; o pacote só muda se tv/fonte mudar."""
 import os, re, zipfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); h = open(os.path.join(R, 'index.html')).read()
 h = '\n'.join(l for l in h.split('\n') if not re.search(r'rel="(manifest|icon|apple-touch-icon|apple-touch-startup-image|preload)"', l))
-h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script src="$WEBAPIS/webapis/webapis.js"></script>\n<base href="https://subversivo011.github.io/zapeia/">', 1)
-aviso = '<div id="semrede" style="display:none;position:fixed;z-index:99;left:0;top:0;right:0;bottom:0;background:#000;color:#fff;font:28px sans-serif;text-align:center;padding-top:42vh">O Fêstiflix não carregou. Confira a internet da TV e abra de novo.</div>'
-assert h.count('<script src="app.js"></script>') == 1
-h = h.replace('<script src="app.js"></script>', '<script src="app.js" onerror="document.getElementById(\'semrede\').style.display=\'block\'"></script>').replace('</body>', aviso + '\n</body>')
-# dentro do pacote, href="#x" seria resolvido contra o site; o desenho do nome precisa apontar para o próprio documento
-open(os.path.join(R, 'tv/fonte/index.html'), 'w').write(h)
+# a página é montada depois de carregada, e aí document.write apagaria tudo: a folha clara entra como elemento
+velho = """document.write('<link rel="stylesheet" href="claro.css" id="folhaclara">')"""; assert h.count(velho) == 1
+h = h.replace(velho, "var f=document.createElement('link');f.rel='stylesheet';f.href='claro.css';f.id='folhaclara';document.head.appendChild(f)"); assert 'document.write' not in h
+h = h.replace('<link rel="stylesheet" href="celular.css">', '<link rel="stylesheet" href="celular.css">\n<link rel="stylesheet" href="tv.css">', 1); assert 'tv.css' in h
+open(os.path.join(R, 'tv/app.html'), 'w').write(h)
+# data fixa: o arquivo só fica diferente quando o conteúdo dele muda
 with zipfile.ZipFile(os.path.join(R, 'tv/zapeia.wgt'), 'w', zipfile.ZIP_DEFLATED) as z:
-    for f in ('config.xml', 'index.html', 'icon.png'): z.write(os.path.join(R, 'tv/fonte', f), f)
+    for f in ('config.xml', 'index.html', 'icon.png'):
+        i = zipfile.ZipInfo(f, (2027, 1, 2, 0, 0, 0)); i.compress_type = zipfile.ZIP_DEFLATED; i.external_attr = 0o644 << 16; z.writestr(i, open(os.path.join(R, 'tv/fonte', f), 'rb').read())
 print('pacote pronto', len(h))

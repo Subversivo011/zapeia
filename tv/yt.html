@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fêstiflix</title>
+<meta name="robots" content="noindex">
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#000;overflow:hidden;display:block}</style>
+</head>
+<body>
+<script>
+/* O player oficial do YouTube só abre dentro de uma página com endereço. O app instalado na TV não tem um, então ele usa esta. Ela só passa os recados de um lado para o outro. */
+(function () {
+  var YT = 'https://www.youtube-nocookie.com', q = {}, f = document.createElement('iframe'); location.search.slice(1).split('&').forEach(function (p) { var k = p.split('='); q[k[0]] = decodeURIComponent(k[1] || ''); });
+  if (!/^[\w-]{6,20}$/.test(q.v || '')) return;
+  f.src = YT + '/embed/' + q.v + '?autoplay=1&playsinline=1&rel=0&hl=pt-BR&cc_lang_pref=pt&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (/^\d+$/.test(q.start || '') ? '&start=' + q.start : '');
+  f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'YouTube';
+  window.addEventListener('message', function (e) { if (e.source === window.parent && e.source !== window) { if (typeof e.data === 'string') f.contentWindow.postMessage(e.data, YT); } else if (e.source === f.contentWindow && e.origin === YT) window.parent.postMessage(e.data, '*'); });
+  document.body.appendChild(f);
+})();
+</script>
+</body>
+</html>

@@ -24,7 +24,7 @@ Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o 
 
 ## Instalar na TV Samsung
 
-`tv/zapeia.wgt` é o app para TVs Samsung de 2017 em diante, ainda sem assinatura. O [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) assina e instala pela rede Wi-Fi. A casca fica na TV e o conteúdo vem do site, então ele se atualiza sozinho. O código está em `tv/fonte`.
+`tv/zapeia.wgt` é o app para TVs Samsung de 2018 em diante, ainda sem assinatura. O [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) assina e instala pela rede Wi-Fi. O pacote leva só um carregador, que busca `tv/app.html` no site a cada entrada: mudar o site já muda a TV, sem instalar de novo. Só precisa reinstalar se mudar o nome, o ícone ou as permissões em `tv/fonte`. Login, chaves e textos são escritos no celular por QR Code (`tv.js` e `par.js`). O código está em `tv/fonte`.
 
 ## O que é cada arquivo
 
@@ -34,6 +34,8 @@ Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o 
 | `sw.js`, `manifest.webmanifest` | Instalação na tela de início e abertura rápida |
 | `m3u.js` | Lê as listas importadas |
 | `hls.min.js`, `dash.min.js`, `mpegts.min.js` | Bibliotecas hls.js e mpegts.js (Apache 2.0) e dash.js (BSD), que tocam as transmissões |
+| `tv.js`, `tv.css`, `tv/` | O que só existe na TV: menu lateral, letras maiores, foco do controle, QR Code e o pacote da Samsung |
+| `par.js`, `qr.js` | Ligação entre a TV e o celular por QR Code, trancada com AES-GCM, e o gerador qrcode-generator (MIT) |
 | `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |
 | `scripts/montar.py`, `scripts/logos.py` | Montam a lista e preparam os logos para o fundo preto |
