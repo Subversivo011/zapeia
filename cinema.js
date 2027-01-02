@@ -1010,21 +1010,33 @@ function temporada(pg, s) {
    Quem abre um que não está pronto recebe, no lugar do filme, um vídeo curto com um aviso em inglês */
 var POR_BAIXAR = /\[[a-z.]{2,6}\s*(download|\u2b07|\u23f3)|\u2b07|\u23f3|\buncached\b/i, DE_SERVICO = /\[[a-z.]{2,6}\s*(\+|\u26a1)|\u26a1/i, TRACKERS = ['udp://tracker.opentrackr.org:1337/announce', 'udp://open.demonii.com:1337/announce', 'udp://open.stealth.si:80/announce', 'udp://tracker.torrent.eu.org:451/announce'];
 function hashNoLink(u) { var m = u.match(/[\/=:]([0-9a-f]{40})(?=[\/?&#]|$)/i); return m ? m[1].toLowerCase() : ''; }
+/* que áudio o arquivo tem. Dublado é quando o nome diz ou quando a bandeira ou a língua é a nossa e não se fala em legenda.
+   "Dual" com outras línguas e sem a nossa (comum em anime e em filme indiano) não é português */
+function ehDublado(tx) {
+  if (/\bdublad[oa]|\bnacional\b/.test(tx)) return true; var nosso = /\ud83c\udde7\ud83c\uddf7|\ud83c\uddf5\ud83c\uddf9|\bpt[-_. ]?br\b|\bportugu[e\u00ea]s/.test(tx);
+  if (/\bdual\b/.test(tx)) return nosso || !(/\ud83c[\udde6-\uddff]/.test(tx) || /\b(jpn?|jap|japanese|hindi|tamil|telugu|chinese|korean|latino|castellano|spanish|italian|french)\b/.test(tx));
+  return nosso && !/legendad|\bleg\b|legenda|\bsubs?\b|subtitle|multi-?subs?/.test(tx);
+}
+/* gravado na sala de cinema: nunca entra no meio das outras qualidades */
+var NA_SALA = /\b(hd-?)?cam(-?rip)?\b|\b(hd-?)?ts-?rip\b|\bhd-?t[sc]\b|\btele(sync|cine)\b/, COM_HDR = /\bhdr(10)?(\+|plus|\b)|\bdolby[ .]?vision\b|\b(dv|dovi|hlg)\b/;
 function julgar(s, a) {
   var u = typeof s.url === 'string' && /^https?:\/\//i.test(s.url) ? s.url : '', h = s.behaviorHints || {}, nome = String(s.name || a.m.name || '').trim(), desc = String(s.description || s.title || '').trim(), tx = [nome, desc, h.filename || '', u.split(/[?#]/)[0].slice(-120)].join(' ').toLowerCase(), r = { s: s, a: a, nome: nome, desc: desc, tags: [], nota: 0, grupo: h.bingeGroup || '' };
   if (u) {
     r.hash = hashNoLink(u); r.arq = (u.split(/[?#]/)[0].match(/[^\/]+\.(mkv|mp4|m4v|avi|mov|ts|webm)$/i) || [''])[0]; try { r.arq = decodeURIComponent(r.arq); } catch (e) {} r.servico = !!r.hash || POR_BAIXAR.test(nome) || DE_SERVICO.test(nome) || /\/(resolve|playback)\//i.test(u);
     /* o que falta baixar vai pela TorBox da pessoa, que mostra a porcentagem e toca quando acaba. Sem ela, fica por último */
     if (POR_BAIXAR.test(nome)) { if (r.hash && nuvemPronta()) { r.link = u; u = ''; } else r.espera = true; }
+    /* MKV da TorBox costuma vir com som que o navegador não toca. Pela conta da pessoa ele chega convertido, no áudio certo. As TVs abrem direto */
+    else if (r.hash && nuvemPronta() && !Z.naTV && /\[tb/i.test(nome) && /\.(mkv|avi)$/i.test(r.arq || h.filename || '') && !/\b(aac|opus)\b/.test(tx)) { r.link = u; u = ''; }
   }
   if (!u) { if (s.ytId) { r.tipo = 'yt'; r.nota = 5; } else if (s.externalUrl) { r.u = s.externalUrl; var dt = String(r.u).match(/^(?:stremio:\/\/\/?|https:\/\/(?:web|app)\.stremio\.com\/#\/|https:\/\/web\.strem\.io\/#\/)detail\/(movie|series)\/([^\/?#]+)/i); r.tipo = dt ? 'ficha' : 'fora'; if (dt) r.vai = [dt[1].toLowerCase(), decodeURIComponent(dt[2])]; } else r.tipo = /^[0-9a-f]{40}$/i.test(s.infoHash || r.hash || '') && nuvemPronta() ? 'nuvem' : s.infoHash || s.nzbUrl || s.sources ? 'torrent' : 'nada'; if (r.tipo !== 'nuvem') return r; }
   if (u) r.tipo = 'video'; r.u = u; var fim = (tx.match(/\.(m3u8|mp4|m4v|webm|mkv|avi|mov|ts)\b/g) || []).pop(); r.fim = fim ? fim.slice(1) : '';
   if (r.fim === 'm3u8') { r.nota += 30; r.tags.push('HLS'); } else if (/^(mp4|m4v|mov|webm)$/.test(r.fim)) { r.nota += 34; r.tags.push(r.fim.toUpperCase()); } else if (r.fim === 'mkv') { r.nota -= !u ? 6 : Z.apple ? 90 : 12; r.tags.push('MKV'); r.duro = !!u && Z.apple; } else if (r.fim === 'avi') { r.nota -= u ? 90 : 20; r.tags.push('AVI'); r.duro = !!u; }
   if (/2160|4k|uhd/.test(tx)) { r.tags.push('4K'); r.nota += Z.cel() ? -8 : 6; } else if (/1080/.test(tx)) { r.tags.push('1080p'); r.nota += 12; } else if (/720/.test(tx)) { r.tags.push('720p'); r.nota += 8; } else if (/480|360/.test(tx)) r.tags.push(/480/.test(tx) ? '480p' : '360p');
-  if (/hevc|x265|h\.?265/.test(tx)) { r.tags.push('HEVC'); if (!Z.tocaHevc()) { r.nota -= u ? 40 : 15; r.duro = !!u; } } if (/\bav1\b/.test(tx)) r.nota -= 10; if (/dublado|dual|pt-?br|portugu|🇧🇷/.test(tx)) { r.tags.push(/dublado|dual/.test(tx) ? 'Dublado' : 'Português'); r.nota += 14; } if (/\b(e?ac-?3|dts|truehd|atmos|ddp?5)/.test(tx) && !Z.apple) r.nota -= 8;
+  if (/hevc|x265|h\.?265/.test(tx)) { r.tags.push('HEVC'); if (!Z.tocaHevc()) { r.nota -= u ? 40 : 15; r.duro = !!u; } } if (/\bav1\b/.test(tx)) r.nota -= 10; var tq = [nome, desc, h.filename || '', r.arq || ''].join(' ').toLowerCase(); if (ehDublado(tq)) { r.tags.push('Dublado'); r.nota += /\bdublad|\bdual\b/.test(tq) ? 14 : 6; r.dual = /\bdual\b|multi[- ]?[a\u00e1]udio/.test(tq); } else if (/legendad/.test(tq)) { r.tags.push('Legendado'); r.queimada = r.tipo === 'video' && !r.hash && r.fim !== 'mkv'; } if (/\b(e?ac-?3|dts|truehd|atmos|ddp?5)/.test(tx) && !Z.apple) r.nota -= 8;
   if (h.notWebReady) r.nota -= 10; var ph = h.proxyHeaders && h.proxyHeaders.request; if (ph && Object.keys(ph).length) { r.nota -= 60; r.duro = true; } if (/^http:/i.test(u) && location.protocol === 'https:' && !/^http:\/\/(127\.0\.0\.1|localhost)/i.test(u)) { if (Z.guardado.ponte) { r.u = Z.pelaPonte(u); } else { r.u = u.replace(/^http:/i, 'https:'); r.nota -= 50; } }
   if (S.fonte && S.fonte.a === a.m.id && (!S.fonte.g || S.fonte.g === r.grupo)) r.nota += 20; if (r.espera) r.vivo = false;
-  r.q = r.tags.filter(function (x) { return /^(4K|\d+p)$/.test(x); })[0] || ''; r.dub = r.tags.indexOf('Dublado') >= 0; r.srv = (r.u.match(/^https?:\/\/([^\/?#]+)/i) || [])[1] || ''; var hs = S.srv && S.srv[r.srv]; if (hs && Date.now() - hs[2] < 7 * 864e5) r.nota += Math.min(3, hs[0]) * 5 - Math.min(3, hs[1]) * 9; return r;
+  r.q = r.tags.filter(function (x) { return /^(4K|\d+p)$/.test(x); })[0] || ''; r.dub = r.tags.indexOf('Dublado') >= 0;
+  r.cine = NA_SALA.test(tq); r.qk = r.cine ? 'cine' : r.q === '4K' ? (COM_HDR.test(tq) ? '4kh' : '4k') : r.q === '1080p' || /\b1440p?\b/.test(tq) ? '1080' : r.q === '720p' ? '720' : r.q || /\b(576p?|dvd-?(rip|scr)?)\b/.test(tq) ? '480' : 'auto'; r.srv = (r.u.match(/^https?:\/\/([^\/?#]+)/i) || [])[1] || ''; var hs = S.srv && S.srv[r.srv]; if (hs && Date.now() - hs[2] < 7 * 864e5) r.nota += Math.min(3, hs[0]) * 5 - Math.min(3, hs[1]) * 9; return r;
 }
 /* o que já tocou neste aparelho passa na frente; servidor que falhou vai para trás */
 function anotarServidor(r, deu) { if (!r || !r.srv) return; var s = S.srv || (S.srv = {}), h = s[r.srv] || [0, 0, 0], ks = Object.keys(s); h = deu ? [Math.min(9, h[0] + 1), Math.max(0, h[1] - 1), Date.now()] : [Math.max(0, h[0] - 1), Math.min(9, h[1] + 1), Date.now()]; if (ks.length > 50) delete s[ks[0]]; s[r.srv] = h; salvar(); }
@@ -1054,10 +1066,16 @@ function sondar(r, ms) {
 /* abriu, mas é curto demais para ser um filme ou episódio: é o aviso do serviço */
 function ehAviso(r, v) { return !!r && r.servico && r.tipo === 'video' && !r.daNuvem && !ehLista(r) && isFinite(v.duration) && v.duration > 0 && v.duration < 100; }
 function pararSondas() { sondas.slice().forEach(function (x) { x.para(); }); }
-/* enquanto a pessoa escolhe, as primeiras opções já são testadas: a que não abre sai da frente antes do toque */
+/* enquanto a pessoa escolhe, o melhor arquivo de cada qualidade já é testado: o que não abre sai da frente antes do toque */
 function adiantar(pg) {
-  if (pg._adiantou || Z.naTV || (navigator.connection && navigator.connection.saveData)) return; pg._adiantou = true; var gs = (pg._gs || []).filter(function (g) { return g[0].tipo === 'video' && !g[0].duro; }).slice(0, 3), eu = pg._vez;
-  gs.forEach(function (g) { (function vai(n) { var r = g.filter(function (x) { return x.tipo === 'video' && x.vivo === undefined && !x.duro; })[0]; if (!r || n > 2 || F.aberto || eu !== pg._vez || !pg.classList.contains('ativa')) return; r.vivo = null; sondar(r, 9000).then(function (s) { r.vivo = s; if (s === false && !F.aberto && eu === pg._vez) { pintarFontes(pg, pg._todas, 0, 1); vai(n + 1); } }); })(0); });
+  if (Z.naTV || (navigator.connection && navigator.connection.saveData)) return; var feitos = pg._adi = pg._adi || {}, au = pg._au, eu = pg._vez; if (feitos[au]) return; feitos[au] = true;
+  var ks = Object.keys(pg._ops), b = pg._boa; ks.sort(function (x, y) { return (y === b) - (x === b); }); ks.slice(0, 3).forEach(function (k) { (function vai(n) {
+    var r = (pg._todo[au] || {})[k]; r = r && r[0]; if (!r || n > 2 || r.tipo !== 'video' || r.duro || r.vivo !== undefined || F.aberto || eu !== pg._vez || !pg.classList.contains('ativa')) return;
+    r.vivo = null; sondar(r, 9000).then(function (s) {
+      r.vivo = s; if (s !== false || F.aberto || eu !== pg._vez) return; if (r.hash && r.servico && nuvemPronta()) { r.tipo = 'nuvem'; r.link = r.u; r.u = ''; delete r.vivo; }   /* o addon disse que estava pronto e não estava: pergunta à TorBox */
+      pintarFontes(pg, pg._todas, pg._falta, pg._total); vai(n + 1);
+    });
+  })(0); });
 }
 var fontesG = {};
 function pedirFontes(t, vid, embutidas, aoChegar) {
@@ -1066,11 +1084,13 @@ function pedirFontes(t, vid, embutidas, aoChegar) {
   aoChegar(e.todas, e.falta, e.total); l.forEach(function (a) { P.pegar(P.rota(a.u, ['stream', t, vid]), 25000).then(function (d) { return d && d.streams || []; }, function () { return null; }).then(function (ss) { var c = { a: a, mudo: !ss, n: {} }; e.resp.push(c); (ss || []).slice(0, 300).forEach(function (s) { if (!s) return; var r = julgar(s, a); c.n[r.tipo] = (c.n[r.tipo] || 0) + 1; e.todas.push(r); }); e.falta--; e.quem.forEach(function (f) { f(e.todas, e.falta, e.total); }); }); });
 }
 function telaFontes(pg, t, id, vid) {
-  var eu = pg._vez = (pg._vez || 0) + 1; pg._chave = t + '|' + vid; pg._rel = false; pg._todas = []; pg._erroTb = ''; pg.innerHTML = topo('Onde assistir', true) + '<div class="vazio espera">Perguntando aos addons</div>';
+  var eu = pg._vez = (pg._vez || 0) + 1, volta = '<header class="alto claro">' + botaoR('volta', 'volta', 'Voltar') + '</header>'; pg._chave = t + '|' + vid; pg._mais = pg._au0 = pg._adi = pg._ht = pg._fa = pg._pt = undefined; pg._todas = []; pg._erroTb = ''; pg._desde = Date.now(); pg.innerHTML = volta + '<div class="vazio espera">Abrindo</div>';
   preparar().then(function () { return pedirFicha(t, id); }).catch(function () { return { name: '', videos: [] }; }).then(function (m) {
-    if (eu !== pg._vez) return; var vs = videosDe(m), o = pg._o = objeto(m, t, id, vs, vid), v = vs.filter(function (x) { return x.v === vid; })[0], l = leve(m, t); l.id = id;
-    pg.innerHTML = '<div class="fundot baixo">' + (l.f ? '<img src="' + esc(l.f) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '') + '</div>' + topo(m.name ? nomeBR(l) : 'Onde assistir', true) + (o.ep ? '<p class="qualep">Temporada ' + o.ep[0] + ', episódio ' + o.ep[1] + (o.en ? ': ' + esc(o.en) : '') + '</p>' : '') + '<div class="fontes"><div class="vazio espera">Perguntando aos addons</div></div>';
+    if (eu !== pg._vez) return; var vs = videosDe(m), o = pg._o = objeto(m, t, id, vs, vid), v = vs.filter(function (x) { return x.v === vid; })[0], l = leve(m, t), n; l.id = id; n = m.name ? nomeBR(l) : 'Assistir';
+    pg._pt = /^\s*(bra[sz]il|portugal)\b/i.test(String(m.country || ''));   /* produção em português não tem versão dublada nem legendada */
+    pg.innerHTML = '<div class="fundot baixo assis">' + (l.f ? '<img src="' + esc(l.f) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '') + '</div>' + volta + '<div class="assim">' + (l.l ? '<img class="logotipo" src="' + esc(l.l) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '') + '<h1>' + esc(n) + '</h1>' + (o.ep ? '<p class="qualep">Temporada ' + o.ep[0] + ', episódio ' + o.ep[1] + (o.en ? ': ' + esc(o.en) : '') + '</p>' : '') + '<div class="fontes"></div></div>';
     pedirFontes(t, vid, v && v.st || (m.streams || []), function (todas, falta, total) { if (eu === pg._vez) pintarFontes(pg, todas, falta, total); });
+    setTimeout(function () { if (eu === pg._vez && pg._falta) pintarFontes(pg, pg._todas, pg._falta, pg._total); }, ESPERA + 100);
   });
 }
 var SERVICO = { rent: 'alugar', buy: 'comprar', subscription: 'com assinatura', free: 'grátis', 'free with ads': 'grátis com anúncios', ads: 'grátis com anúncios' };
@@ -1081,20 +1101,71 @@ function relato(k) {
   function diz(c) { var n = c.n, v = (n.video || 0) + (n.yt || 0) + (n.nuvem || 0); return v ? Z.conta(v, 'link', 'links') : n.fora || n.ficha ? 'Sugestões e atalhos, sem vídeo' : n.torrent ? 'Só torrent, que o navegador não toca' : c.mudo ? 'Não respondeu' : n.aviso ? 'Respondeu com um aviso, sem vídeo' : 'Não tem este título'; }
   return e.resp.slice().sort(function (a, b) { return peso(a) - peso(b) || a.a.m.name.localeCompare(b.a.m.name); }).map(function (c) { return '<li class="' + (peso(c) ? '' : 'sim') + '"><b>' + esc(c.a.m.name) + '</b><span>' + diz(c) + '</span></li>'; }).join('');
 }
+/* ---------- Assistir: a pessoa só escolhe o áudio e a qualidade. Qual addon e qual arquivo, o app resolve sozinho ---------- */
+var ESPERA = 9000, pedida = null;   /* até quando esperar addon lento antes de tirar os lugares vazios, e o que a pessoa pediu por último: { au, k } */
+var QUAIS = [['4kh', '4K', 'HDR', 'Mais cor e contraste'], ['4k', '4K', '', 'Ultra HD, para tela grande'], ['1080', '1080p', '', 'Full HD, ótima em qualquer tela'], ['720', '720p', '', 'HD, abre mais rápido'], ['480', '480p', '', 'Para internet lenta'], ['auto', 'Padrão', '', 'Sem qualidade informada'], ['cine', 'Câmera', '', 'Filmado na sala de cinema, imagem fraca']];
+function nomeQual(k) { var q = QUAIS.filter(function (x) { return x[0] === k; })[0]; return q ? q[1] + (q[2] ? ' ' + q[2] : '') : 'outra qualidade'; }
+/* arquivo com dois áudios também serve para Legendado, quando é a TorBox que entrega e dá para pedir o áudio original */
+function comOriginal(l) {
+  var m = []; l.forEach(function (r) { if (r.tipo !== 'nuvem' || !r.dual) return; var x = {}; Object.keys(r).forEach(function (k) { x[k] = r[k]; }); x.dub = false; x.orig = true; x.nota -= 30; x.tags = r.tags.filter(function (y) { return y !== 'Dublado'; }); m.push(x); }); return l.concat(m);
+}
+function serve(r) { return !r.duro && (r.tipo === 'nuvem' ? r.vivo === true : r.tipo === 'video' && r.vivo !== false); }
+function valor(r) { var v = r.tipo === 'video'; return r.nota + (v && r.vivo === true ? 60 : 0) - (v && r.vivo === false ? 400 : 0) - (porBaixar(r) ? 300 : 0) - (r.espera ? 200 : 0) - (r.duro ? 250 : 0); }
+/* { dub: { '1080': [o melhor, as reservas] }, leg: {...} }, ou só { pt: {...} } quando a produção já é em português. O que não abriu some, a não ser que não sobre mais nada */
+function separar(pg, l) {
+  var o = pg._pt ? { pt: {} } : { dub: {}, leg: {} }, vivas = l.filter(function (r) { return r.tipo === 'nuvem' || r.espera || r.vivo !== false; }); if (vivas.length) l = vivas; if (!pg._pt) l = comOriginal(l);
+  l.forEach(function (r) { var g = pg._pt ? o.pt : r.dub ? o.dub : o.leg; (g[r.qk] = g[r.qk] || []).push(r); });
+  Object.keys(o).forEach(function (a) { Object.keys(o[a]).forEach(function (k) { o[a][k].sort(function (x, y) { return valor(y) - valor(x); }); }); }); return o;
+}
+/* a que vem marcada: a última que a pessoa usou ou a que combina com a tela */
+function melhorQual(ops) {
+  var tela = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1), cor = window.matchMedia && matchMedia('(dynamic-range: high)').matches, ord = tela < 3800 ? ['1080', '720', '4k', '4kh'] : cor ? ['4kh', '4k', '1080', '720'] : ['4k', '1080', '4kh', '720'];
+  function pronta(k) { var r = ops[k] && ops[k][0]; return r && !porBaixar(r) && !r.duro; } return pronta(S.qk) ? S.qk : ord.filter(pronta)[0] || '';
+}
+function assistirEm(pg, k) {
+  var ops = pg._ops || {}, g = ops[k], ord = QUAIS.map(function (q) { return q[0]; }), i = ord.indexOf(k), l; if (!g) return;
+  /* se todos os arquivos desta qualidade falharem, tenta a de baixo e depois a de cima, sempre com o mesmo áudio */
+  l = g.slice(1).filter(serve).slice(0, 7); ord.slice(i + 1).filter(function (x) { return x !== 'cine'; }).concat(ord.slice(0, i).reverse(), 'cine').forEach(function (x) { if (x !== k && ops[x]) l = l.concat(ops[x].filter(serve).slice(0, 2)); });
+  pedida = { au: pg._au, k: k }; S.qk = k; if (pg._au === 'leg' && !S.leg) S.leg = 'pob'; salvar(); escolherFonte(pg, g[0], l.slice(0, 12));
+}
+function azulejo(k, ops, boa, novo) {
+  var q = QUAIS.filter(function (x) { return x[0] === k; })[0], g = ops[k], r = g && g[0], nome = '<b>' + q[1] + (q[2] ? '<i>' + q[2] + '</i>' : '') + '</b>'; if (!g) return '<span class="quali vazq" aria-hidden="true">' + nome + '</span>'; var b = porBaixar(r), sim = k === boa;
+  return '<button class="quali q-' + k + (sim ? ' boa' : '') + (b ? ' baixa' : '') + (novo ? ' nova' : '') + '" data-cine="qualidade" data-k="' + k + '">' + nome + '<small>' + (b ? 'Precisa baixar antes, pode demorar' : r.duro ? 'Pode não tocar aqui' : q[3]) + '</small>' + (sim ? '<em>' + (S.qk === k ? 'Sua última escolha' : 'Recomendada') + '</em>' : '') + '<span class="irq">' + ico('toca') + '</span></button>';
+}
 function pintarFontes(pg, todas, falta, total) {
-  pg._todas = todas; pg._falta = falta; pg._total = total; var cx = $('.fontes', pg), vendo = !pg._erroTb && todas.some(function (r) { return r.tipo === 'nuvem' && typeof r.vivo !== 'boolean'; }), toca = todas.filter(function (r) { return r.tipo === 'video' || r.tipo === 'yt' || (r.tipo === 'nuvem' && !pg._erroTb && typeof r.vivo === 'boolean'); }).sort(function (a, b) { return b.nota - a.nota; }), fora = todas.filter(function (r) { return r.tipo === 'fora'; }), tor = todas.filter(function (r) { return r.tipo === 'torrent'; }).length, pare = todas.filter(function (r) { return r.tipo === 'ficha'; }), info, rel = falta ? '' : relato(pg._chave), foco = document.activeElement && cx.contains(document.activeElement) && document.activeElement.dataset.k, lim = pg._lim || 30, vistos = {};
-  fora = fora.filter(function (r) { var k = r.u; return vistos[k] ? false : (vistos[k] = 1); }); pare = pare.filter(function (r) { var k = r.vai.join('/'); return vistos[k] ? false : (vistos[k] = 1); }); info = fora.filter(function (r) { return !SERVICO[r.desc.split(/\s*,\s*/)[0].toLowerCase()]; }); fora = fora.filter(function (r) { return info.indexOf(r) < 0; }); pg._l = toca; var gs = pg._gs = baixarPorUltimo(agrupar(toca));
-  cx.innerHTML = (falta ? '<p class="andac"><i class="roda"></i>Esperando ' + Z.conta(falta, 'addon', 'addons') + '</p>' : vendo ? '<p class="andac"><i class="roda"></i>Vendo o que já está pronto</p>' : '') +
-    (gs.length ? '<h2>Toca aqui</h2>' + gs.slice(0, lim).map(function (g, i) { var r = g[0], nome = g.length > 1 || r.q ? (r.a.m.id ? r.a.m.name : r.nome.replace(/\s+/g, ' ')) : r.nome.replace(/\s+/g, ' '); return '<button class="fonte" data-cine="tocar" data-k="' + todas.indexOf(r) + '" data-g="' + i + '">' + ico('toca') + '<span><b>' + esc(nome + (r.q && nome.indexOf(r.q) < 0 ? ' ' + r.q : '')) + '</b>' + (porBaixar(r) ? '<small>' + (r.espera ? 'O serviço do addon' : 'A TorBox') + ' precisa baixar antes, pode demorar</small>' : g.util > 1 ? '<small>Se um link não abrir, tenta os outros ' + (g.util - 1) + ' sozinho</small>' : r.desc && r.desc !== r.nome ? '<small>' + esc(r.desc.slice(0, 160)) + '</small>' : '') + '<em>' + r.tags.filter(function (x) { return x !== r.q && !/^(HLS|MP4|M4V|MOV|WEBM)$/.test(x); }).concat(r.duro ? ['Pode não tocar'] : []).map(function (x) { return '<i>' + esc(x) + '</i>'; }).join('') + '</em></span></button>'; }).join('') + (gs.length > lim ? '<button class="botao leve" data-cine="maisfontes">Mostrar mais ' + num(gs.length - lim) + '</button>' : '') : '') +
-    [['Abre em outro app', fora, 24], ['Parecidos', pare, 12], ['Informações e links', info, 12]].map(function (x) { return x[1].length ? '<h2>' + x[0] + '</h2><div class="apps">' + x[1].slice(0, x[2]).map(function (r) { return '<button class="fonte app" data-cine="tocar" data-k="' + todas.indexOf(r) + '"><span><b>' + esc(r.nome.replace(/\s+/g, ' ')) + '</b><small>' + esc(x[1] === fora ? servico(r.desc) : r.desc.replace(/\s+/g, ' ').slice(0, 120)) + '</small></span>' + ico(r.vai ? 'vai' : 'fora') + '</button>'; }).join('') + '</div>' : ''; }).join('') +
-    (tor ? '<p class="obs">' + (tor === 1 ? '1 opção é por torrent, e o navegador não toca torrent.' : num(tor) + ' opções são por torrent, e o navegador não toca torrent.') + (nuvemPronta() ? '' : ' Com a TorBox ligada em Serviços, toca.') + '</p>' + (nuvemPronta() ? '' : '<button class="botao leve ligator" data-cine="chave">Ligar a TorBox</button>') : '') +
+  pg._todas = todas; pg._falta = falta; pg._total = total; var cx = $('.fontes', pg); if (!cx) return;
+  var vendo = !pg._erroTb && todas.some(function (r) { return r.tipo === 'nuvem' && typeof r.vivo !== 'boolean'; }), pend = vendo || (falta > 0 && Date.now() - pg._desde < ESPERA), tor = todas.filter(function (r) { return r.tipo === 'torrent'; }).length;
+  var pode = todas.filter(function (r) { return r.tipo === 'video' || (r.tipo === 'nuvem' && !pg._erroTb && typeof r.vivo === 'boolean'); }), todo = pg._todo = separar(pg, pode), au, ops, ks, boa, ht, outro, vq = pg._vq = pg._vq || {};
+  function tem(a) { return Object.keys(todo[a] || {}).length; }
+  au = pg._pt ? 'pt' : pg._au0 || (S.au === 'leg' ? 'leg' : 'dub'); outro = au === 'dub' ? 'leg' : 'dub'; if (!pg._pt && !pg._au0 && !pend && !tem(au) && tem(outro)) { pg._au0 = outro; outro = au; au = pg._au0; }
+  pg._au = au; ops = pg._ops = todo[au]; boa = pg._boa = melhorQual(ops); ks = QUAIS.map(function (q) { return q[0]; }).filter(function (k) { return ops[k] || (pend && /^(4kh|4k|1080|720)$/.test(k)); });
+  function aba(a, icone, nome, sub) { var sem = !pend && !falta && !tem(a); return '<button class="audioq' + (a === au ? ' sim' : '') + '" data-cine="audio" data-k="' + a + '" aria-pressed="' + (a === au) + '"' + (sem && a !== au ? ' disabled' : '') + '>' + ico(icone) + '<span><b>' + nome + '</b><small>' + (sem ? 'Não encontrei' : sub) + '</small></span></button>'; }
+  ht = '<h2>' + (pg._pt ? 'Escolha a qualidade' : 'Como você quer assistir?') + '</h2>' + (pg._pt ? '<p class="emptq">' + ico('audio') + 'Áudio original em português</p>' : tem('dub') || tem('leg') || pend ? '<div class="audios" role="group" aria-label="Áudio">' + aba('dub', 'audio', 'Dublado', 'Em português') + aba('leg', 'legenda', 'Legendado', 'Áudio original') + '</div>' : '') +
+    (ks.length ? '<div class="qualis">' + ks.map(function (k) { var n = ops[k] && !vq[au + k]; if (n) vq[au + k] = 1; return azulejo(k, ops, boa, n); }).join('') + '</div>' : '') +
+    (falta || vendo ? '<p class="andac"><i class="roda"></i>' + (ks.some(function (k) { return ops[k]; }) ? 'Procurando mais opções' : 'Procurando as melhores opções') + '</p>' : '') +
+    (!pend && !falta && !ks.length && tem(outro) ? '<p class="obs">Não encontrei este título ' + (au === 'dub' ? 'dublado' : 'legendado') + ' agora.</p>' : '') +
+    (tor && !nuvemPronta() ? '<p class="obs">' + (pode.length ? 'Há mais opções por torrent, que tocam com a TorBox ligada em Serviços.' : 'As opções deste título são por torrent, e o navegador não toca torrent. Com a TorBox ligada em Serviços, toca.') + '</p><button class="botao leve ligator" data-cine="chave">Ligar a TorBox</button>' : '') +
     (pg._erroTb ? '<p class="obs">' + esc(pg._erroTb) + '.</p>' : '') +
-    (!falta && !vendo && !toca.length && !pg._erroTb ? '<div class="vazio' + (fora.length ? ' pequeno' : '') + '"><strong>' + (total ? 'Nenhum addon seu tem vídeo deste título que toque aqui.' : 'Você ainda não tem addon de vídeo.') + '</strong>Quem traz os vídeos são os addons. Conecte sua conta do Stremio ou adicione um addon que entregue link direto.<br><button class="botao leve" data-cine="addons">Addons e conta</button></div>' : '') +
-    (rel ? '<details class="relato"' + (pg._rel ? ' open' : '') + '><summary>O que cada addon respondeu</summary><ul>' + rel + '</ul></details>' : '');
-  if (foco !== undefined && foco !== false && Z.corpo.classList.contains('teclado')) { var b = $('[data-k="' + foco + '"]', cx); if (b) Z.focar(b, true); } else if (!falta && Z.corpo.classList.contains('teclado') && !pg.contains(document.activeElement)) Z.focar($('.fonte', cx), true);
-  var dr = $('.relato', cx); if (dr) dr.addEventListener('toggle', function () { pg._rel = dr.open; });
-  if (!falta && gs.length) { if (!Z.apple && gs.some(function (g) { return ehLista(g[0]); })) Z.carregarHls(); adiantar(pg); }
+    (!falta && !vendo && !pode.length && !pg._erroTb && !tor ? '<div class="vazio"><strong>' + (total ? 'Nenhum addon seu tem vídeo deste título que toque aqui.' : 'Você ainda não tem addon de vídeo.') + '</strong>Quem traz os vídeos são os addons. Conecte sua conta do Stremio ou adicione um addon que entregue link direto.<br><button class="botao leve" data-cine="addons">Addons e conta</button></div>' : '') + (pend || falta ? '' : maisOpcoes(pg, todas, pode));
+  if (ht !== pg._ht) {
+    var fa = document.activeElement, tec = Z.corpo.classList.contains('teclado'), de = fa && cx.contains(fa) ? fa.dataset.cine + '|' + fa.dataset.k : '', b; pg._ht = ht; cx.innerHTML = ht;
+    if (de && de !== pg._fa) b = $$('button', cx).filter(function (x) { return x.dataset.cine + '|' + x.dataset.k === de && !x.disabled; })[0];
+    if (!b && tec && (de || !pg.contains(fa) || (pg._fa === undefined && fa.dataset.cine === 'volta'))) { b = $('.quali.boa', cx) || $('button.quali', cx) || $('.audioq.sim', cx) || $('button', cx); pg._fa = b ? b.dataset.cine + '|' + b.dataset.k : ''; }
+    if (b && !F.aberto) { if (tec) Z.focar(b, true); else try { b.focus({ preventScroll: true }); } catch (e) {} }
+    var dr = $('.relato', cx); if (dr) dr.addEventListener('toggle', function () { pg._rel = dr.open; });
+  }
+  if (!pend && pode.length) { if (!Z.apple && pode.some(ehLista)) Z.carregarHls(); adiantar(pg); }
   if (!pg._erroTb) verProntos(pg, todas);
+}
+/* o resto fica guardado em "Mais opções": escolher o arquivo à mão, o YouTube, os outros apps e o que cada addon respondeu */
+function maisOpcoes(pg, todas, pode) {
+  var vistos = {}, lim = pg._lim || 30, rel = relato(pg._chave), toca = pode.concat(todas.filter(function (r) { return r.tipo === 'yt'; })), gs = pg._gs = baixarPorUltimo(agrupar(toca)), fora, pare, info;
+  fora = todas.filter(function (r) { return r.tipo === 'fora' && !vistos[r.u] && (vistos[r.u] = 1); }); pare = todas.filter(function (r) { return r.tipo === 'ficha' && !vistos[r.vai.join('/')] && (vistos[r.vai.join('/')] = 1); }); info = fora.filter(function (r) { return !SERVICO[r.desc.split(/\s*,\s*/)[0].toLowerCase()]; }); fora = fora.filter(function (r) { return info.indexOf(r) < 0; });
+  if (!gs.length && !fora.length && !pare.length && !info.length && !rel) return ''; if (pg._mais === undefined && !pode.length && (gs.length || fora.length)) pg._mais = true;
+  return '<button class="maisop" data-cine="maisop" data-k="" aria-expanded="' + !!pg._mais + '">Mais opções' + ico('vai') + '</button>' + (!pg._mais ? '' : '<div class="extrasq">' +
+    (gs.length ? '<h3>Escolher o arquivo</h3>' + gs.slice(0, lim).map(function (g, i) { var r = g[0], nome = g.length > 1 || r.q ? (r.a.m.id ? r.a.m.name : r.nome.replace(/\s+/g, ' ')) : r.nome.replace(/\s+/g, ' '); return '<button class="fonte" data-cine="tocar" data-k="' + todas.indexOf(r) + '" data-g="' + i + '">' + ico('toca') + '<span><b>' + esc(nome + (r.q && nome.indexOf(r.q) < 0 ? ' ' + r.q : '')) + '</b>' + (porBaixar(r) ? '<small>' + (r.espera ? 'O serviço do addon' : 'A TorBox') + ' precisa baixar antes, pode demorar</small>' : g.util > 1 ? '<small>Se um link não abrir, tenta os outros ' + (g.util - 1) + ' sozinho</small>' : r.desc && r.desc !== r.nome ? '<small>' + esc(r.desc.slice(0, 160)) + '</small>' : '') + '<em>' + r.tags.filter(function (x) { return x !== r.q && !/^(HLS|MP4|M4V|MOV|WEBM)$/.test(x); }).concat(r.duro ? ['Pode não tocar'] : []).map(function (x) { return '<i>' + esc(x) + '</i>'; }).join('') + '</em></span></button>'; }).join('') + (gs.length > lim ? '<button class="botao leve" data-cine="maisfontes">Mostrar mais ' + num(gs.length - lim) + '</button>' : '') : '') +
+    [['Abre em outro app', fora, 24], ['Parecidos', pare, 12], ['Informações e links', info, 12]].map(function (x) { return x[1].length ? '<h3>' + x[0] + '</h3><div class="apps">' + x[1].slice(0, x[2]).map(function (r) { return '<button class="fonte app" data-cine="tocar" data-k="' + todas.indexOf(r) + '"><span><b>' + esc(r.nome.replace(/\s+/g, ' ')) + '</b><small>' + esc(x[1] === fora ? servico(r.desc) : r.desc.replace(/\s+/g, ' ').slice(0, 120)) + '</small></span>' + ico(r.vai ? 'vai' : 'fora') + '</button>'; }).join('') + '</div>' : ''; }).join('') +
+    (rel ? '<details class="relato"' + (pg._rel ? ' open' : '') + '><summary>O que cada addon respondeu</summary><ul>' + rel + '</ul></details>' : '') + '</div>');
 }
 /* ---------- torrent pela TorBox: entra na mesma lista dos outros links, com as mesmas reservas. Só vai para o fim o que ela ainda precisa baixar ---------- */
 function porBaixar(r) { return r.espera || (r.tipo === 'nuvem' && r.vivo === false); }
@@ -1124,10 +1195,10 @@ function liberarNuvem(r) {
 /* os jeitos de tocar o arquivo que a TorBox entregou, do melhor para o pior neste aparelho: como ele é ou convertido por ela.
    MKV, AVI e HEVC podem não abrir ou ficar sem som no navegador, então ali o convertido vem primeiro. As TVs abrem quase tudo direto */
 function rotasNuvem(r, a) {
-  function rota(mais) { var x = { s: r.s, a: r.a, nome: r.nome, desc: r.desc, tags: r.tags, nota: r.nota, grupo: r.grupo, q: r.q, dub: r.dub, tipo: 'video', srv: '', daNuvem: true, fora: a.url }; Object.keys(mais).forEach(function (k) { x[k] = mais[k]; }); return x; }
+  function rota(mais) { var x = { s: r.s, a: r.a, nome: r.nome, desc: r.desc, tags: r.tags, nota: r.nota, grupo: r.grupo, q: r.q, qk: r.qk, dub: r.dub, orig: r.orig, tipo: 'video', srv: '', daNuvem: true, fora: a.url }; Object.keys(mais).forEach(function (k) { x[k] = mais[k]; }); return x; }
   var fim = (a.nome.match(/\.(\w+)$/) || [])[1] || '', simples = /^(mp4|m4v|mov|webm)$/i.test(fim) && !(/hevc|x265|h\.?265/i.test(a.nome) && !Z.tocaHevc()), direto = rota({ u: a.url, fim: fim.toLowerCase(), duro: !simples && !Z.naTV }), feito = null;
-  var conv = rota({ fim: 'm3u8', lento: true, pedir: function () { return feito || (feito = window.Resolver.transmitir(a.id, a.arquivo, r.dub)); } });
-  return simples || Z.naTV ? [direto, conv] : [conv, direto];
+  var conv = rota({ fim: 'm3u8', lento: true, pedir: function () { return feito || (feito = window.Resolver.transmitir(a.id, a.arquivo, r.dub, r.orig)); } });
+  return r.orig ? [conv] : simples || Z.naTV ? [direto, conv] : [conv, direto];
 }
 /* a versão convertida só é pedida na hora de tocar, porque é aí que a TorBox começa a converter */
 function pedirRota(r) {
@@ -1136,8 +1207,8 @@ function pedirRota(r) {
 }
 /* para o próximo episódio: as opções já prontas na TorBox, com a mesma fonte de agora na frente */
 function prontasPara(todas, era) {
-  var l = todas.filter(function (r) { return r.tipo === 'nuvem'; }); if (!l.length) return Promise.resolve([]);
-  function peso(r) { return r.nota + (era && r.a.m.id === era.a.m.id ? 30 + (era.grupo && r.grupo === era.grupo ? 60 : 0) : 0) + (era && r.dub === era.dub ? 25 : 0); }
+  var l = comOriginal(todas.filter(function (r) { return r.tipo === 'nuvem'; })); if (!l.length) return Promise.resolve([]);
+  function peso(r) { return r.nota + afim(r, era) + (era && r.a.m.id === era.a.m.id ? 30 + (era.grupo && r.grupo === era.grupo ? 60 : 0) : 0); }
   return Z.noMaximo(window.Resolver.prontos(l.map(hashDe)), 10000).then(function (tem) { l.forEach(function (r) { r.vivo = !!(tem && tem[hashDe(r)]); }); return l.filter(function (r) { return r.vivo; }).sort(function (a, b) { return peso(b) - peso(a); }).slice(0, 8); }, function () { return []; });
 }
 function escolherFonte(pg, r, fila) {
@@ -1390,7 +1461,7 @@ function mostrar() { el.classList.add('mostra'); clearTimeout(F.some); F.some = 
 function estado() { var p = vd.paused; $('.grandef', el).innerHTML = ico(p ? 'toca' : 'pausa'); $('.grandef', el).setAttribute('aria-label', p ? 'Tocar' : 'Pausar'); if (p) mostrar(); if (navigator.mediaSession) try { navigator.mediaSession.playbackState = p ? 'paused' : 'playing'; } catch (e) {} }
 function pintaTempo(t) { var s = $$('.tempof span', el), d = vd.duration; s[0].textContent = tempo(t); s[1].textContent = isFinite(d) ? '-' + tempo(d - t) : d === Infinity ? 'ao vivo' : ''; var r = $('.tempof input', el), x = isFinite(d) && d ? t / d : 0; if (!F.arrasta) r.value = x * 1000; r.style.setProperty('--ja', (x * 100).toFixed(2) + '%'); }
 function andou() {
-  if (!F.aberto) return; var t = vd.currentTime, d = vd.duration; if (!F.arrasta) pintaTempo(t); legendar(t); if (Date.now() - (F.grava || 0) > 5000) gravar();
+  if (!F.aberto) return; semSom(); var t = vd.currentTime, d = vd.duration; if (!F.arrasta) pintaTempo(t); legendar(t); if (Date.now() - (F.grava || 0) > 5000) gravar();
   var px = $('.proxf', el), perto = F.o && F.o.prox && isFinite(d) && d > 300 && d - t < 45; if (F.o && F.o.prox && isFinite(d) && d > 300 && d - t < 150 && F.adiantei !== F.o.prox.v) { F.adiantei = F.o.prox.v; pedirFontes(F.o.t, F.o.prox.v, null, function () {}); } if (perto && px.hidden) { px.innerHTML = ico('proximo') + 'Próximo: T' + F.o.prox.ep[0] + ' E' + F.o.prox.ep[1]; px.hidden = false; } else if (!perto && !px.hidden) px.hidden = true;
 }
 function gravar() { F.grava = Date.now(); var t = vd.currentTime, d = vd.duration; if (!F.o || !F.tocou || !isFinite(d) || d < 60 || t < 15) return; marcar(F.o, t, d, t / d > .93 || (d > 1200 && d - t < 90)); }
@@ -1424,11 +1495,11 @@ function comecarCarga(o) {
 function chegou100() { if (!el.classList.contains('abrindo') || el.classList.contains('chegou')) return; etapa(100); el.classList.add('chegou'); setTimeout(function () { if (el.classList.contains('chegou')) el.classList.remove('abrindo', 'chegou'); }, 560); }
 /* toca r; se não abrir, passa para a próxima da fila sem avisar */
 function tocar(r, o, fila) {
-  parar0(); abrirFilme(o); F.fila = (fila || []).slice(); F.trocas = 0; F.pediu = false; F.motivo = ''; F.inicio = Date.now(); comecarCarga(o); var p = parou(o.v); F.comeco = p && !p.ok ? p.o : 0; document.title = (o.n || 'Filme') + ', Fêstiflix';
+  parar0(); abrirFilme(o); F.fila = (fila || []).slice(); F.trocas = 0; F.pediu = false; F.dizq = ''; F.motivo = ''; F.inicio = Date.now(); comecarCarga(o); var p = parou(o.v); F.comeco = p && !p.ok ? p.o : 0; document.title = (o.n || 'Filme') + ', Fêstiflix';
   carregarFonte(r); buscarLegendas(r, o); sessao(o);
 }
 function carregarFonte(r) {
-  F.r = r; F.tocou = false; F.parouSo = false; var u = r.u, tem = F.fila.length > 0 && !r.lento; clearTimeout(F.relogio); clearTimeout(F.tSonda);
+  F.r = r; F.tocou = false; F.parouSo = false; F.ouviu = F.audioCerto = false; F.mudas = 0; var u = r.u, tem = F.fila.length > 0 && !r.lento; clearTimeout(F.relogio); clearTimeout(F.tSonda);
   if (r.tipo === 'nuvem') return liberarNuvem(r); if (!u && r.pedir) return pedirRota(r);
   /* com reserva, 9 s sem resposta já trocam; sem reserva, espera mais */
   F.relogio = setTimeout(function () {
@@ -1444,7 +1515,7 @@ function carregarFonte(r) {
   if (ehLista(r) && !(Z.apple && Z.nativoHls)) Z.carregarHls().then(function () {
     if (!F.aberto || F.r !== r) return; var H = window.Hls; if (!H || !H.isSupported()) { vd.src = u; return vd.play().catch(nada); }
     var h = F.hls = new H({ maxBufferLength: 40, backBufferLength: 30, startFragPrefetch: true, abrEwmaDefaultEstimate: 2500000, startPosition: F.comeco > 30 ? F.comeco : -1 }), tentou = 0; h.on(H.Events.ERROR, function (_, d) { if (!d.fatal) return; if (d.type === H.ErrorTypes.MEDIA_ERROR && tentou++ < 2) return h.recoverMediaError(); if (!F.tocou || d.type !== H.ErrorTypes.NETWORK_ERROR || tentou++ > 3) return falhou(); h.startLoad(); });
-    h.on(H.Events.AUDIO_TRACKS_UPDATED, function () { $('[data-f=audio]', el).hidden = faixas().length < 2; }); h.on(H.Events.MANIFEST_PARSED, function () { etapa(36); vd.play().catch(nada); }); h.loadSource(u); h.attachMedia(vd);
+    h.on(H.Events.AUDIO_TRACKS_UPDATED, function () { $('[data-f=audio]', el).hidden = faixas().length < 2; certarAudio(); }); h.on(H.Events.MANIFEST_PARSED, function () { etapa(36); vd.play().catch(nada); }); h.loadSource(u); h.attachMedia(vd);
   }); else { vd.src = u; var pr = vd.play(); if (pr && pr.catch) pr.catch(nada); }
 }
 function soltarVideo() { clearTimeout(F.relogio); clearTimeout(F.tSonda); if (F.hls) { F.hls.destroy(); F.hls = null; } vd.pause(); vd.removeAttribute('src'); try { vd.load(); } catch (e) {} }
@@ -1458,11 +1529,11 @@ function avisou() {
   $('.esperaf p', el).textContent = F.fila.length ? 'Essa ainda não está pronta. Tentando outra' : ''; falhou();
 }
 function falhou() {
-  clearTimeout(F.relogio); if (!F.r || !F.r.aviso) anotarServidor(F.r, false); if (F.r && F.r.tipo !== 'nuvem') F.r.vivo = false;   /* em nuvem, vivo só diz se está pronto na TorBox */
+  clearTimeout(F.relogio); if (!F.r || !(F.r.aviso || F.r.mudo)) anotarServidor(F.r, false); if (F.r && F.r.tipo !== 'nuvem') F.r.vivo = false;   /* em nuvem, vivo só diz se está pronto na TorBox */
   /* invisível para quem assiste: a próxima reserva entra no lugar, do ponto em que estava */
-  if (F.aberto && F.fila && F.fila.length && F.trocas < 8 && navigator.onLine !== false) { var ja = F.tocou ? vd.currentTime : 0, q = F.fila.shift(); F.trocas++; if (ja > 30) F.comeco = ja; soltarVideo(); el.classList.remove('falhou'); $('.errof', el).hidden = true; if (F.tocou) comecarCarga(F.o); el.classList.add('esperando'); return carregarFonte(q); }
+  if (F.aberto && F.fila && F.fila.length && F.trocas < 8 && navigator.onLine !== false) { var ja = F.tocou ? vd.currentTime : 0, q = F.fila.shift(); F.trocas++; if (pedida && q.qk && F.dizq !== q.qk && q.qk !== (F.dizq || pedida.k)) { F.dizq = q.qk; Z.recado(q.qk === pedida.k ? 'Voltando para ' + nomeQual(q.qk) : nomeQual(pedida.k) + ' não abriu agora. Tentando ' + (q.qk === 'auto' ? 'outra qualidade' : 'em ' + nomeQual(q.qk)), 4500); } if (ja > 30) F.comeco = ja; soltarVideo(); el.classList.remove('falhou'); $('.errof', el).hidden = true; if (F.tocou) comecarCarga(F.o); el.classList.add('esperando'); return carregarFonte(q); }
   el.classList.remove('abrindo', 'chegou'); el.classList.remove('esperando'); el.classList.add('falhou'); mostrar(); var e = $('.errof', el), r = F.r || {}, and = /Android/i.test(navigator.userAgent) && !Z.naTV, online = navigator.onLine !== false;
-  e.innerHTML = '<h3>' + (online ? 'Essa opção não tocou' : 'Sem internet agora') + '</h3><p>' + (!online ? 'Seu ponto está guardado.' : F.motivo ? esc(F.motivo) + '.' : r.fim === 'mkv' || r.duro ? 'O formato dela não é aceito pelo navegador.' : 'Nenhum link deste addon respondeu. O servidor dele pode estar fora do ar.') + '</p><div>' + (F.o && F.o.n ? '<button class="botao forte" data-f="ondeof">Ver onde está disponível</button>' : '') + '<button class="botao ' + (F.o && F.o.n ? 'leve' : 'forte') + '" data-f="outra">Escolher outra</button>' + (online && (r.fora || r.u) && !Z.naTV ? '<button class="botao leve" data-f="abrefora">' + (Z.iphone || and ? 'Abrir em outro app' : 'Copiar o link') + '</button>' : '') + '</div>'; e.hidden = false; if (Z.corpo.classList.contains('teclado')) $('button', e).focus();
+  e.innerHTML = '<h3>' + (online ? 'Essa opção não tocou' : 'Sem internet agora') + '</h3><p>' + (!online ? 'Seu ponto está guardado.' : F.motivo ? esc(F.motivo) + '.' : r.fim === 'mkv' || r.duro ? 'O formato dela não é aceito pelo navegador.' : pedida ? 'Nenhum arquivo ' + (pedida.au === 'dub' ? 'dublado ' : pedida.au === 'leg' ? 'legendado ' : '') + 'respondeu agora. Tente outra opção ou volte daqui a pouco.' : 'Nenhum link deste addon respondeu. O servidor dele pode estar fora do ar.') + '</p><div>' + (F.o && F.o.n ? '<button class="botao forte" data-f="ondeof">Ver onde está disponível</button>' : '') + '<button class="botao ' + (F.o && F.o.n ? 'leve' : 'forte') + '" data-f="outra">Escolher outra</button>' + (online && (r.fora || r.u) && !Z.naTV ? '<button class="botao leve" data-f="abrefora">' + (Z.iphone || and ? 'Abrir em outro app' : 'Copiar o link') + '</button>' : '') + '</div>'; e.hidden = false; if (Z.corpo.classList.contains('teclado')) $('button', e).focus();
 }
 function pular(s) { if (!isFinite(vd.duration)) return; vd.currentTime = Math.max(0, Math.min(vd.duration - 1, vd.currentTime + s)); pintaTempo(vd.currentTime); var p = $('.pulo.' + (s < 0 ? 'e' : 'd'), el); p.classList.remove('sim'); void p.offsetWidth; p.classList.add('sim'); }
 function acabou() { gravar(); if (F.o && F.o.prox) proximo(); else history.back(); }
@@ -1472,7 +1543,7 @@ function proximo() {
   pedirFicha(o.t, o.id).then(function (m) {
     var vs = videosDe(m), n = objeto(m, o.t, o.id, vs, px.v), v = vs.filter(function (x) { return x.v === px.v; })[0], feito = false;
     pedirFontes(o.t, px.v, v && v.st, function (todas, falta) {
-      if (feito || !F.aberto || F.pedido !== px.v) return; var l = todas.filter(function (r) { return r.tipo === 'video' && !r.espera && !r.aviso; }).sort(function (a, b) { return b.nota - a.nota; }), igual = era && l.filter(function (r) { return r.a.m.id === era.a.m.id && (!era.grupo || r.grupo === era.grupo); })[0];
+      if (feito || !F.aberto || F.pedido !== px.v) return; var l = todas.filter(function (r) { return r.tipo === 'video' && !r.espera && !r.aviso; }).sort(function (a, b) { return b.nota + afim(b, era) - a.nota - afim(a, era); }), igual = era && l.filter(function (r) { return r.a.m.id === era.a.m.id && (!era.grupo || r.grupo === era.grupo) && r.dub === era.dub && r.qk === era.qk; })[0];
       if (!feito && !falta && !igual && (era && era.daNuvem || !l[0] || l[0].duro) && todas.some(function (r) { return r.tipo === 'nuvem'; })) {
         feito = true; return prontasPara(todas, era).then(function (q) { if (!F.aberto || F.pedido !== px.v) return; if (q.length) return tocar(q[0], n, q.slice(1)); if (l[0] && !l[0].duro) return tocar(l[0], n, l.slice(1, 9).filter(function (r) { return !r.duro; })); escolherNaLista(); });
       }
@@ -1499,6 +1570,18 @@ window.addEventListener('message', function (e) {
   if (i && typeof i === 'object') { if (i.duration) y.d = i.duration; if (typeof i.playerState === 'number') y.pausa = i.playerState !== 1 && i.playerState !== 3; if (i.currentTime) { y.t = i.currentTime; if (Date.now() - (y.g || 0) > 5000) { y.g = Date.now(); pontoYT(); } } }
 });
 function caiuYT() { if (F.yt.caiu) return; F.yt.caiu = true; S.semL = S.semL || {}; S.semL[F.yt.id] = Date.now(); salvar(); esperaL = null; velho = velho || 'livres'; var e = $('.errof', el); el.classList.add('falhou'); e.innerHTML = '<h3>Este filme não abriu aqui</h3><p>O canal tirou do ar ou não libera no seu país. Ele sai da sua lista por uma semana.</p><div><button class="botao forte" data-f="outra">Escolher outro</button><button class="botao leve" data-f="noyoutube">Abrir no YouTube</button></div>'; e.hidden = false; if (Z.corpo.classList.contains('teclado')) $('button', e).focus(); }
+/* arquivo com mais de um áudio: Dublado abre em português, e Legendado, no original */
+function certarAudio() {
+  var l = F.hls ? F.hls.audioTracks : vd.audioTracks, r = F.r, pt = -1, ou = -1, nosso = false, i, x, q; if (F.audioCerto || !r || !r.qk || !l || l.length < 2) return;
+  for (i = 0; i < l.length; i++) { x = ((l[i].lang || l[i].language || '') + ' ' + (l[i].name || l[i].label || '')).toLowerCase(); if (/coment|comment/.test(x)) continue; q = /^(pt|por|pob)\b|portugu|dublad|bra[sz]il/.test(x); if (q && pt < 0) pt = i; if (!q && ou < 0) ou = i; if (q && (F.hls ? F.hls.audioTrack === i : l[i].enabled)) nosso = true; }
+  q = r.dub ? (nosso ? -1 : pt) : nosso && pedida && pedida.au === 'leg' ? ou : -1; F.audioCerto = true; if (q >= 0) trocarAudio(q);
+}
+function trocarAudio(i) { if (F.hls) F.hls.audioTrack = i; else for (var j = 0; j < vd.audioTracks.length; j++) vd.audioTracks[j].enabled = j === i; }
+/* o Chrome abre arquivo com som Dolby ou DTS, mas toca mudo. Quem assiste não precisa saber: entra a próxima opção, do mesmo ponto */
+function semSom() {
+  if (F.ouviu || !F.tocou || F.hls || vd.muted || !vd.volume || vd.webkitAudioDecodedByteCount === undefined || !F.r || F.r.tipo !== 'video') return; if (vd.webkitAudioDecodedByteCount > 0) { F.ouviu = true; return; }
+  if (!vd.webkitVideoDecodedByteCount || ++F.mudas < 14) return; F.ouviu = true; if (F.fila.length && F.trocas < 8) { F.r.mudo = true; falhou(); } else Z.recado('O som deste arquivo não toca no navegador. Tente outra qualidade', 6000);
+}
 function faixas() { if (F.hls) return F.hls.audioTracks.map(function (t, i) { return { i: i, n: t.name || t.lang || 'Áudio ' + (i + 1), sim: F.hls.audioTrack === i }; }); var l = vd.audioTracks, r = []; for (var i = 0; l && i < l.length; i++) r.push({ i: i, n: l[i].label || l[i].language || 'Áudio ' + (i + 1), sim: l[i].enabled }); return r; }
 
 /* legendas: as do próprio vídeo e as dos addons, desenhadas aqui para funcionar igual em qualquer aparelho */
@@ -1514,7 +1597,7 @@ function buscarLegendas(r, o) {
   as.forEach(function (a) { pegar(P.rota(a.u, ['subtitles', o.t, o.v], ex), 15000).then(function (d) { if (!F.o || F.o.v !== eu) return; (d && d.subtitles || []).slice(0, 400).forEach(function (x) { if (x && x.url) l.push({ u: x.url, l: lingua(x.lang) }); }); }).catch(nada).then(chegou); });
   /* ordem: a língua que a pessoa escolheu por último, português do Brasil, de Portugal, inglês e espanhol. As de fora do português só entram depois que todos os addons responderam, e saem se uma melhor chegar */
   function escolherSozinha() {
-    if (!F.o || F.o.v !== eu || !S.leg || (F.legN && !F.legAuto) || /dublado/i.test(r.tags.join())) return;
+    if (!F.o || F.o.v !== eu || !S.leg || (F.legN && !F.legAuto) || r.queimada || (pedida && pedida.au === 'pt') || /dublado/i.test(r.tags.join())) return;
     var pt = ['Português (Brasil)', 'Português'], q = (S.leg === 'pob' ? [] : [S.leg]).concat(pt, ['Inglês', 'Espanhol']), certas = S.leg === 'pob' ? 2 : 1, onde = F.legN ? q.indexOf(F.legN) : 99, i, x;
     for (i = 0; i < q.length && i < onde; i++) {
       if (F.legRuim[q[i]] || (i >= certas && falta > 0) || (i >= certas && daqui && pt.indexOf(q[i]) < 0)) continue;
@@ -1564,7 +1647,7 @@ function telaCheia() {
 function girar() { el.classList.toggle('deitado'); }
 var FF = {
   volta: function () { history.back(); }, toca: function () { if (vd.paused) vd.play().catch(nada); else vd.pause(); }, menos: function () { pular(-10); }, mais: function () { pular(10); }, legenda: menuLegenda, proximo: proximo, cheia: telaCheia, outra: function () { history.back(); }, noyoutube: function () { window.open('https://www.youtube.com/watch?v=' + F.yt.id, '_blank', 'noopener'); }, ondeof: function () { window.open('https://www.justwatch.com/br/busca?q=' + encodeURIComponent(nomeBR({ id: F.o.id, n: F.o.n })), '_blank', 'noopener'); },
-  audio: function () { var l = faixas(), s = l.filter(function (x) { return x.sim; })[0]; Z.escolher('Áudio', l.map(function (x) { return [x.i, x.n]; }), s ? s.i : 0, function (i) { if (F.hls) F.hls.audioTrack = i; else for (var j = 0; j < vd.audioTracks.length; j++) vd.audioTracks[j].enabled = j === i; }); },
+  audio: function () { var l = faixas(), s = l.filter(function (x) { return x.sim; })[0]; Z.escolher('Áudio', l.map(function (x) { return [x.i, x.n]; }), s ? s.i : 0, trocarAudio); },
   ritmo: function () { Z.escolher('Velocidade', [[.75, '0,75x'], [1, 'Normal'], [1.25, '1,25x'], [1.5, '1,5x'], [2, '2x']], S.ritmo || 1, function (r) { S.ritmo = r; vd.playbackRate = r; salvar(); }); },
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (vd.requestPictureInPicture) vd.requestPictureInPicture().catch(nada); else if (vd.webkitSetPresentationMode) vd.webkitSetPresentationMode('picture-in-picture'); }, airplay: function () { vd.webkitShowPlaybackTargetPicker(); },
   abrefora: function () { var u = F.r.fora || F.r.u; if (Z.iphone) return Z.escolher('Abrir em outro app', [['vlc', 'VLC'], ['inf', 'Infuse'], ['c', 'Copiar o link']], null, function (o) { abrirFora(o, u); }); abrirFora(/Android/i.test(navigator.userAgent) ? 'and' : 'c', u); }
@@ -1616,7 +1699,9 @@ var CL = {
   guardar: function (d, b) { var l = paginas[aqui]._l, tem = !!S.lib[l.id]; if (tem) { delete S.lib[l.id]; (S.lx = S.lx || {})[l.id] = Date.now(); } else if (naBiblioteca(l.id)) return Z.recado('Está na biblioteca da sua conta. Para tirar, use o Stremio', 4000); else S.lib[l.id] = { id: l.id, t: l.t, n: l.n, p: l.p, f: l.f, l: l.l, a: l.a, g: l.g, d: l.d.slice(0, 300), q: Date.now() }; salvar(); Z.mexeuPerfil(); velho = velho || 'linhas'; b.setAttribute('aria-pressed', !tem); b.innerHTML = tem ? ico('mais') + '<span>Salvar</span>' : ico('feito') + '<span>Salvo</span>'; Z.recado(tem ? 'Saiu da sua biblioteca' : 'Salvo na sua biblioteca'); },
   tiravisto: function () { var pg = paginas[aqui], k = aqui.split('/'), l = pg._l; tirarVisto(l.id, nomeBR(l), function () { var y = vista.scrollTop; telaTitulo(pg, k[1], k.slice(2).join('/')); vista.scrollTop = y; }); },
   tiralivre: function () { var pg = paginas[aqui], x = pg._x; Z.escolher('Esquecer onde você parou em ' + x.n + '?', [[1, 'Esquecer'], [0, 'Manter']], null, function (sim) { if (!sim) return; delete S.lv[x.ch]; salvar(); velho = velho || 'livres'; telaLivre(pg, x.ch); Z.recado('Na próxima vez, começa do início'); }); },
-  denovo: function () { telaTitulo(paginas[aqui], aqui.split('/')[1], aqui.split('/').slice(2).join('/')); }, tocar: function (d) { var pg = paginas[aqui], g = d.g && pg._gs && pg._gs[+d.g]; escolherFonte(pg, pg._todas[+d.k], g ? reservas(pg._gs, g) : []); }, maisfontes: function () { var pg = paginas[aqui]; pg._lim = (pg._lim || 30) + 60; pintarFontes(pg, pg._todas, 0, 1); },
+  denovo: function () { telaTitulo(paginas[aqui], aqui.split('/')[1], aqui.split('/').slice(2).join('/')); }, audio: function (d) { var pg = paginas[aqui]; if (pg._au === d.k) return; pg._au0 = d.k; S.au = d.k; salvar(); pintarFontes(pg, pg._todas, pg._falta, pg._total); },
+  qualidade: function (d) { assistirEm(paginas[aqui], d.k); }, maisop: function () { var pg = paginas[aqui]; pg._mais = !pg._mais; pintarFontes(pg, pg._todas, pg._falta, pg._total); },
+  tocar: function (d) { var pg = paginas[aqui], g = d.g && pg._gs && pg._gs[+d.g]; pedida = null; escolherFonte(pg, pg._todas[+d.k], g ? reservas(pg._gs, g) : []); }, maisfontes: function () { var pg = paginas[aqui]; pg._lim = (pg._lim || 30) + 60; pintarFontes(pg, pg._todas, pg._falta, pg._total); },
   abrirliga: function () { if (ligando) window.open(ligando.l, '_blank', 'noopener'); }, cancelar: function () { if (ligando) ligando.fim = true; ligando = null; pintarConta(); }, puxar: function () { puxarConta().then(function (n) { Z.recado(n === null ? 'O Stremio não respondeu agora' : 'Conta atualizada'); }); pintarConta(); }, sair: function () { Z.escolher('Desconectar do Stremio em todos os seus aparelhos?', [[1, 'Desconectar'], [0, 'Manter']], null, function (s) { if (s) { sair(); Z.recado('Conta desconectada'); } }); },
   adicionar: function () { Z.perguntar('Link do addon', '', adicionar, 8000); }, configurar: function (d) { configurar(S.addons[+d.k]); }, abrircfg: function () { if (!cfgAlvo) return; if (Z.naTV && cfgAlvo.p.length > 900) return Z.recado('O link deste addon é grande demais para um QR Code. Configure pelo celular, em Addons', 6000); window.open(cfgAlvo.p, '_blank', 'noopener'); },
   colarcfg: function () {

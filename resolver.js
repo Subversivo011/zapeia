@@ -121,11 +121,11 @@ function prontos(hashes) {
 }
 /* pede à TorBox o mesmo arquivo convertido para HLS, que toca em qualquer navegador. Só no plano Pro dela.
    portugues: em arquivo com mais de um áudio, escolhe o em português */
-function transmitir(id, arquivo, portugues) {
+function transmitir(id, arquivo, portugues, original) {
   var chave = chaveGuardada(); if (!chave) return Promise.reject(erro('chave'));
   function criar(audio) { return pedir('GET', 'createstream', chave, { id: id, file_id: arquivo, type: 'torrent', chosen_audio_index: audio }).then(function (d) { d = d.data || {}; if (!/^https:\/\//i.test(d.hls_url || '')) throw erro('servidor'); return d; }); }
   return criar(0).then(function (d) {
-    var as = d.metadata && d.metadata.audios || [], i = -1; if (portugues) as.forEach(function (a, n) { if (i < 0 && (/^(pt|por|pob)\b/i.test(a.language || '') || /portugu/i.test((a.language_full || '') + ' ' + (a.title || '')))) i = n; });
+    var as = d.metadata && d.metadata.audios || [], i = -1; if (portugues || original) as.forEach(function (a, n) { var nosso = /^(pt|por|pob)\b/i.test(a.language || '') || /portugu/i.test((a.language_full || '') + ' ' + (a.title || '')); if (i < 0 && nosso === !original) i = n; });
     return i > 0 ? criar(i).catch(function () { return d; }) : d;
   }).then(function (d) { return d.hls_url; });
 }

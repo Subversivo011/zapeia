@@ -45,8 +45,8 @@ var CENAS = {
     r: [['0', 1000, 212, 158, 0, '#8b45ff'], ['1', 1100, 212, 54, 3, '#2f74ff'], ['1', 700, 212, 158], ['2', 1100, 212, 54, 3, '#ff4f8b'], ['2', 700, 212, 158], ['3', 1500, 212, 54, 3, '#1fb89a'], ['3', 500, 212, 158]] },
   cinema: { m: 'fone', h: function () {
       return '<div class="d-heroi" style="background-image:url(' + esc((filmes[0] || {}).f || '') + ')"></div><div class="d-posters">' + [1, 2, 3, 4, 5, 6].map(function (i) { return poster(filmes[i]); }).join('') + '</div>' + barraMenu(3) +
-        '<div class="d-ficha">' + poster(filmes[2]) + '<b>' + esc((filmes[2] || {}).n || '') + '</b><span class="d-bt">' + ic(PLAY, true) + 'Assistir</span><div class="d-ops"><strong>Toca aqui</strong><span>' + ic(PLAY, true) + '<i></i></span><span>' + ic(PLAY, true) + '<i></i></span><span>' + ic(PLAY, true) + '<i></i></span></div></div><div class="d-filme" style="background-image:url(' + esc((filmes[2] || {}).f || '') + ')"><u></u></div>'; },
-    r: [['0', 1100, 100, 372, 0, '#8b45ff'], ['0', 1000, 98, 244, 1], ['1', 900, 100, 372], ['1', 900, 98, 256, 1], ['2', 900, 130, 372], ['2', 900, 60, 262, 1], ['3', 3000, 100, 372, 0, '#e2a25a']] },
+        '<div class="d-ficha">' + poster(filmes[2]) + '<b>' + esc((filmes[2] || {}).n || '') + '</b><span class="d-bt">' + ic(PLAY, true) + 'Assistir</span><div class="d-ops"><strong>Como assistir?</strong><p><em>Dublado</em><em>Legendado</em></p><span>4K<i></i></span><span>1080p<i></i></span><span>720p<i></i></span><span>480p<i></i></span></div></div><div class="d-filme" style="background-image:url(' + esc((filmes[2] || {}).f || '') + ')"><u></u></div>'; },
+    r: [['0', 1100, 100, 372, 0, '#8b45ff'], ['0', 1000, 98, 244, 1], ['1', 900, 100, 372], ['1', 900, 98, 256, 1], ['2', 900, 130, 372], ['2', 900, 146, 302, 1], ['3', 3000, 100, 372, 0, '#e2a25a']] },
   lista: { m: 'fone', h: function () { return '<b class="d-h">Canais</b><div class="d-canais">' + azulejos(3) + '</div>' + barraMenu(1) + '<span class="d-voa">' + ic(ESTRELA, true) + '</span>'; },
     r: [['0', 1000, 100, 340, 0, '#8b45ff'], ['0', 1700, 146, 172, 2], ['1', 900, 146, 172, 0, '#b14dff'], ['2', 2200, 100, 300]] },
   iphone: { m: 'fone', h: function () {
@@ -73,7 +73,7 @@ function li(l) { return '<ol class="b-lista">' + l.map(function (x) { return '<l
 var PASSOS = {
   vivo: { c: 'vivo', t: toque ? 'Toque no canal e assista' : 'Clique no canal e assista', p: toque ? 'O Início mostra o que está passando agora. Em Canais ficam todos, separados por categoria.' : 'O Início mostra o que está passando agora. Em Brasil e Mundo ficam todos os canais, separados por categoria.' },
   zap: { c: 'zap', t: toque ? 'Troque de canal com o dedo' : 'Troque de canal com as setas', p: toque ? 'O botão roxo do meio é o Modo TV. Deslize para cima ou para baixo e o canal muda.' : 'O canal abre em tela cheia. As setas para cima e para baixo trocam de canal, e Enter mostra a lista.' },
-  cinema: { c: 'cinema', t: 'Escolha um filme ou uma série', p: 'Em On demand, abra um título, ' + (toque ? 'toque' : 'clique') + ' em Assistir e depois em uma das opções da lista.' },
+  cinema: { c: 'cinema', t: 'Escolha um filme ou uma série', p: 'Em On demand, abra um título, ' + (toque ? 'toque' : 'clique') + ' em Assistir, escolha Dublado ou Legendado e a qualidade.' },
   lista: { c: 'lista', t: toque ? 'Segure para guardar' : 'Guarde seus canais', p: toque ? 'Segure o dedo em um canal e ele vai para Minha lista. Para tirar, segure de novo.' : 'Clique com o botão direito em um canal e ele vai para Favoritos. Para tirar, clique de novo.' },
   tv: { c: 'tv', t: 'Leve para a TV', p: 'Escolha a marca da sua TV para ver o passo a passo.', x: function () { return '<div class="b-marcas">' + MARCAS.map(function (m, i) { return '<button data-b="marca" data-k="' + i + '">' + m[0] + '</button>'; }).join('') + '</div>'; } },
   instalar: {},
