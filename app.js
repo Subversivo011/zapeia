@@ -421,7 +421,7 @@ var ERROS_NUVEM = { rede: 'Sem conexão agora. O Fêstiflix tenta de novo quando
 function falaErro(e) { return e.tipo === 'outra' ? 'Essa chave é da conta ' + e.message + '. Entre no GitHub como ' + DONO + ' e crie outra.' : ERROS_NUVEM[e.tipo] || ERROS_NUVEM.github; }
 function carregarNuvem() { return biblioteca('nuvem.js').catch(function () { var e = new Error('rede'); e.tipo = 'rede'; throw e; }).then(function () { return window.Nuvem; }); }
 function pacote(n) {
-  return { v: 1, org: guardado.org || 0, t: n.t, tq: n.tq || 0, p: guardado.ponteF ? null : guardado.ponte || null, pq: guardado.pq || 0, nk: guardado.mdbF ? '' : guardado.mdb || '', nq: guardado.mdbF ? 0 : guardado.nq || 0, ad: proprios(), x: apagados, c: meus.filter(function (c) { return !c.fm; }).map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_') o[k] = c[k]; }); return o; }) };
+  return { v: 1, org: guardado.org || 0, t: n.t, tq: n.tq || 0, p: guardado.ponteF ? null : guardado.ponte || null, pq: guardado.pq || 0, nk: guardado.mdbF ? '' : guardado.mdb || '', nq: guardado.mdbF ? 0 : guardado.nq || 0, ad: proprios(), ap: colecao('api'), cy: colecao('cyt'), x: apagados, c: meus.filter(function (c) { return !c.fm; }).map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_') o[k] = c[k]; }); return o; }) };
 }
 /* addons colocados direto no Fêstiflix, sem passar pelo Stremio: um conjunto só para todos os perfis, que viaja junto com os canais */
 function proprios() {
@@ -432,6 +432,11 @@ function proprios() {
 function anotarAddon(u, m, tira) {
   var d = proprios(), t = Date.now(); if (tira) { t = Math.max(t, (d.l[u] && d.l[u].q || 0) + 1); delete d.l[u]; d.x[u] = t; } else { d.l[u] = { n: m && m.name || '', id: m && m.id || '', q: Math.max(t, (d.x[u] || 0) + 1) }; delete d.x[u]; }
   salvar(); agendarNuvem();
+}
+/* coleções pequenas que viajam com os canais: api = chaves de serviços, cyt = canais do YouTube escolhidos */
+function colecao(n) { return guardado[n] || (guardado[n] = { l: {}, x: {} }); }
+function anotarEm(n, k, v) {
+  var d = colecao(n), q = Date.now(); if (v) { d.l[k] = { n: v.n || '', id: v.id || '', q: Math.max(q, (d.x[k] || 0) + 1) }; delete d.x[k]; } else { d.x[k] = Math.max(q, (d.l[k] && d.l[k].q || 0) + 1); delete d.l[k]; } salvar(); agendarNuvem();
 }
 function agendarNuvem() { if (!guardado.nuvem) return; if (indo) { faltou = true; return; } clearTimeout(tNuvem); tNuvem = setTimeout(sincronizar, 2000); }
 /* traz o que mudou nos outros navegadores e manda o que mudou aqui */
@@ -448,7 +453,8 @@ function misturar(N, n, r) {
   if (!N.igual(aqui, j)) { var ja = {}; j.c.forEach(function (c) { ja[c.i] = 1; }); meus = j.c.concat(daFam.filter(function (c) { return !ja[c.i]; })); apagados = j.x; fotografar(); trocarMeus(); }
   if ((r.nq || 0) > (guardado.nq || 0)) { guardado.mdb = String(r.nk || ''); guardado.nq = r.nq; }
   var ja2 = N.juntarAddons(proprios(), r.ad); if (!N.mesmosAddons(ja2, guardado.ads)) { guardado.ads = ja2; salvar(); if (window.Cinema) window.Cinema.proprios(); }
-  n.em = Date.now(); if (N.igual(j, r) && N.mesmosAddons(ja2, r.ad) && (r.nq || 0) >= (guardado.nq || 0) && (r.tq || 0) >= (n.tq || 0) && (r.pq || 0) >= (guardado.pq || 0) && (r.org || !guardado.org)) return;
+  var iguaisC = [['api', 'ap'], ['cyt', 'cy']].map(function (x) { var j2 = N.juntarAddons(colecao(x[0]), r[x[1]]); if (!N.mesmosAddons(j2, guardado[x[0]])) { guardado[x[0]] = j2; salvar(); if (window.Cinema) window.Cinema.servicos(); } return N.mesmosAddons(j2, r[x[1]]); }).every(Boolean);
+  n.em = Date.now(); if (N.igual(j, r) && N.mesmosAddons(ja2, r.ad) && iguaisC && (r.nq || 0) >= (guardado.nq || 0) && (r.tq || 0) >= (n.tq || 0) && (r.pq || 0) >= (guardado.pq || 0) && (r.org || !guardado.org)) return;
   if (!n.t) { var e = new Error('chave'); e.tipo = 'chave'; throw e; }
   return N.gravar(n, pacote(n), r.sal).then(function () { n.em = Date.now(); });
 }
@@ -769,6 +775,7 @@ document.addEventListener('visibilitychange', function () { var n = guardado.nuv
 window.addEventListener('online', function () { if (guardado.nuvem) agendarNuvem(); });
 
 /* ---------- configurações: tudo o que se ajusta fica atrás da engrenagem ---------- */
+function ligados() { var d = colecao('api').l, n = [['tmdb', 'TMDB'], ['yt', 'YouTube'], ['omdb', 'OMDb']].filter(function (x) { return d[x[0]]; }).map(function (x) { return x[1]; }); if (guardado.mdb) n.push('MDBList'); return n.length ? 'Ligados: ' + n.join(', ') : 'Cole uma chave e o Fêstiflix reconhece de qual serviço é'; }
 function linhaConf(vai, ic, t, s, gato) { return '<button class="linhac" ' + vai + '><i' + (gato ? ' class="foto" data-gato="' + gato + '">' + miolo(gato) : '>' + risco(ic)) + '</i><span><b>' + t + '</b><small>' + esc(s) + '</small></span>' + risco('vai') + '</button>'; }
 function telaConfig() {
   var v = vistas.config || criarVista('config'), c = {}, n = guardado.nuvem, fa = guardado.familia, pa = perfilAtual(); try { c = JSON.parse(localStorage.getItem('zapeia-cinema') || '{}'); } catch (e) {} var ad = (c.addons || []).filter(function (a) { return !a.base; }).length;
@@ -776,7 +783,7 @@ function telaConfig() {
     '<h2>Aparência</h2><div class="aparencias" role="radiogroup" aria-label="Aparência">' + [['claro', 'Claro'], ['escuro', 'Escuro']].map(function (x) { return '<button data-aparencia="' + x[0] + '" role="radio" aria-checked="' + (temaAtual() === x[0]) + '"><i class="amostra a-' + x[0] + '" aria-hidden="true"><u></u><u></u><u></u><u></u><u></u></i><b>' + x[1] + '</b></button>'; }).join('') + '</div><p class="obsf">' + (pa ? 'Fica salvo no perfil ' + esc(pa.n) + '. Cada pessoa escolhe a sua.' : 'Fica salvo neste aparelho. Com perfis, cada pessoa escolhe a sua.') + '</p>' +
     '<h2>Canais ao vivo</h2><div class="grupoc">' + linhaConf('data-vai="importar"', 'baixar', 'Importar canais', 'Lista M3U, links ou addon do Stremio') + linhaConf('data-vai="importar/meus"', 'canais', 'Meus canais', meus.length ? conta(meus.length, 'canal importado', 'canais importados') + '. Mude nome, categoria ou apague' : 'Nenhum canal importado ainda') + linhaConf('data-vai="importar/nuvem"', 'aparelhos', 'Sincronizar canais e addons', n ? erroNuvem ? 'A última sincronização falhou' : 'Ligado. Sincronizado ' + hora(n.em) : 'Os mesmos no celular, na TV e no computador') + '</div>' +
     '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
-    '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio, addons e notas', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + '</div>' +
+    '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) + '</div>' +
     '<h2>Fêstiflix</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
   pintarGatos(v);
 }
@@ -2147,7 +2154,7 @@ function atualizar() {
 })();
 
 /* o que o On demand usa daqui */
-window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
+window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
