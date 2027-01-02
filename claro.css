@@ -376,6 +376,7 @@
 .dia .palco::after{background:linear-gradient(var(--k10),var(--k62) 62%,var(--k9))}
 .dia .cine .embr{color:var(--k116)}
 .dia .cine .dados{color:var(--k133)}
+.dia .cine .dados .nosv{color:var(--k1)}
 .dia .selinho{background:var(--k51);color:var(--k77)}
 .dia .fora .selinho{background:var(--k107);color:var(--k136)}
 .dia .hub .dicac{color:var(--k29)}

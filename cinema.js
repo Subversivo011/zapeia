@@ -441,7 +441,7 @@ function telaInicio(pg) {
       if (destes.length < 3) { if (tp === 'movie') linhaFe(cx, ''); generos(cx, tp); }
     });
     if (fs.some(function (x) { return !principal(x); })) cx.insertAdjacentHTML('beforeend', '<section class="editcat">' + htmlEditarCat(fs, false) + '</section>'), $('.editcat', cx)._fs = fs;
-    cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço. O Top 10 segue a ordem de procura que o addon informa.</p>');
+    cx.insertAdjacentHTML('beforeend', '<p class="credito">Capas e fichas do Cinemeta, o catálogo oficial do Stremio, e dos seus addons. Nomes e resumos em português da Wikidata e da Wikipédia. Os logos são de cada serviço. O Top 10 segue a ordem de procura que o addon informa. Os lançamentos do topo e onde assistir no Brasil são do JustWatch.</p>');
     destaque($('.destaque', pg), l);
   });
 }
@@ -580,21 +580,36 @@ function generos(cx, tp) {
   var k = catalogos(tp).filter(function (x) { var g = extra(x.c, 'genre'); return g && !g.isRequired && (g.options || []).length > 8; })[0]; if (!k) return;
   var s = estante(cx, 'Gêneros de ' + nomeTipo(tp, true), extra(k.c, 'genre').options.filter(function (g) { return GENEROS[g]; }).slice(0, 18).map(function (g, i) { return '<button class="genero" style="--cor:' + TONS[i % TONS.length] + '" data-cine="ir" data-k="' + esc('lista/' + k.k + '/' + g) + '">' + esc(pt(g)) + '</button>'; }).join('')); s.classList.add('generos');
 }
-function destaque(s, l) {
+/* lançamentos populares que estão nos streamings do Brasil: scripts/destaques.py refaz a lista todo dia. Lista velha demais não é mais de lançamentos, então não vale */
+var listaBR = null, diaBR = '';
+function lancamentosBR(tipo) {
+  function ler(u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
+  if (!listaBR || diaBR !== hoje()) { diaBR = hoje(); listaBR = ler('dados/destaques.json').catch(function () { return ler('acervo/destaques.json'); }).then(function (d) { if (!(Date.now() - Date.parse(d.q) < 40 * 864e5)) throw 0; return d; }).catch(function () { listaBR = null; return {}; }); }
+  return listaBR.then(function (d) {
+    var fora = S.semServ || {}, l = (d[tipo] || []).filter(function (x) { return x && /^tt\d+$/.test(x.id) && Array.isArray(x.sv); }).map(function (x) { var m = leve(x, tipo); m.sv = x.sv.filter(function (k) { return SERVICOS[k]; }); if (x.br && !nomeTm[m.id] && !iguais(x.br, m.n)) nomeTm[m.id] = String(x.br); return m; }).filter(function (m) { return m.f && m.l; });
+    /* quem ocultou um streaming não quer ver o que só está nele */
+    var seus = l.filter(function (m) { return m.sv.some(function (k) { return !fora[k]; }); }); return (seus.length < 4 ? l : seus).slice(0, 8);
+  });
+}
+/* na aba Séries, séries; nas outras, filmes. Sem a lista do Brasil, valem os populares dos addons */
+function destaque(s, l) { lancamentosBR(filtro === 'series' ? 'series' : 'movie').then(function (m) { if (m.length >= 4) pintarDestaque(s, m); else destaqueDosAddons(s, l); }); }
+function destaqueDosAddons(s, l) {
   var f = l.filter(function (k) { return k.c.type === 'movie' && k.a.m.id === 'com.linvo.cinemeta'; })[0] || l.filter(function (k) { return k.c.type === 'movie'; })[0], q = l.filter(function (k) { return k.c.type === 'series' && k.a.m.id === 'com.linvo.cinemeta'; })[0] || l.filter(function (k) { return k.c.type === 'series'; })[0];
   Promise.all([f ? pedirCatalogo(f, f.g).catch(function () { return []; }) : [], q ? pedirCatalogo(q, q.g).catch(function () { return []; }) : []]).then(function (r) {
     var m = [], i; r = r.map(function (x) { return x.filter(function (y) { return y.f && y.l; }); }); for (i = 0; i < 5; i++) { if (r[0][i]) m.push(r[0][i]); if (r[1][i]) m.push(r[1][i]); } m = m.slice(0, 6);
-    if (!m.length) { s.classList.add('nada'); return; }
+    if (!m.length) { s.classList.add('nada'); return; } pintarDestaque(s, m);
+  });
+}
+function pintarDestaque(s, m) {
     emPortugues(m).then(pinta); if (m.every(function (x) { return nomes[x.id] !== undefined; })) pinta(); else setTimeout(function () { if (!s._feito) pinta(); }, 900);
     function pinta() {
       if (s._feito) return; s._feito = true; var p = $('.palcos', s);
-      p.innerHTML = m.map(function (x, i) { var n = nomeBR(x); return '<article class="palco" data-id="' + esc(x.id) + '"><img class="fundo" src="' + esc(x.f) + '" alt=""' + (i ? ' loading="lazy"' : '') + ' decoding="async" referrerpolicy="no-referrer"><div class="dizer"><h2 class="escondido">' + esc(n) + '</h2><img class="logotipo" src="' + esc(x.l) + '" alt="' + esc(n) + '"' + (i ? ' loading="lazy"' : '') + ' decoding="async" referrerpolicy="no-referrer">' + (n !== x.n ? '<p class="embr">' + esc(n) + '</p>' : '') + '<p class="dados">' + dados(x) + '</p><p class="notas">' + htmlNotas(x.id, x.r) + '</p><p class="fe" data-fe="' + esc(x.id) + '">' + htmlFe(x.id) + '</p><button class="botao forte" data-cine="titulo" data-t="' + esc(x.t) + '" data-id="' + esc(x.id) + '">' + ico('toca') + 'Ver ' + nomeTipo(x.t) + '</button></div></article>'; }).join('');
+      p.innerHTML = m.map(function (x, i) { var n = nomeBR(x); return '<article class="palco" data-id="' + esc(x.id) + '"><img class="fundo" src="' + esc(x.f) + '" alt=""' + (i ? ' loading="lazy"' : '') + ' decoding="async" referrerpolicy="no-referrer"><div class="dizer"><h2 class="escondido">' + esc(n) + '</h2><img class="logotipo" src="' + esc(x.l) + '" alt="' + esc(n) + '"' + (i ? ' loading="lazy"' : '') + ' decoding="async" referrerpolicy="no-referrer">' + (n !== x.n ? '<p class="embr">' + esc(n) + '</p>' : '') + '<p class="dados">' + dados(x.sv ? { a: x.a, g: x.g.slice(0, 2) } : x) + (x.sv && x.sv.length ? '<span class="nosv">' + esc(x.sv.slice(0, 2).map(function (k) { return SERVICOS[k][0]; }).join(' e ')) + '</span>' : '') + '</p><p class="notas">' + htmlNotas(x.id, x.r) + '</p><p class="fe" data-fe="' + esc(x.id) + '">' + htmlFe(x.id) + '</p><button class="botao forte" data-cine="titulo" data-t="' + esc(x.t) + '" data-id="' + esc(x.id) + '">' + ico('toca') + 'Ver ' + nomeTipo(x.t) + '</button></div></article>'; }).join('');
       m.forEach(function (x) { pedirNotas(x.id, x.t, true); });
       if (m.length > 1) s.insertAdjacentHTML('beforeend', '<div class="pontos" aria-hidden="true">' + m.map(function (_, i) { return '<i' + (i ? '' : ' class="sim"') + '></i>'; }).join('') + '</div>');
       p.addEventListener('scroll', function () { var i = Math.round(p.scrollLeft / p.clientWidth); $$('.pontos i', s).forEach(function (b, j) { b.classList.toggle('sim', i === j); }); }, { passive: true });
       p.addEventListener('focusin', function (e) { var a = e.target.closest('.palco'); if (a) p.scrollLeft = a.offsetLeft; });
     }
-  });
 }
 function dados(m, dur) { return [m.a && esc(String(m.a).replace(/[–-]$/, '')), dur && esc(dur), (m.g || []).length && esc((m.g || []).slice(0, 3).map(pt).join(', '))].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(''); }
 

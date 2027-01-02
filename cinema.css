@@ -28,7 +28,7 @@
 .palco h2:not(.escondido){font-size:52px;font-weight:850;letter-spacing:-.03em;line-height:1.02;margin-bottom:12px}
 .cine .embr{font-size:17px;font-weight:600;color:#eee6fb;margin-bottom:5px}.cine .embr[hidden]{display:none}
 .cine .dados{display:flex;flex-wrap:wrap;align-items:center;color:#cbbfdf;font-size:16px}
-.cine .dados span{margin:0 16px 4px 0}.cine .dados>span:last-child{margin-right:0}
+.cine .dados span{margin:0 16px 4px 0}.cine .dados>span:last-child{margin-right:0}.cine .dados .nosv{color:#fff;font-weight:650}
 .palco .botao{margin-top:18px}
 
 /* streamings: o bloco tem as cores do serviço e o logo dele */
