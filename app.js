@@ -436,7 +436,7 @@ function anotarAddon(u, m, tira) {
 /* coleções pequenas que viajam com os canais: api = chaves de serviços, cyt = canais do YouTube escolhidos */
 function colecao(n) { return guardado[n] || (guardado[n] = { l: {}, x: {} }); }
 function anotarEm(n, k, v) {
-  var d = colecao(n), q = Date.now(); if (v) { d.l[k] = { n: v.n || '', id: v.id || '', q: Math.max(q, (d.x[k] || 0) + 1) }; delete d.x[k]; } else { d.x[k] = Math.max(q, (d.l[k] && d.l[k].q || 0) + 1); delete d.l[k]; } salvar(); agendarNuvem();
+  var d = colecao(n), q = Date.now(); if (v) { d.l[k] = { n: v.n || '', id: v.id || '', q: Math.max(q, (d.x[k] || 0) + 1) }; delete d.x[k]; } else { d.x[k] = Math.max(q, (d.l[k] && d.l[k].q || 0) + 1); delete d.l[k]; } salvar(); agendarNuvem(); if (n === 'api') familiaMudou();
 }
 function agendarNuvem() { if (!guardado.nuvem) return; if (indo) { faltou = true; return; } clearTimeout(tNuvem); tNuvem = setTimeout(sincronizar, 2000); }
 /* traz o que mudou nos outros navegadores e manda o que mudou aqui */
@@ -474,7 +474,7 @@ function entrarNuvem(cod, id) {
     .then(function () { recado(contaTudo() + ' neste navegador', 5000); }, function (e) { if (guardado.nuvem && guardado.nuvem.cod === cod) erroNuvem = e.tipo || 'github'; recado(falaErro(e), 6000); }).then(function () { salvar(); pintarNuvem(); });
 }
 /* ---------- família: um pacote só de leitura, trancado com a senha que a pessoa escolher ----------
-   Leva canais importados, addons, streamings ocultos e a chave das notas. Não leva a chave do GitHub, a conta do Stremio nem o que alguém assistiu: quem entra não consegue mudar nada de quem compartilhou.
+   Leva canais importados, addons, streamings ocultos, a chave das notas e, só se a pessoa ligar (tb), a chave da TorBox. Não leva a chave do GitHub, a conta do Stremio nem o que alguém assistiu: quem entra não consegue mudar nada de quem compartilhou.
    guardado.familia: dono = {dono, id, s: senha, m: como foi digitada, fora, sim, h, em} | quem entrou = {id, s, h, em} */
 var tFamilia = 0, indoFamilia = null, ERROS_FAM = { codigo: 'Essa senha não abriu. Confira com quem te mandou.', senha: 'A senha da família mudou. Peça a nova para continuar recebendo as novidades.', sumiu: 'Quem compartilhou parou de compartilhar. O que já veio continua aqui.' };
 function senhaLimpa(t) { return limpo(t).replace(/[^a-z0-9]/g, ''); }
@@ -496,9 +496,9 @@ function addonsDaCasa() {
 }
 function vaiJunto(f, a) { return f.fora[a.u] ? false : a.p ? !!f.sim[a.u] : true; }
 function pacoteFamilia(f) {
-  var S = cinemaGuardado();
-  return { v: 1, c: meus.filter(function (c) { return !c.fm; }).map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_' && k !== 'q' && k !== 'd') o[k] = c[k]; }); return o; }), p: guardado.ponteF ? null : guardado.ponte || null, nk: guardado.mdbF ? '' : guardado.mdb || '',
+  var S = cinemaGuardado(), tb = f.tb && colecao('api').l.torbox, d = { v: 1, c: meus.filter(function (c) { return !c.fm; }).map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k[0] !== '_' && k !== 'q' && k !== 'd') o[k] = c[k]; }); return o; }), p: guardado.ponteF ? null : guardado.ponte || null, nk: guardado.mdbF ? '' : guardado.mdb || '',
     ad: addonsDaCasa().filter(function (a) { return vaiJunto(f, a); }).map(function (a) { return { u: a.u, n: a.n }; }), sv: S.semServ || {}, vc: S.verCat || {} };
+  if (tb) d.tb = tb.id; return d;
 }
 /* qualquer mudança nos canais ou nos addons vai sozinha, alguns segundos depois */
 function familiaMudou() {
@@ -537,6 +537,7 @@ function receberFamilia(d) {
   var meusMesmo = meus.filter(function (c) { return !c.fm; }), tem = {}; meusMesmo.forEach(function (c) { tem[c.i] = 1; });
   meus = meusMesmo.concat((d.c || []).filter(function (c) { return c && c.i && c.n && Array.isArray(c.u) && Array.isArray(c.g) && !tem[c.i]; }).map(function (c) { c.fm = 1; return c; })); guardado.org = 1;
   if (!guardado.mdb || guardado.mdbF) { guardado.mdb = String(d.nk || ''); guardado.mdbF = 1; } if (!guardado.ponte || guardado.ponteF) { guardado.ponte = d.p || null; guardado.senhaPonte = d.p ? d.p.s : undefined; guardado.ponteF = 1; }
+  if ((guardado.tbFam || '') !== String(d.tb || '')) { if (d.tb) guardado.tbFam = String(d.tb); else delete guardado.tbFam; if (window.Cinema) window.Cinema.servicos(); }
   try { localStorage.setItem('zapeia-familia', JSON.stringify({ ad: d.ad || [], sv: d.sv || {}, vc: d.vc || {}, q: h })); } catch (e) {}
   salvar(); trocarMeus(); if (window.Cinema) window.Cinema.familia(); pintarFamilia();
 }
@@ -547,7 +548,7 @@ function buscarFamilia() {
   return indoFamilia;
 }
 function sairFamilia() {
-  delete guardado.familia; if (guardado.mdbF) { delete guardado.mdb; delete guardado.mdbF; } if (guardado.ponteF) { guardado.ponte = null; delete guardado.ponteF; delete guardado.senhaPonte; } meus = meus.filter(function (c) { return !c.fm; });
+  delete guardado.familia; delete guardado.tbFam; if (guardado.mdbF) { delete guardado.mdb; delete guardado.mdbF; } if (guardado.ponteF) { guardado.ponte = null; delete guardado.ponteF; delete guardado.senhaPonte; } meus = meus.filter(function (c) { return !c.fm; });
   try { localStorage.setItem('zapeia-familia', JSON.stringify({ ad: [], sv: {}, vc: {}, q: 'saiu' + Date.now() })); } catch (e) {} salvar(); trocarMeus(); if (window.Cinema) window.Cinema.familia(); pintarFamilia(); recado('Você saiu. O Fêstiflix voltou ao básico', 4000);
 }
 function folhaSenha(titulo, botao, cb) {
@@ -561,7 +562,8 @@ function pintarFamilia() {
   else if (!f.dono) cx.innerHTML = '<h2>Você está no Fêstiflix da família</h2><p>' + (indoFamilia ? 'Buscando novidades.' : f.erro ? esc(ERROS_FAM[f.erro] || ERROS_NUVEM[f.erro] || ERROS_NUVEM.github) : 'Atualizado ' + hora(f.em) + '. O que mudar lá chega aqui sozinho.') + '</p><div class="botoes"><button class="botao forte" data-imp="famagora">Buscar novidades</button>' + (f.erro === 'senha' ? '<button class="botao leve" data-imp="famentrar">Digitar a senha nova</button>' : '') + '<button class="botao leve" data-imp="famsair">Sair da família</button></div>';
   else {
     var l = addonsDaCasa(); cx.innerHTML = '<h2>Compartilhado com a família</h2><p>' + (indoFamilia ? 'Enviando agora.' : f.erro ? esc(ERROS_NUVEM[f.erro] || ERROS_NUVEM.github) : 'Enviado ' + hora(f.em) + '. Canais e addons novos vão sozinhos.') + '</p><p class="codigo senhaf">' + (v._ver ? esc(f.m) : f.m.replace(/./g, '•')) + '</p><div class="botoes"><button class="botao forte" data-imp="famconvite">Mandar convite</button><button class="botao leve" data-imp="famver">' + (v._ver ? 'Esconder' : 'Ver') + ' senha</button><button class="botao leve" data-imp="famsenha">Mudar senha</button><button class="botao leve" data-imp="famparar">Parar</button></div>' +
-      '<h2 class="sub">Addons que vão junto</h2>' + (l.length ? '<div class="grupoc">' + l.map(function (a, i) { var s = vaiJunto(f, a); return '<button class="linhac" role="switch" aria-checked="' + s + '" data-imp="famaddon" data-k="' + i + '"><span><b>' + esc(a.n) + '</b><small>' + (a.p ? 'Link pessoal: pode ter senha sua dentro' : 'Vai para a família') + '</small></span><u class="chavef"></u></button>'; }).join('') + '</div><p class="obsf">Addon novo entra sozinho quando você abre o On demand neste aparelho. Se o link dele for pessoal, fica de fora até você ligar aqui.</p>' : '<p>Nenhum addon seu por enquanto. Abra o On demand e conecte o Stremio.</p>');
+      '<h2 class="sub">Addons que vão junto</h2>' + (l.length ? '<div class="grupoc">' + l.map(function (a, i) { var s = vaiJunto(f, a); return '<button class="linhac" role="switch" aria-checked="' + s + '" data-imp="famaddon" data-k="' + i + '"><span><b>' + esc(a.n) + '</b><small>' + (a.p ? 'Link pessoal: pode ter senha sua dentro' : 'Vai para a família') + '</small></span><u class="chavef"></u></button>'; }).join('') + '</div><p class="obsf">Addon novo entra sozinho quando você abre o On demand neste aparelho. Se o link dele for pessoal, fica de fora até você ligar aqui.</p>' : '<p>Nenhum addon seu por enquanto. Abra o On demand e conecte o Stremio.</p>') +
+      (colecao('api').l.torbox ? '<h2 class="sub">TorBox</h2><div class="grupoc"><button class="linhac" role="switch" aria-checked="' + !!f.tb + '" data-imp="famtorbox"><span><b>Dividir a minha TorBox</b><small>A família toca pela sua conta, com a sua chave e a sua ponte</small></span><u class="chavef"></u></button></div><p class="obsf">As regras da TorBox só deixam dividir a conta com autorização deles, e a conta pode ser suspensa. Cada pessoa também pode colar a própria chave em Serviços.</p>' : '');
   }
   if (eu) { var b = $('[data-imp="' + eu + '"]' + (k !== undefined ? '[data-k="' + k + '"]' : ''), cx); if (b && corpo.classList.contains('teclado')) focar(b, true); }
 }
@@ -966,6 +968,7 @@ function acaoImportar(a, d, b) {
   if (a === 'famver') { v._ver = !v._ver; return pintarFamilia(); }
   if (a === 'famagora') return buscarFamilia().then(function () { recado(guardado.familia && guardado.familia.erro ? 'Não deu agora' : 'Tudo igual ao de quem compartilhou'); });
   if (a === 'famsenha') return folhaSenha('Nova senha da família', 'Mudar', function (x) { var f = guardado.familia; f.s = senhaLimpa(x); f.m = x.trim(); enviarFamilia(true).then(function () { recado(f.erro ? falaErro({ tipo: f.erro }) : 'Senha mudada. Quem já entrou precisa digitar a nova', 5000); }); });
+  if (a === 'famtorbox') { if (guardado.familia.tb) delete guardado.familia.tb; else guardado.familia.tb = 1; salvar(); familiaMudou(); return pintarFamilia(); }
   if (a === 'famaddon') { var fa = guardado.familia, ad = addonsDaCasa()[+k]; if (!ad) return; if (vaiJunto(fa, ad)) { fa.fora[ad.u] = 1; delete fa.sim[ad.u]; } else { delete fa.fora[ad.u]; if (ad.p) fa.sim[ad.u] = 1; } salvar(); familiaMudou(); return pintarFamilia(); }
   if (a === 'famparar') return escolher('Parar de compartilhar? Quem já entrou fica com o que tem, sem novidades.', [[1, 'Parar'], [0, 'Manter']], null, function (s) { if (!s) return; var f = guardado.familia, n = guardado.nuvem; carregarNuvem().then(function (N) { return N.apagar(n && n.t, f.id); }).then(function () { delete guardado.familia; salvar(); pintarFamilia(); recado('Parou de compartilhar'); }, function (e) { if (e.tipo === 'permissao') { delete guardado.familia; salvar(); return pintarFamilia(); } recado(falaErro(e), 5000); }); });
   if (a === 'famsair') return escolher('Sair da família neste aparelho?', [[1, 'Sair'], [0, 'Ficar']], null, function (s) { if (s) sairFamilia(); });

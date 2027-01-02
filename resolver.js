@@ -20,7 +20,8 @@ function magnetDe(t) {
 }
 
 /* ---------- a ponte e a chave, as mesmas que a pessoa já ligou no app ---------- */
-function chaveGuardada() { var z = raiz.Zapeia, x = z && z.colecao('api').l.torbox; return x ? x.id : ''; }
+/* a da própria pessoa vem antes; sem ela, vale a que quem compartilhou decidiu dividir com a família */
+function chaveGuardada() { var z = raiz.Zapeia, x = z && z.colecao('api').l.torbox; return x ? x.id : z && z.guardado.tbFam || ''; }
 var conferida = {};
 /* devolve o endereço da ponte, depois de confirmar que ela está no ar e já sabe falar com a TorBox */
 function ponte() {
@@ -68,15 +69,18 @@ function olhar(chave, id) {
 function direto(chave, id, arquivo) {
   return pedir('GET', 'requestdl', chave, { torrent_id: id, file_id: arquivo.id }).then(function (d) { if (!/^https?:\/\//i.test(d.data || '')) throw erro('servidor'); return d.data; });
 }
-/* com nome, só serve aquele arquivo. Sem nome, o maior vídeo, pulando as amostras */
-function escolher(arquivos, nome) {
-  if (nome) { nome = String(nome).split('/').pop().toLowerCase(); return arquivos.filter(function (a) { return a.nome.split('/').pop().toLowerCase() === nome; })[0]; }
-  return arquivos.filter(function (a) { return VIDEO.test(a.nome) && !/\bsample\b/i.test(a.nome); }).sort(function (a, b) { return b.tamanho - a.tamanho; })[0];
+/* pelo nome; depois pelo episódio, como S01E02 ou 1x02; sem nenhum dos dois, o maior vídeo. Nunca troca um episódio por outro: só aceita no escuro se o pacote tiver um vídeo só */
+function escolher(arquivos, nome, ep) {
+  var vs = arquivos.filter(function (a) { return VIDEO.test(a.nome) && !/\bsample\b/i.test(a.nome); }).sort(function (a, b) { return b.tamanho - a.tamanho; }), x;
+  if (nome) { nome = String(nome).split('/').pop().toLowerCase(); x = arquivos.filter(function (a) { return a.nome.split('/').pop().toLowerCase() === nome; })[0]; }
+  if (!x && ep) x = vs.filter(function (a) { var m = a.nome.match(/s(\d{1,2})[ ._-]*e(\d{1,3})(?!\d)/i) || a.nome.match(/(?:^|\D)(\d{1,2})x(\d{2,3})(?!\d)/i); return m && +m[1] === +ep[0] && +m[2] === +ep[1]; })[0];
+  return x || (nome || ep ? vs.length === 1 ? vs[0] : undefined : vs[0]);
 }
 
 /* origem: magnet ou hash. opcoes, todas com valor padrão:
      chave    token da pessoa (padrão: a que ela colou em Serviços)
      arquivo  nome do arquivo desejado, quando o pacote tem vários
+     episodio [temporada, episódio], para achar o arquivo quando o nome não vem
      avanco   function (progresso de 0 a 1, estado)
      parar    function que devolve true para desistir
      prazo    espera máxima em ms (10 minutos)     pausa  primeiro intervalo entre perguntas (2 s, cresce até 10 s)
@@ -101,9 +105,14 @@ function obter(origem, opcoes) {
   }
 
   return enviar(chave, magnet).then(function (n) { id = n; return perguntar(); }).then(function (arquivos) {
-    seguir(); var a = escolher(arquivos, o.arquivo); if (!a) throw erro('semarquivo');
+    seguir(); var a = escolher(arquivos, o.arquivo, o.episodio); if (!a) throw erro('semarquivo');
     return direto(chave, id, a).then(function (u) { return { url: u, nome: a.nome, tamanho: a.tamanho, id: id }; });
   });
+}
+/* quais hashes a TorBox já tem prontos: devolve { hash: true }. Só pergunta, não põe nada na conta */
+function prontos(hashes) {
+  var chave = chaveGuardada(), tem = {}, l = hashes.slice(0, 240), partes = []; if (!chave) return Promise.reject(erro('chave')); while (l.length) partes.push(l.splice(0, 80));
+  return Promise.all(partes.map(function (p) { return pedir('GET', 'checkcached', chave, { hash: p.join(','), format: 'object' }).then(function (d) { var x = d.data || {}; (Array.isArray(x) ? x.map(function (y) { return y.hash; }) : Object.keys(x)).forEach(function (h) { tem[String(h).toLowerCase()] = true; }); }); })).then(function () { return tem; });
 }
 /* só confere se a chave vale, sem mudar nada na conta */
 function testar(chave) { return pedir('GET', 'mylist', chave, { limit: 1 }).then(function () { return true; }); }
@@ -115,5 +124,5 @@ var AVISOS = {
 };
 function aviso(e) { var t = e && e.tipo; return t in AVISOS ? AVISOS[t] : 'Não deu certo'; }
 
-raiz.Resolver = { obter: obter, testar: testar, magnetDe: magnetDe, aviso: aviso };
+raiz.Resolver = { obter: obter, prontos: prontos, testar: testar, magnetDe: magnetDe, aviso: aviso };
 })(typeof window === 'undefined' ? global : window);
