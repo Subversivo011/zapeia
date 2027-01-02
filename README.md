@@ -37,7 +37,7 @@ Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o 
 
 `tv/zapeia.wgt` é o app para TVs Samsung de 2018 em diante, ainda sem assinatura. O [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) assina e instala pela rede Wi-Fi. O pacote leva só um carregador, que busca `tv/app.html` no site a cada entrada: mudar o site já muda a TV, sem instalar de novo. Só precisa reinstalar se mudar o nome, o ícone ou as permissões em `tv/fonte`. Login, chaves e textos são escritos no celular por QR Code (`tv.js` e `par.js`). O código está em `tv/fonte`.
 
-Na TV o app é mais leve: telas fora de vista não são desenhadas, fileiras e listas entram aos poucos, e os testes em segundo plano esperam o controle parar. A busca do menu reúne canais, idiomas, filmes e séries.
+Na TV o app é mais leve: telas fora de vista não são desenhadas, fileiras e listas entram aos poucos, e os testes em segundo plano esperam o controle parar. Na TV e no computador, a busca do menu reúne canais, idiomas, filmes e séries.
 
 ## Instalar na TV LG
 

@@ -154,7 +154,7 @@ function pedirFicha(t, id) {
 }
 
 /* ---------- nomes e sinopses em português: Wikidata e Wikipédia ---------- */
-var naBusca = null;   /* na TV, a busca do menu também mostra filmes e séries: as capas de lá recebem nome, notas e selos como as daqui */
+var naBusca = null;   /* na TV e no computador, a busca do menu também mostra filmes e séries: as capas de lá recebem nome, notas e selos como as daqui */
 function capas(s) { var l = $$(s, vista); return naBusca && document.contains(naBusca) && (!vista || !vista.contains(naBusca)) && vista ? l.concat($$(s, naBusca)) : l; }
 var nomes = {}, pedirNomes = [], tNomes; try { nomes = JSON.parse(localStorage.getItem('zapeia-titulos2') || '{}'); } catch (e) {}
 function semParenteses(s) { return String(s || '').replace(/\s*\([^)]*\)\s*$/, ''); }
@@ -723,14 +723,14 @@ function telaBiblioteca(pg) {
 }
 function comBusca() { var l = []; ativos().forEach(function (a) { a.m.catalogs.forEach(function (c) { var s = extra(c, 'search'); if (!s || P.ehDeTV(c) || extras(c).some(function (e) { return e.isRequired && e.name !== 'search'; })) return; l.push({ a: a, c: c }); }); }); return l; }
 function livresCom(lv, q) { var qs = semAcento(q); return lv.filter(function (x) { return semAcento(x.n).indexOf(qs) >= 0 || (qs.length > 4 && semAcento(x.d).indexOf(qs) >= 0); }).sort(function (a, b) { return !a.y - !b.y; }); }
-/* a busca do menu da TV: uma fileira de filmes, uma de séries e a dos grátis, dentro de cx. veio(n) a cada resposta, fim(n) quando todos os addons responderam.
+/* a busca do menu, na TV e no computador: uma fileira de filmes, uma de séries e a dos grátis, dentro de cx. veio(n) a cada resposta, fim(n) quando todos os addons responderam.
    Devolve a função que cancela, para a próxima letra não misturar com a anterior */
 function buscarEm(q, cx, veio, fim) {
   var vale = true, achou = 0, filas = {}; if (!vista) { vista = Z.criarVista('cinema'); vista.classList.add('cine'); vista.addEventListener('error', capaQuebrada, true); }
   if (naBusca !== cx) { naBusca = cx; cx.addEventListener('error', capaQuebrada, true); } cx.innerHTML = ''; ['movie', 'series'].forEach(fila);
   function fila(tp) {
     var s = estante(cx, maiuscula(nomeTipo(tp, true)), ''), d; s._o = tp === 'movie' ? 0 : tp === 'series' ? 1 : 2; d = $$('.estante', cx).filter(function (x) { return x._o > s._o; })[0]; if (d) cx.insertBefore(s, d);
-    return (filas[tp] = { s: s, f: $('.fileira', s), l: [], tem: {} });
+    Z.comSetas($('.fileira', s)); return (filas[tp] = { s: s, f: $('.fileira', s), l: [], tem: {} });
   }
   function chegou(tp, ms) {
     var x = filas[tp] || fila(tp), novos = ms.filter(function (m) { return x.tem[m.id] ? false : (x.tem[m.id] = 1); }).slice(0, 40 - x.l.length); if (!novos.length) return;
@@ -744,7 +744,7 @@ function buscarEm(q, cx, veio, fim) {
     l.forEach(function (k) { pend[k.c.type] = (pend[k.c.type] || 0) + 1; });
     l.forEach(function (k) { pedirCatalogo(k, '', 0, q).catch(function () { return []; }).then(function (ms) { if (!vale) return; if (ms.length) chegou(k.c.type, ms); menos(k.c.type); }); });
     livres().then(function (lv) {
-      if (!vale) return; var ach = livresCom(lv, q).slice(0, 24), s; if (ach.length) { s = estante(cx, 'Grátis e legais', '', 'livres'); s._o = 9; var f = $('.fileira', s); f.removeAttribute('aria-busy'); Z.aosPoucos(f, ach, htmlLivre); achou += ach.length; veio(achou); } menos('');
+      if (!vale) return; var ach = livresCom(lv, q).slice(0, 24), s; if (ach.length) { s = estante(cx, 'Grátis e legais', '', 'livres'); s._o = 9; var f = $('.fileira', s); f.removeAttribute('aria-busy'); Z.comSetas(f); Z.aosPoucos(f, ach, htmlLivre); achou += ach.length; veio(achou); } menos('');
     });
   });
   return function () { vale = false; };
