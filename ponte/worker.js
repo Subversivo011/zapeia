@@ -2,7 +2,8 @@
    É pessoal: só atende quem sabe a SENHA. Só passa vídeo, áudio e listas M3U8, nunca páginas.
    Endereço: /<senha>/<link em base64url>/<nome do arquivo>
    Também leva à API da TorBox os pedidos do resolver.js: /<senha>/torbox/<rota>
-   E traduz sinopses para o português do Brasil: POST /<senha>/traduzir com {"t": [textos]} */
+   Traduz sinopses para o português do Brasil: POST /<senha>/traduzir com {"t": [textos]}
+   E guarda quem aceitou cada convite da família: veja familia() */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Authorization', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range' };
 const dizer = (s, t) => new Response(t, { status: s, headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 const para64 = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -64,17 +65,45 @@ async function traduzir(req, env) {
   return new Response(JSON.stringify({ t: r }), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
+/* ---------- família: o nome e o gatinho de quem aceitou cada convite. Não guarda mais nada, nem o que a pessoa assiste ----------
+   O dono manda POST /<senha>/familia com {"ids": [convites]} e recebe {"g": {convite: [pessoas]}}; com {"tira": convite}, apaga o convite e quem estava nele.
+   Quem aceitou manda POST /aceite/<convite> com {p: aparelho, n: nome, a: gatinho}, ou {p, sai: 1}. Essa porta não pede a senha da ponte: o convite tem 32 letras sorteadas, viaja trancado com a senha da pessoa e só vale se o dono registrou */
+const CONVITE = /^[0-9a-f]{32}$/;
+const json = (d) => new Response(JSON.stringify(d), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+async function ler(req, max) { const t = await req.text(); if (t.length > max) return null; try { return JSON.parse(t) || null; } catch { return null; } }
+async function familia(req, env) {
+  if (req.method !== 'POST') return dizer(405, 'Método errado'); if (!env.DB) return dizer(501, 'Sem banco');
+  const c = await ler(req, 4000), bd = env.DB;
+  if (c && typeof c.tira === 'string' && CONVITE.test(c.tira)) { await bd.batch([bd.prepare('DELETE FROM pessoas WHERE convite = ?').bind(c.tira), bd.prepare('DELETE FROM convites WHERE id = ?').bind(c.tira)]); return json({ ok: 1 }); }
+  if (!c || !Array.isArray(c.ids) || c.ids.length > 40 || !c.ids.every((i) => typeof i === 'string' && CONVITE.test(i))) return dizer(400, 'Pedido ruim');
+  const g = {}; c.ids.forEach((i) => { g[i] = []; }); if (!c.ids.length) return json({ g });
+  await bd.batch(c.ids.map((i) => bd.prepare('INSERT OR IGNORE INTO convites (id, q) VALUES (?, ?)').bind(i, Date.now())));
+  const { results } = await bd.prepare('SELECT convite, pessoa, n, a, d FROM pessoas WHERE convite IN (' + c.ids.map(() => '?').join(',') + ') ORDER BY d').bind(...c.ids).all();
+  for (const x of results) g[x.convite].push({ p: x.pessoa, n: x.n, a: x.a, d: x.d }); return json({ g });
+}
+async function aceite(req, env, id) {
+  if (req.method !== 'POST') return dizer(405, 'Método errado'); if (!env.DB) return dizer(501, 'Sem banco'); const bd = env.DB;
+  if (!CONVITE.test(id || '') || !await bd.prepare('SELECT id FROM convites WHERE id = ?').bind(id).first()) return dizer(404, 'Convite não existe');
+  const c = await ler(req, 500); if (!c || typeof c.p !== 'string' || !/^[\w-]{6,40}$/.test(c.p)) return dizer(400, 'Pedido ruim');
+  if (c.sai) { await bd.prepare('DELETE FROM pessoas WHERE convite = ? AND pessoa = ?').bind(id, c.p).run(); return json({ ok: 1 }); }
+  const n = String(c.n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18), a = /^\d{1,2}(\.\d{1,2}){6}$/.test(c.a) ? c.a : '', t = Date.now(); if (!n) return dizer(400, 'Falta o nome');
+  const { q } = await bd.prepare('SELECT COUNT(*) AS q FROM pessoas WHERE convite = ? AND pessoa <> ?').bind(id, c.p).first(); if (q >= 30) return dizer(409, 'Convite cheio');
+  await bd.prepare('INSERT INTO pessoas (convite, pessoa, n, a, d, q) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (convite, pessoa) DO UPDATE SET n = excluded.n, a = excluded.a, q = excluded.q').bind(id, c.p, n, a, t, t).run(); return json({ ok: 1 });
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const aqui = new URL(req.url), [, senha, link, rota] = aqui.pathname.split('/');
-    if (req.method !== 'GET' && req.method !== 'HEAD' && link !== 'torbox' && link !== 'traduzir') return dizer(405, 'Só leitura');
+    if (senha === 'aceite') return aceite(req, env, link);
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !/^(torbox|traduzir|familia)$/.test(link)) return dizer(405, 'Só leitura');
     if (!senha) return dizer(200, 'Ponte do Zapeia no ar');
     if (!env.SENHA) return dizer(500, 'Falta a SENHA nas configurações da ponte');
     if (!await igual(decodeURIComponent(senha), env.SENHA)) return dizer(403, 'Senha errada');
-    if (link === 'ok') return dizer(200, 'zapeia-ponte 4');
+    if (link === 'ok') return dizer(200, 'zapeia-ponte 5');
     if (link === 'torbox') return torbox(req, aqui, rota);
     if (link === 'traduzir') return traduzir(req, env);
+    if (link === 'familia') return familia(req, env);
     let alvo; try { alvo = de64(link || ''); new URL(alvo); } catch { return dizer(400, 'Link ruim'); }
 
     let r, final; try { [r, final] = await buscar(alvo, req); } catch { return dizer(502, 'O servidor do canal não respondeu'); }
