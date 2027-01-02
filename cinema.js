@@ -723,7 +723,7 @@ function pintarDestaque(s, m) {
       if (m.length > 1) passarSozinho(s, p, m.length);
     }
 }
-/* os destaques passam sozinhos a cada 7 segundos e também pelas setas. Param enquanto a pessoa mexe neles, com o mouse em cima, com a tela rolada para baixo, com um filme aberto ou se o aparelho pede menos movimento */
+/* os destaques passam sozinhos a cada 7 segundos e também pelas setas. Esperam enquanto a pessoa mexe neles ou mexe o mouse em cima, e um pouco mais com o mouse no botão Ver. O mouse parado não segura: o destaque ocupa quase a tela toda. Param com a tela rolada para baixo, com um filme aberto ou se o aparelho pede menos movimento */
 var tDest = 0;
 function passarSozinho(s, p, n) {
   var mexeu = Date.now(), calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, emCima = false; function toca() { mexeu = Date.now(); } function onde() { return Math.round(p.scrollLeft / Math.max(1, p.clientWidth)); }
@@ -732,10 +732,10 @@ function passarSozinho(s, p, n) {
     if (Math.abs(v - i) === 1 && !calmo) return Z.rolar(p, 'left', v * p.clientWidth); p.classList.add('trocando'); setTimeout(function () { p.style.scrollBehavior = 'auto'; p.scrollLeft = v * p.clientWidth; p.style.scrollBehavior = ''; p.classList.remove('trocando'); }, calmo ? 0 : 220);
   };
   s.insertAdjacentHTML('beforeend', [[-1, 'volta', 'Destaque anterior'], [1, 'vai', 'Próximo destaque']].map(function (x) { return '<button class="setad ' + (x[0] < 0 ? 'antes' : 'depois') + '" data-cine="passad" data-k="' + x[0] + '" tabindex="-1" aria-label="' + x[2] + '">' + ico(x[1]) + '</button>'; }).join(''));
-  ['touchstart', 'touchend', 'wheel', 'pointerdown'].forEach(function (e) { s.addEventListener(e, toca, { passive: true }); }); s.addEventListener('mouseenter', function () { emCima = true; }); s.addEventListener('mouseleave', function () { emCima = false; toca(); });
+  ['touchstart', 'touchend', 'wheel', 'pointerdown'].forEach(function (e) { s.addEventListener(e, toca, { passive: true }); }); s.addEventListener('mousemove', function (e) { if (!e.movementX && !e.movementY) return; toca(); emCima = !!e.target.closest('.palco .botao'); }); s.addEventListener('mouseleave', function () { emCima = false; });
   clearInterval(tDest); if (calmo) return; tDest = setInterval(function () {
     if (!document.contains(s)) return clearInterval(tDest); if (document.hidden || F.aberto || aqui !== 'inicio' || !vista.classList.contains('viva')) return toca();
-    if ((emCima && !('ontouchstart' in window)) || Date.now() - mexeu < 7000 || (Z.naTV && Date.now() - teclou < 9000) || vista.scrollTop > s.offsetHeight * .55 || document.getElementById('boas') || !(document.getElementById('escolha') || { hidden: true }).hidden) return; s._passa(1);
+    if (Date.now() - mexeu < (emCima ? 15000 : 7000) || (Z.naTV && Date.now() - teclou < 9000) || vista.scrollTop > s.offsetHeight * .55 || document.getElementById('boas') || !(document.getElementById('escolha') || { hidden: true }).hidden) return; s._passa(1);
   }, 1000);
 }
 function dados(m, dur) { return [m.a && esc(String(m.a).replace(/[–-]$/, '')), dur && esc(dur), (m.g || []).length && esc((m.g || []).slice(0, 3).map(pt).join(', '))].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(''); }
