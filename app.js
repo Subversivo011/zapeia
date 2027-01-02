@@ -672,7 +672,7 @@ document.addEventListener('visibilitychange', function () { var f = guardado.fam
 var GATO = [['fur', 15], ['pat', 9], ['eye', 8], ['acc', 21], ['clo', 15], ['bg', 22], ['exp', 12]];
 /* todo gatinho começa do zero: pelo liso, sem roupa nem acessório */
 var GATO0 = '0.0.0.0.7.0.0';
-/* fazendoP é o perfil aberto para criar ou editar: { id, n, a } */
+/* fazendoP é o perfil aberto para criar ou editar: { id, n, a }. Com convite: 1, a tela ainda está pedindo o código de convite; com conv: 1, ele já foi aceito */
 /* aparência clara ou escura: fica no perfil da pessoa; sem perfil, no aparelho. A chave zapeia-tema é só um espelho, para o index.html já abrir na cor certa */
 var NOME = '<svg class="nomef" role="img" aria-label="Fêstiflix"><use href="#nomefe" xlink:href="#nomefe"/></svg>';
 /* telas que começam com imagem escura até o alto; nelas o relógio do iPhone já aparece bem */
@@ -1052,7 +1052,7 @@ function tocarAbertura(vai, fim, inicio) {
 function chegar(d, nome) { if (trazerResto()) { faltaAbrir = false; return; } function vai() { ir(d || 'inicio'); } function oi() { if (nome) recado('Oi, ' + nome); } if (!tocarAbertura(vai, oi)) { vai(); oi(); } }
 function telaPerfis() {
   if (faltaAbrir) prepararAbertura().catch(function () {});
-  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: GATO0 })), exige = exigePerfil(); v.classList.toggle('editap', editandoP && !f);
+  var v = vistas.perfis || criarVista('perfis'), p = perfis(), f = fazendoP || (p.l.length ? null : (fazendoP = { id: '', n: '', a: GATO0 })), exige = exigePerfil(); v.classList.toggle('editap', editandoP && !f); if (f && f.convite) return telaConvite(v);
   if (!f) { v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Quem está assistindo?</h1><div class="bolas">' + p.l.map(function (x) { return '<button data-perfil="' + x.id + '">' + bolaP(x) + '<b>' + esc(x.n) + '</b></button>'; }).join('') + (p.l.length < 8 ? '<button data-perfil="novo"><i class="bolap mais">+</i><b>Novo perfil</b></button>' : '') + '</div><button class="ligacao" data-perfil="editar">' + (editandoP ? 'Pronto' : 'Editar perfis') + '</button></div>'; return pintarGatos(v); }
   v.innerHTML = '<div class="entrada fazg"><h1>' + (f.id ? 'Editar perfil' : p.l.length ? 'Novo perfil' : 'Crie o seu perfil') + '</h1>' + (p.l.length ? '' : '<p>' + (exige ? 'Escreva o seu nome e monte o seu gatinho. ' : '') + 'Seus favoritos, sua biblioteca e o que você estava vendo ficam só no seu perfil.</p>') +
     '<form><input id="nomep" type="text" maxlength="18" placeholder="Seu nome" autocomplete="off" aria-label="Nome do perfil" value="' + esc(f.n) + '"><div class="palcog"><i class="bolap grande" data-gato="' + f.a + '">' + miolo(f.a) + '</i><button type="button" class="sorte" data-perfil="sorte" aria-label="Sortear um gatinho">' + risco('dado') + '</button></div><div class="abag" role="tablist"></div><div class="opsg"></div>' +
@@ -1061,7 +1061,7 @@ function telaPerfis() {
   var n = $('#nomep', v); n.oninput = function () { f.n = n.value; $('.errop', v).textContent = ''; }; pintarOpcoes();
   $('form', v).onsubmit = function (e) {
     e.preventDefault(); var nome = n.value.trim().slice(0, 18), q = perfis(), x; if (!nome) { $('.errop', v).textContent = 'Falta o nome'; if (!naTV) n.focus(); return; }
-    if (exige && !f.montou) { $('.errop', v).textContent = 'Falta o gatinho. Escolha a cor ou toque no dado.'; n.blur(); if (corpo.classList.contains('teclado')) focar($('.sorte', v)); return; } n.blur(); fazendoP = null;
+    if ((exige || f.conv) && !f.montou) { $('.errop', v).textContent = 'Falta o gatinho. Escolha a cor ou toque no dado.'; n.blur(); if (corpo.classList.contains('teclado')) focar($('.sorte', v)); return; } n.blur(); fazendoP = null;
     if (!f.id) return criarPerfil(nome, f.a, destinoP); x = q.l.filter(function (y) { return y.id === f.id; })[0]; if (x) { x.n = nome; x.a = f.a; x.z = x.q = Date.now(); gravarPerfis(q); mexeuPerfil(1500, true); } editandoP = false; telaPerfis(); if (corpo.classList.contains('teclado')) focar($('.bolas button', v));
   };
   if (!f.id && !naTV && !('ontouchstart' in window)) n.focus();
@@ -1070,7 +1070,7 @@ function telaPerfis() {
 var ABASG = ['Pelo', 'Rosto', 'Roupas', 'Acessórios', 'Fundo'];
 function pintarOpcoes() {
   var v = vistas.perfis, f = fazendoP, G = window.Gatinho, cx = $('.opsg', v), o, h = '', foco = document.activeElement, era = foco && v.contains(foco) && foco.dataset.perfil;
-  if (!G) { cx.innerHTML = '<div class="vazio espera">Chamando os gatinhos</div>'; carregarGato().then(function () { if (fazendoP && viva === v) { pintarGatos(v); pintarOpcoes(); } }, function () { cx.innerHTML = '<div class="vazio"><strong>Os gatinhos não vieram.</strong>Dá para criar o perfil e escolher depois.</div>'; }); return; }
+  if (!G) { cx.innerHTML = '<div class="vazio espera">Chamando os gatinhos</div>'; carregarGato().then(function () { if (fazendoP && !fazendoP.convite && viva === v) { pintarGatos(v); pintarOpcoes(); } }, function () { cx.innerHTML = '<div class="vazio"><strong>Os gatinhos não vieram.</strong>Dá para criar o perfil e escolher depois.</div>'; }); return; }
   o = opcoesG(f.a);
   function com(k, i) { var q = opcoesG(f.a); q[k] = i; return q; }
   function bt(k, i, dentro, nome, classe, escrito) { return '<button type="button" class="' + classe + '" data-perfil="g:' + k + ':' + i + '" aria-pressed="' + (o[k] === i) + '" aria-label="' + esc(nome) + '">' + dentro + (escrito ? '<b>' + esc(escrito) + '</b>' : '') + '</button>'; }
@@ -1086,7 +1086,7 @@ function pintarOpcoes() {
 }
 function maiusc(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
 function vestirGato(a) { var v = vistas.perfis, b = $('.palcog .bolap', v); fazendoP.a = a; if (!fazendoP.montou) { fazendoP.montou = true; $('.errop', v).textContent = ''; } b.dataset.gato = a; b.innerHTML = miolo(a); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); pintarOpcoes(); }
-function abrirFeitio(f) { fazendoP = f; abaG = 0; telaPerfis(); var v = vistas.perfis; v.scrollTop = 0; if (corpo.classList.contains('teclado')) focar($(f ? '#nomep' : '.bolas button', v)); }
+function abrirFeitio(f) { if (fazendoP) fazendoP.saiu = 1; fazendoP = f; abaG = 0; telaPerfis(); var v = vistas.perfis; v.scrollTop = 0; if (corpo.classList.contains('teclado')) focar($(!f ? '.bolas button' : f.convite ? '#convitep' : '#nomep', v)); }
 function tocarPerfil(k) {
   var p = perfis(), v = vistas.perfis, x, q = k.split(':');
   if (k === 'pular') { if (fazendoP && p.l.length) return abrirFeitio(null); if (exigePerfil()) return; fazendoP = null; guardado.pediuP = 1; salvar(); return chegar(destinoP); }
@@ -1095,11 +1095,34 @@ function tocarPerfil(k) {
   if (k === 'sorte') return vestirGato(GATO.map(function (g) { var r = Math.floor(Math.random() * (g[0] === 'bg' ? 12 : g[1])); return g[0] === 'bg' && r > 7 ? r + 10 : r; }).join('.'));
   if (k === 'jatenho') return jaTenho();
   if (k === 'editar') { editandoP = !editandoP; telaPerfis(); return corpo.classList.contains('teclado') && focar($('.bolas button', v)); }
-  if (k === 'novo') return abrirFeitio({ id: '', n: '', a: GATO0 }); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
+  if (k === 'novo') return abrirFeitio({ convite: 1 }); if (k === 'docelular') return window.TV && window.TV.trazer(); x = p.l.filter(function (y) { return y.id === (k === 'apagar' ? fazendoP.id : k); })[0]; if (!x) return;
   if (k !== 'apagar') return editandoP ? abrirFeitio({ id: x.id, n: x.n, a: x.a }) : abrirPerfil(k, destinoP);
   escolher('Apagar ' + x.n + '? Os favoritos e a biblioteca dele somem deste aparelho.', [[1, 'Apagar'], [0, 'Manter']], null, function (s) {
     if (!s) return; p.l = p.l.filter(function (y) { return y !== x; }); editandoP = false; fazendoP = null; localStorage.removeItem('zapeia-p-' + x.id); if (p.at !== x.id) { gravarPerfis(p); return abrirFeitio(null); }
     p.at = ''; gravarPerfis(p); if (p.l.length) return abrirPerfil(p.l[0].id); guardado.tema = temaAtual(); guardado.fav = []; guardado.rec = []; travado = true; if (window.Cinema) window.Cinema.travar(); clearTimeout(salvarDepois); localStorage.setItem('zapeia', JSON.stringify(guardado)); localStorage.setItem('zapeia-cinema', cinemaNovo()); location.hash = 'inicio'; recarregar(); });
+}
+/* "Novo perfil" só abre para quem foi convidado. É só aqui que o convite é conferido: o código de convite de cada pessoa, que o dono gera, entra nesta função.
+   Devolve {ok: 1} para montar o gatinho, {veio: 1} se o perfil já chegou pronto ou {erro: texto}. Hoje valem a senha do convite da família e, para quem já usa em outro aparelho, o código pessoal */
+function conferirConvite(t) {
+  var f = guardado.familia, s = senhaLimpa(t), nao = { erro: 'Esse código não abriu. Confira com quem te convidou.' }; if (!s) return Promise.resolve({ erro: 'Digite o código de convite.' }); if (f && f.s === s) return Promise.resolve({ ok: 1 });
+  return carregarNuvem().then(function (N) {
+    var cod = N.lerCodigo(t); if (cod && guardado.nuvem && guardado.nuvem.cod === cod) return { ok: 1 };
+    if (cod) return puxarTudo(cod).then(function (veio) { return veio ? { veio: 1 } : navigator.onLine === false ? { erro: ERROS_NUVEM.rede } : nao; });
+    if (s.length < 13 || (f && f.dono)) return nao; return entrarFamilia(t).then(function (e) { return !e ? { ok: 1 } : e === ERROS_FAM.codigo ? nao : { erro: e }; });
+  }).catch(function (e) { return { erro: falaErro(e) }; });
+}
+function telaConvite(v) {
+  var eu = fazendoP;
+  v.innerHTML = '<div class="entrada"><img class="simbolo" src="icones/marca.svg" alt="" width="76" height="83"><h1>Código de convite</h1><p>Digite o código que você recebeu. Se você já usa o Fêstiflix em outro aparelho, digite o seu código pessoal e o perfil vem pronto.</p><form class="campop"><input id="convitep" type="text" maxlength="80" placeholder="Código de convite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Código de convite"><button class="botao forte" type="submit">Continuar</button></form><p class="errop" role="alert"></p>' + (naTV ? '<button class="ligacao" data-perfil="docelular">Já uso no celular</button>' : '') + '<button class="ligacao" data-perfil="pular">Voltar</button></div>';
+  var c = $('#convitep', v), b = $('[type=submit]', v), er = $('.errop', v); c.oninput = function () { er.textContent = ''; };
+  $('form', v).onsubmit = function (e) {
+    e.preventDefault(); if (b.disabled) return; b.disabled = true; b.textContent = 'Conferindo'; er.textContent = ''; c.blur();
+    conferirConvite(c.value).then(function (r) {
+      if (eu.saiu || viva !== v || r.veio) return; if (r.ok) return abrirFeitio({ id: '', n: '', a: GATO0, conv: 1 });
+      b.disabled = false; b.textContent = 'Continuar'; er.textContent = r.erro; if (corpo.classList.contains('teclado')) focar(c); else if (!('ontouchstart' in window)) c.focus();
+    });
+  };
+  if (!naTV && !('ontouchstart' in window)) c.focus();
 }
 /* porta de entrada de quem recebeu o link */
 function telaFamilia() {
