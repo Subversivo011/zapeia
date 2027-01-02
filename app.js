@@ -1138,7 +1138,7 @@ function rota() {
     var id = h.slice(4);
     if (!vistas.inicio) mostrar('inicio');
     if (atual && atual.i === id) return modo('cheio');
-    var achou = function () { var c = porId[id]; if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(vivos(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil)).canais }); else { recado('Esse canal saiu da lista.'); ir('inicio'); } };
+    var achou = function () { var c = porId[id]; if (c && !cel && !foraDaqui(c)) { antesDoPlayer = 'inicio'; return abrirNaTV(c, true); } if (c) sintonizar(c, contexto || { titulo: c.o ? nomeIdioma(c.o[0]) : 'Brasil', canais: separar(vivos(c.o ? mundo.filter(function (x) { return x.o[0] === c.o[0]; }) : brasil)).canais }); else { recado('Esse canal saiu da lista.'); ir('inicio'); } };
     if (porId[id]) achou(); else carregarMundo().then(achou, achou);
     return;
   }
@@ -1207,7 +1207,14 @@ function modo(m) {
   if (m === 'mini') { player.classList.remove('guiado', 'mostra'); corpo.classList.remove('semcursor'); sairDaTelaCheia(); if (viva && corpo.classList.contains('teclado')) focar(viva._foco); }
   else { var a = document.activeElement; if (a && a !== corpo && !player.contains(a)) a.blur(); mostrarControles(); desenharGuia(true); }
 }
+/* no computador e na TV, todo canal abre no Modo TV: tela cheia, setas para trocar e Enter para o guia. No celular continua o player com a lista embaixo.
+   O canal que este aparelho não toca fica com a tela que leva para o lugar certo */
+function abrirNaTV(c, troca) {
+  var k = !c.o ? '' : viva && viva === vistas.idioma && c.o.indexOf(viva._k) >= 0 ? viva._k : c.o[0]; if (tv && tv.k === k) return tvIr(c); if (tv) desligarTV();
+  player._veio = !troca; enderecar('#tv' + (k ? '/' + k : ''), !troca); ligarTV(k, c); if (!troca) tvCheia();
+}
 function abrir(c, lista) {
+  if (!cel && c && !foraDaqui(c)) return abrirNaTV(c);
   contexto = lista && lista.canais.indexOf(c) >= 0 ? lista : { titulo: 'Brasil', canais: brasil };
   if (location.hash.slice(0, 5) === '#ver/') { enderecar('#ver/' + encodeURIComponent(c.i), false); sintonizar(c, contexto); }
   else { player._veio = true; sintonizar(c, contexto); enderecar('#ver/' + encodeURIComponent(c.i), true); }
@@ -1452,7 +1459,7 @@ function favoritar(id) {
 }
 function pausar() { if (player.classList.contains('semsinal')) return; if (video.paused) { voltarAoVivo(); tocar(); } else video.pause(); }
 function voltarAoVivo() { try { var b = video.seekable; if (b.length && b.end(b.length - 1) - video.currentTime > 25 && isFinite(b.end(b.length - 1))) video.currentTime = hls && hls.liveSyncPosition || b.end(b.length - 1) - 6; } catch (e) {} }
-function volume(v, mudo) { guardado.vol = v; guardado.mudo = mudo; video.volume = v; video.muted = mudo; $('#volume').value = mudo ? 0 : v; player.classList.toggle('calado', mudo || !v); salvar(); }
+function volume(v, mudo) { guardado.vol = v; guardado.mudo = mudo; video.volume = v; video.muted = mudo; $('#volume').value = mudo ? 0 : v; var vt = $('.voltv'); if (vt) vt.value = mudo ? 0 : v; player.classList.toggle('calado', mudo || !v); salvar(); }
 function ondeAbrir() { return cheia() && !player.hidden ? player : corpo; }
 function cheia() { return document.fullscreenElement || document.webkitFullscreenElement; }
 function deitar() { try { if (screen.orientation && screen.orientation.lock && 'ontouchstart' in window) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
@@ -1711,7 +1718,7 @@ document.addEventListener('keyup', function (e) { if (e.keyCode === 13) { setTim
 var telaCel = window.matchMedia('(max-width:760px)'), noApp = window.navigator.standalone === true || window.matchMedia('(display-mode:standalone)').matches;
 function celular() { return !naTV && (telaCel.matches || ('ontouchstart' in window && Math.min(screen.width, screen.height) <= 500)); }
 var cel = celular(), cenas = null, esperaCenas = null, tVitrine;
-corpo.classList.toggle('cel', cel); corpo.classList.toggle('noapp', noApp);
+corpo.classList.toggle('cel', cel); corpo.classList.toggle('semtv', !cel); corpo.classList.toggle('noapp', noApp);
 /* iPhone, aberto pela Tela de Início: o sistema informa uma altura sem a faixa do relógio, e sobrava um vão embaixo do menu. Vale a altura da tela */
 function alturaReal() { var h = window.innerHeight, t = window.innerWidth > h ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); return noApp && iphone && t > h && t - h < 130 ? t : h; }
 function ajustarAltura() { document.documentElement.style.setProperty('--altura', alturaReal() + 'px'); }
@@ -1719,7 +1726,7 @@ if (noApp && iphone) {
   document.documentElement.classList.add('telatoda'); ajustarAltura(); window.addEventListener('resize', ajustarAltura); window.addEventListener('orientationchange', function () { setTimeout(ajustarAltura, 250); });
   document.addEventListener('focusout', function () { setTimeout(function () { window.scrollTo(0, 0); ajustarAltura(); }, 60); });
 }
-if (telaCel.addListener) telaCel.addListener(function () { var c = celular(); if (c === cel) return; cel = c; corpo.classList.toggle('cel', c); if (base.br.length) { if (c) carregarCenas(); repintar(); } });
+if (telaCel.addListener) telaCel.addListener(function () { var c = celular(); if (c === cel) return; cel = c; corpo.classList.toggle('cel', c); corpo.classList.toggle('semtv', !c); if (base.br.length) { if (c) carregarCenas(); repintar(); } });
 function carregarCenas(denovo) {
   if (!esperaCenas || denovo) esperaCenas = (denovo ? pegarNovo : pegar)('dados/fotos.json').then(function (d) { cenas = d; }, function () { if (!cenas) esperaCenas = null; });
   return esperaCenas || Promise.resolve();
@@ -1903,18 +1910,18 @@ function estaNoAr(c) {
 }
 function relistar() {
   if (!tv) return; tv.num = numerar();
-  tv.lista = canaisTV().filter(estaNoAr).sort(function (a, b) { return tv.num[a.i] - tv.num[b.i]; });
+  tv.lista = canaisTV().filter(function (c) { return c === tv.pedido || estaNoAr(c); }).sort(function (a, b) { return tv.num[a.i] - tv.num[b.i]; });
   if (!tv.lista.length) tv.lista = canaisTV().slice(0, 1);
   tv.contexto.canais = tv.lista; tvFaixa(); if (tv.guia) tvTemas(true);
 }
-function ligarTV(k) {
-  k = k || ''; var c = atual && (k ? atual.o && atual.o.indexOf(k) >= 0 : !atual.o) ? atual : porId[k ? (guardado.tvk || {})[k] : guardado.tvc]; pararPrevia();
-  tv = { k: k, num: {}, lista: [], contexto: { titulo: k ? nomeIdioma(k) : 'Modo TV', canais: [] }, sentido: 1, seguidas: 0, fila: [], guia: false, tema: 0, temas: [], sel: 0, col: 1, digitado: '' };
+function ligarTV(k, pedido) {
+  k = k || ''; var c = pedido || (atual && (k ? atual.o && atual.o.indexOf(k) >= 0 : !atual.o) ? atual : porId[k ? (guardado.tvk || {})[k] : guardado.tvc]); pararPrevia();
+  tv = { k: k, num: {}, lista: [], contexto: { titulo: k ? nomeIdioma(k) : 'Modo TV', canais: [] }, sentido: 1, seguidas: 0, fila: [], guia: false, tema: 0, temas: [], sel: 0, col: 1, digitado: '', pedido: pedido || null, escolhido: pedido ? pedido.i : null };
   if (!caixaTV) montarTV();
   player.classList.add('tv'); player.hidden = false; player.classList.remove('mini', 'guiado'); corpo.classList.remove('min');
   relistar(); tvMedir();
   if (!c || tv.lista.indexOf(c) < 0) c = tv.lista[0];
-  tvSintoniza(c); if (k) tvNota(nomeIdioma(k) + ': ' + conta(tv.lista.length, 'canal no ar', 'canais no ar'));
+  tvSintoniza(c); if (k && !pedido) tvNota(nomeIdioma(k) + ': ' + conta(tv.lista.length, 'canal no ar', 'canais no ar'));
   tv.relogio = setInterval(function () { tvFaixa(); if (tv.guia) tvLinhas(); }, 30000);
   tv.dados = setInterval(function () { Promise.all([carregarGrade(true), buscarCanais().catch(function () {})]).then(function () { if (!tv) return; if (atual) atual = porId[atual.i] || atual; relistar(); }); }, 36e5);
   if (!grade) (carregarGrade() || Promise.resolve()).then(relistar);
@@ -1972,7 +1979,7 @@ function tvFalhou() {
   temInternet().then(function (tem) {
     if (!tv || minha !== vez) return;
     if (!tem) { $('#sintonia .aviso').textContent = 'Sem internet. Tentando de novo'; tv.tRede = setTimeout(function () { if (tv && minha === vez) sintonizar(c, tv.contexto); }, 5000); return; }
-    var n = tv.num[c.i], caiu = tv.tocou === c.i, quis = tv.escolhido === c.i; tv.tocou = null;
+    var n = tv.num[c.i], caiu = tv.tocou === c.i, quis = tv.escolhido === c.i; tv.tocou = null; if (tv.pedido === c) tv.pedido = null;
     guardado.sabe[c.i] = [Date.now(), 0]; guardado.quedas[c.i] = (guardado.quedas[c.i] || 0) + 1; sujo = true; salvar(); tv.fila.push(c.i);
     if (++tv.seguidas >= (tv.k ? 25 : 6)) {
       tv.fila.forEach(function (i) { delete guardado.sabe[i]; delete guardado.quedas[i]; }); tv.fila = []; tv.seguidas = 0; relistar();
@@ -2141,11 +2148,12 @@ function montarTV() {
   caixaTV.innerHTML = '<div class="faixa"></div>' +
     '<div class="maos"><div class="topo"><button data-tv="guia" class="escrito"><svg viewBox="0 0 24 24"><path d="M4 6.500h3M10 6.500h10M4 12h3M10 12h10M4 17.500h3M10 17.500h10"/></svg>Guia</button>' +
     b('fav', 'Favoritar', '<path d="m12 4.300 2.400 5 5.400.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z"/>') + b('som', 'Som', '<path d="M4 9.500v5h3.600L12 18.200V5.800L7.600 9.500z"/><path class="onda" d="M15.400 9.200a4 4 0 0 1 0 5.600M17.800 6.800a7.400 7.400 0 0 1 0 10.400"/><path class="xis" d="m15.800 9.800 4.400 4.400M20.200 9.800l-4.400 4.400"/>') +
-    (!naTV && (player.requestFullscreen || player.webkitRequestFullscreen) ? b('cheia', 'Tela cheia', '<path d="M4 9V4.500h4.500M15.500 4.500H20V9M20 15v4.500h-4.500M8.500 19.500H4V15"/>') : '') + b('sair', 'Sair do Modo TV', '<path d="m6 6 12 12M18 6 6 18"/>') + '</div>' +
+    (!naTV && !('ontouchstart' in window) ? '<input class="voltv" type="range" min="0" max="1" step="0.02" aria-label="Volume">' : '') + (!naTV && (player.requestFullscreen || player.webkitRequestFullscreen) ? b('cheia', 'Tela cheia', '<path d="M4 9V4.500h4.500M15.500 4.500H20V9M20 15v4.500h-4.500M8.500 19.500H4V15"/>') : '') +
+    (naTV ? '' : b('qual', 'Qualidade', '<path d="M4 8h9M17.500 8H20M4 16h2.500M11 16h9"/><circle cx="15.200" cy="8" r="2.200"/><circle cx="8.800" cy="16" r="2.200"/>')) + (!naTV && document.pictureInPictureEnabled ? b('pip', 'Janela flutuante', '<path d="M4 5.500h16v13H4z"/><path d="M12.500 11.500H18V16h-5.500z" fill="currentColor"/>') : '') + b('sair', 'Fechar', '<path d="m6 6 12 12M18 6 6 18"/>') + '</div>' +
     '<div class="troca">' + b('mais', 'Próximo canal', '<path d="m6 15 6-6 6 6"/>') + '<i>CH</i>' + b('menos', 'Canal anterior', '<path d="m6 9 6 6 6-6"/>') + '</div></div>' +
     '<div class="numero" hidden><b></b><span></span></div><p class="nota" role="status" hidden></p>' +
     '<div class="guiatv"><button data-tv="guia" class="volta" aria-label="Fechar o guia"><svg viewBox="0 0 24 24"><path d="M4 9V4.500h4.500M15.500 4.500H20V9M20 15v4.500h-4.500M8.500 19.500H4V15"/></svg></button><div class="sobre"></div><div class="temas"></div><div class="linhas"></div></div>';
-  player.appendChild(caixaTV);
+  player.appendChild(caixaTV); var vt = $('.voltv', caixaTV); if (vt) { vt.value = guardado.mudo ? 0 : guardado.vol; vt.addEventListener('input', function () { volume(+vt.value, false); mostrarControles(); }); vt.addEventListener('keydown', function (e) { e.stopPropagation(); }); }
   var ls = $('.linhas', caixaTV);
   ls.addEventListener('mousemove', function (e) { var b = e.target.closest('[data-tvc]'); if (b && !corpo.classList.contains('teclado') && !('ontouchstart' in window) && (+b.dataset.tvc !== tv.sel || !tv.col)) tvMarcar(+b.dataset.tvc, 1, true); });
   player.addEventListener('wheel', function (e) { if (!tv || tv.guia || Math.abs(e.deltaY) < 12 || Date.now() - (tv.roda || 0) < 420) return; tv.roda = Date.now(); tvZap(e.deltaY > 0 ? 1 : -1); }, { passive: true });
@@ -2224,7 +2232,7 @@ function tvTecla(c, k, dir, repete) {
 }
 function tvFaz(f) {
   if (f === 'guia') return tvGuia(!tv.guia); if (f === 'sair') return fechar(); if (f === 'mais') return tvZap(1); if (f === 'menos') return tvZap(-1);
-  if (f === 'som') { volume(guardado.vol || 1, !guardado.mudo); tvNota(guardado.mudo ? 'Sem som' : 'Som ligado'); } if (f === 'cheia') tvTrocaCheia(); if (f === 'fav') { favoritar(atual.i); tvFaixa(); } mostrarControles();
+  if (f === 'som') { volume(guardado.vol || 1, !guardado.mudo); tvNota(guardado.mudo ? 'Sem som' : 'Som ligado'); } if (f === 'cheia') tvTrocaCheia(); if (f === 'qual') qualidade(); if (f === 'pip') FAZ.pip(); if (f === 'fav') { favoritar(atual.i); tvFaixa(); } mostrarControles();
 }
 function tvClique(e, d) {
   if (d && d.tv) return tvFaz(d.tv); if (d && d.tvc) return tvEscolhe(+d.tvc); if (d && d.tvt) return tvTema(+d.tvt, 1);
