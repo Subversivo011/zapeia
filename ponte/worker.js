@@ -33,12 +33,12 @@ function reescrever(texto, base, raiz) {
   return texto.split(/\r?\n/).map((l) => !l.trim() ? l : l[0] === '#' ? l.replace(/URI="([^"]+)"/g, (_, x) => 'URI="' + troca(x) + '"') : troca(l)).join('\n');
 }
 
-/* a TorBox recusa pedidos vindos do navegador. Passam só estas quatro rotas, com a chave que a pessoa mandou no cabeçalho; nada fica guardado aqui */
-const TORBOX = { createtorrent: 'POST', mylist: 'GET', requestdl: 'GET', checkcached: 'GET' };
+/* a TorBox recusa pedidos vindos do navegador. Passam só estas cinco rotas, com a chave que a pessoa mandou no cabeçalho; nada fica guardado aqui */
+const TORBOX = { createtorrent: 'POST', mylist: 'GET', requestdl: 'GET', checkcached: 'GET', createstream: 'GET' };
 async function torbox(req, aqui, rota) {
   if (!Object.hasOwn(TORBOX, rota)) return dizer(404, 'Rota não permitida');
   if (req.method !== TORBOX[rota]) return dizer(405, 'Método errado');
-  const auto = req.headers.get('Authorization') || '', h = new Headers({ Accept: 'application/json', Authorization: auto }), u = new URL('https://api.torbox.app/v1/api/torrents/' + rota);
+  const auto = req.headers.get('Authorization') || '', h = new Headers({ Accept: 'application/json', Authorization: auto }), u = new URL('https://api.torbox.app/v1/api/' + (rota === 'createstream' ? 'stream/' : 'torrents/') + rota);
   if (!/^Bearer [\w.-]+$/.test(auto)) return dizer(401, 'Falta a chave');
   u.search = aqui.search; u.searchParams.delete('redirect');
   /* o link direto pede a chave no endereço: ela entra só aqui. O IP de quem vai assistir faz a TorBox escolher o servidor mais perto */
@@ -55,7 +55,7 @@ export default {
     if (!senha) return dizer(200, 'Ponte do Zapeia no ar');
     if (!env.SENHA) return dizer(500, 'Falta a SENHA nas configurações da ponte');
     if (!await igual(decodeURIComponent(senha), env.SENHA)) return dizer(403, 'Senha errada');
-    if (link === 'ok') return dizer(200, 'zapeia-ponte 2');
+    if (link === 'ok') return dizer(200, 'zapeia-ponte 3');
     if (link === 'torbox') return torbox(req, aqui, rota);
     let alvo; try { alvo = de64(link || ''); new URL(alvo); } catch { return dizer(400, 'Link ruim'); }
 

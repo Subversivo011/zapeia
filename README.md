@@ -10,7 +10,7 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 ## On demand
 
-Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha com sinopse, notas e direção, temporadas, legendas e continuar assistindo. Os vídeos vêm dos addons da pessoa. Os que entregam link direto tocam na hora; os que só têm torrent tocam pela TorBox de quem ligou a chave em Serviços e tem a ponte.
+Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha com sinopse, notas e direção, temporadas, legendas e continuar assistindo. Os vídeos vêm dos addons da pessoa. Os que entregam link direto tocam na hora; os que só têm torrent tocam pela TorBox de quem ligou a chave em Serviços e tem a ponte: MP4 vai direto; MKV, AVI e HEVC vão convertidos por ela, o que pede a ponte atualizada e o plano Pro. O Fêstiflix não traz addon de torrent nem procura torrents por conta própria.
 
 - **Conta do Stremio**: On demand, botão de addons, **Conectar Stremio**. O Fêstiflix mostra um código e a pessoa confirma no site do Stremio. A chave da sessão fica só no navegador, e nada é alterado na conta.
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
