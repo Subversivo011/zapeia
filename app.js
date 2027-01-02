@@ -31,6 +31,15 @@ function recarregar() { try { sessionStorage.setItem('zapeia-dentro', '1'); } ca
 /* ---------- o que fica guardado neste aparelho ---------- */
 var guardado = { fav: [], rec: [], vol: 1, mudo: false, sabe: {}, dev: {}, quedas: {} };
 try { var lido = JSON.parse(localStorage.getItem('zapeia') || '{}'); Object.keys(lido).forEach(function (k) { guardado[k] = lido[k]; }); } catch (e) {}
+/* computador: Windows e Mac têm um programa para baixar. Ele é montado em pc/ e fica em Releases, sempre no mesmo endereço.
+   Fica vazio na TV, no celular, no tablet, no Xbox e dentro do próprio programa, que se apresenta em window.FestiflixPC. O do Mac só é oferecido depois que o arquivo está lá */
+var SISTEMA = naTV || window.FestiflixPC ? '' : /Windows NT/.test(UA) && !/Xbox|Phone/.test(UA) ? 'Windows' : /Macintosh/.test(UA) && !(navigator.maxTouchPoints > 1) ? 'Mac' : '', PC = SISTEMA === 'Mac' && !guardado.temMac ? '' : SISTEMA;
+function baixarPC() { var a = document.createElement('a'); a.href = 'https://github.com/Subversivo011/zapeia/releases/download/programa/Festiflix-' + (PC === 'Mac' ? 'Mac.dmg' : 'Windows.exe'); a.download = ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
+function verMac() {
+  if (SISTEMA !== 'Mac' || PC) return; fetch('https://api.github.com/repos/Subversivo011/zapeia/releases/tags/programa').then(function (r) { return r.json(); }).then(function (d) {
+    if (!(d.assets || []).some(function (a) { return a.name === 'Festiflix-Mac.dmg' && a.state === 'uploaded'; })) return; guardado.temMac = 1; salvar(); PC = window.Zapeia.pc = 'Mac'; iconePC(); if (viva && viva === vistas.inicio && viva.scrollTop < 40) telaInicio();
+  }).catch(function () {});
+}
 var salvarDepois;
 function salvar() { if (travado) return; clearTimeout(salvarDepois); salvarDepois = setTimeout(function () { try { localStorage.setItem('zapeia', JSON.stringify(guardado)); } catch (e) {} }, 250); }
 /* sabe[id] = [quando, deu certo?, endereço que tocou, motor que tocou] */
@@ -907,7 +916,7 @@ function telaConfig() {
     '<h2>Pessoas</h2><div class="grupoc">' + linhaConf('data-vai="perfis"', 'pessoa', 'Perfis', pa ? 'Você está no perfil ' + pa.n : 'Favoritos e biblioteca separados para cada um', pa && pa.a) + linhaConf('data-vai="importar/familia"', 'pessoas', 'Família', !fa ? 'Um link e uma senha, e eles veem o mesmo que você' : fa.dono ? 'Compartilhando. Enviado ' + hora(fa.em) : fa.erro ? 'Precisa de atenção' : 'Recebendo as novidades') + '</div>' +
     '<h2>Filmes e séries</h2><div class="grupoc">' + linhaConf('data-vai="cinema/addons"', 'pecas', 'Stremio e addons', (c.conta ? 'Conta conectada' : 'Conta não conectada') + (ad ? ', ' + conta(ad, 'addon', 'addons') : '')) + linhaConf('data-vai="cinema/letterboxd"', 'estrela', 'Letterboxd', c.lbx ? 'Conectado em @' + c.lbx : 'Traga a sua lista do que você quer ver') + linhaConf('data-vai="cinema/servicos"', 'surpresa', 'Serviços e chaves de API', ligados()) +
     '<button class="linhac" role="switch" aria-checked="' + selosFe() + '" data-selosfe="1"><i class="foto"><img src="icones/fe/aprova.svg" alt=""></i><span><b>Selos da Fê</b><small>O que a Fê achou de cada filme e o Fê recomenda</small></span><u class="chavef"></u></button></div>' +
-    '<h2>Ajuda</h2><div class="grupoc">' + linhaConf('data-faz="tutorial"', 'ajuda', 'Como usar', 'Um passeio rápido pelo Fêstiflix') + (!naTV && !noApp && ('ontouchstart' in window || 'onbeforeinstallprompt' in window) ? linhaConf('data-faz="tutoInstalar"', 'baixar', 'Instalar neste aparelho', 'Abre em tela cheia, com ícone próprio') : '') + (naTV ? '' : linhaConf('data-faz="tutoTV"', 'canais', 'Colocar na TV', 'Passo a passo para cada marca')) + '</div>' +
+    '<h2>Ajuda</h2><div class="grupoc">' + linhaConf('data-faz="tutorial"', 'ajuda', 'Como usar', 'Um passeio rápido pelo Fêstiflix') + (PC && !noApp ? linhaConf('data-faz="tutoInstalar"', 'baixar', 'Baixar para o computador', 'Programa para ' + PC + ', com janela e ícone próprios') : !naTV && !noApp && !window.FestiflixPC && ('ontouchstart' in window || 'onbeforeinstallprompt' in window) ? linhaConf('data-faz="tutoInstalar"', 'baixar', 'Instalar neste aparelho', 'Abre em tela cheia, com ícone próprio') : '') + (naTV ? '' : linhaConf('data-faz="tutoTV"', 'canais', 'Colocar na TV', 'Passo a passo para cada marca')) + '</div>' +
     '<h2>Fêstiflix</h2><div class="grupoc">' + linhaConf('data-faz="atualizar"', 'gira', 'Atualizar agora', 'Busca canais novos, programação e versão nova') + '</div><p class="credito">' + (info.atualizado ? 'Lista de canais de ' + new Date(info.atualizado.replace('Z', ':00Z')).toLocaleDateString('pt-BR') + '.' : '') + '</p></div>';
   linhaLigar(v); pintarGatos(v);
 }
@@ -1569,11 +1578,11 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 /* ---------- toques e cliques ---------- */
 var FAZ = { fechar: fechar, abrir: function () { abrirDoMini(); }, desligar: desligar, pausar: pausar, tocar: function () { player.classList.add('sintonizando'); $('#sintonia .acoes').innerHTML = ''; sintonizar(atual, contexto); },
   anterior: function () { zapear(-1); }, proximo: function () { zapear(1); }, denovo: function () { delete guardado.sabe[atual.i]; sintonizar(atual, contexto); }, mudo: function () { volume(guardado.vol || 1, !guardado.mudo); },
-  favoritar: function () { favoritar(atual.i); }, semdica: function () { guardado.semDica = 1; salvar(); var e = $('.dica'); if (e) e.parentNode.removeChild(e); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
+  favoritar: function () { favoritar(atual.i); }, semdica: function () { guardado.semDica = 1; salvar(); var e = $('.dica'); if (e) e.parentNode.removeChild(e); }, semPC: function () { guardado.semPC = 1; salvar(); var d = $('.dicapc'); if (d) d.parentNode.removeChild(d); }, tv: entrarTV, qualidade: qualidade, lista: function () { guia(!player.classList.contains('guiado')); }, telacheia: telaCheia, surpresa: surpresa,
   todosbusca: function () { var b = $('.vertodos', vistas.buscar), f = b && b.parentNode, l = f && f._todos, g; if (!l) return; g = document.createElement('div'); g.className = 'grade canais'; g.dataset.lista = f.dataset.lista; if (f.parentNode.classList.contains('trilhos')) f = f.parentNode; f.parentNode.replaceChild(g, f); encherGrade(g, l, function (c) { return htmlFicha(c, true); }, vistas.buscar); if (corpo.classList.contains('teclado')) focar(g.children[Math.min(29, g.children.length - 1)]); },
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function () { recado('A janela flutuante não abriu'); }); else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode('picture-in-picture'); },
-  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
-function verTuto(so) { tutorial(so).catch(function () { recado('Não carregou. Confira a internet'); }); }
+  airplay: function () { video.webkitShowPlaybackTargetPicker(); }, atras: function () { if (history.length > 1) history.back(); else ir('inicio'); }, atualizar: function () { recado('Atualizando', 2500); atualizar(); }, liberar: comoLiberar, ponte: folhaPonte, tutorial: function () { verTuto(); }, tutoInstalar: function () { verTuto('instalar'); }, baixarPC: function () { baixarPC(); verTuto('instalar', true); }, tutoTV: function () { verTuto('tv'); }, semimagem: function () { if (tentar._pretou) { aceitaSom = false; tentar._pretou(); } } };
+function verTuto(so, baixou) { tutorial(so, baixou).catch(function () { recado('Não carregou. Confira a internet'); }); }
 function abrirDoMini() { player._veio = true; modo('cheio'); enderecar('#ver/' + encodeURIComponent(atual.i), true); }
 var segurou = false;
 document.addEventListener('click', function (e) {
@@ -1826,8 +1835,18 @@ function ativar(vi, d, v) {
 }
 /* quem abre pelo Safari ainda não sabe que dá para instalar */
 function dica(v) {
-  if (!apple || naTV || noApp || guardado.semDica || /CriOS|FxiOS|EdgiOS/.test(UA)) return; var e = document.createElement('section'); e.className = 'dica';
+  if (PC) return dicaPC(v); if (!apple || naTV || noApp || guardado.semDica || /CriOS|FxiOS|EdgiOS/.test(UA)) return; var e = document.createElement('section'); e.className = 'dica';
   e.innerHTML = '<img src="icones/icone-180.png" alt="" width="58" height="58"><div><b>Coloque o Fêstiflix na Tela de Início</b><p>Toque em <svg viewBox="0 0 24 24"><path d="M12 14V3.500M8.500 7 12 3.500 15.500 7M7 10.500H5V20.500h14v-10h-2"/></svg> Compartilhar e depois em Adicionar à Tela de Início.</p></div><button data-faz="semdica" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>'; v.appendChild(e);
+}
+/* no navegador do computador, o programa fica à mão até a pessoa baixar ou fechar */
+function dicaPC(v) {
+  if (noApp || guardado.semPC) return; var e = document.createElement('section'); e.className = 'dica dicapc';
+  e.innerHTML = '<img src="icones/icone-180.png" alt="" width="58" height="58"><div><b>Fêstiflix para ' + PC + '</b><p>Abre em uma janela só dele, com ícone no computador.</p></div><button class="botao forte" data-faz="baixarPC">' + risco('baixar') + 'Baixar</button><button class="fechad" data-faz="semPC" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>'; var m = $('.agora', v); v.insertBefore(e, m ? m.nextSibling : null);
+}
+/* e no menu lateral o ícone fica sempre: um clique já baixa */
+function iconePC() {
+  if (!PC || noApp || $('#menu .baixapc')) return; var b = document.createElement('button'); b.className = 'baixapc'; b.dataset.faz = 'baixarPC'; b.title = 'Baixar o Fêstiflix para ' + PC; b.setAttribute('aria-label', b.title);
+  b.innerHTML = '<i>' + risco('baixar') + '</i><span>Baixar app</span>'; $('#menu').appendChild(b); corpo.classList.add('compc');
 }
 /* relógio e barras andam sozinhos; quem volta ao app depois de um tempo encontra a tela em dia */
 function emDia() {
@@ -2347,9 +2366,10 @@ function atualizar() {
 })();
 
 /* o que o On demand usa daqui */
-window.Zapeia = { bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, trocarAddon: trocarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, aosPoucos: aosPoucos, comSetas: function (f) { if (!naTV && !cel) ligarSetas(f); }, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
+window.Zapeia = { pc: PC, baixarPC: baixarPC, bandeira: bandeira, nomePais: function (c) { return info.paises[c === 'GB' && !info.paises.GB ? 'UK' : c]; }, guardarChave: function (k) { guardado.mdb = k; delete guardado.mdbF; guardado.nq = Date.now(); salvar(); agendarNuvem(); familiaMudou(); }, familiaMudou: familiaMudou, proprios: proprios, anotarAddon: anotarAddon, trocarAddon: trocarAddon, colecao: colecao, anotar: anotarEm, colarLista: function (x) { ir('importar'); setTimeout(function () { var c = $('#cola'); if (c) { c.value = x; lerCola(); } }, 350); }, $: $, $$: $$, esc: esc, recado: recado, escolher: escolher, perguntar: perguntar, conta: conta, ir: ir, enderecar: enderecar, aparecer: aparecer, aosPoucos: aosPoucos, comSetas: function (f) { if (!naTV && !cel) ligarSetas(f); }, rolar: rolar, risco: risco, focar: focar, vizinho: vizinho, visiveis: visiveis, noMaximo: noMaximo, carregarHls: carregarHls, pelaPonte: pelaPonte, guardado: guardado, corpo: corpo, naTV: naTV, apple: apple, iphone: iphone, nativoHls: nativoHls, tocaHevc: function () { return apple || tocaHevc(); }, cel: function () { return cel; },
   criarVista: function (n) { return vistas[n] || criarVista(n); }, pararTV: function () { pararPrevia(); if (!player.hidden) desligar(); }, importarAddon: function (u) { ir('importar'); setTimeout(function () { $('#cola').value = u; lerAddons(u); }, 400); } };
 Object.assign(window.Zapeia, { perfilAtual: perfilAtual, bolaP: bolaP, pintarGatos: pintarGatos, hora: hora, biblioteca: biblioteca, entrarNuvem: entrarNuvem, entrarFamilia: entrarFamilia, salvar: salvar, primeiro: primeiro, vistaViva: function () { return viva; }, instalador: function (usou) { var e = avisoInstalar; if (usou) avisoInstalar = null; return e; } });
+iconePC(); setTimeout(verMac, 1500);
 if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; biblioteca('tv.js').catch(function () {}); }
 (function () { var t = aparenciaDe(perfilAtual()); if (t !== temaAtual()) pintarTema(t); pintarSelos(); })();
 /* por onde entra: o link da família pede a senha; com mais de um perfil, pergunta quem é; quem já usa o app e ainda não tem perfil cria o dele */
@@ -2357,7 +2377,7 @@ if (naTV) { FAZ.doCelular = function () { if (window.TV) window.TV.trazer(); }; 
 function folhaBoas() { return new Promise(function (ok, erro) { var l = $('link[href="boasvindas.css"]'); if (l) return ok(); l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'boasvindas.css'; l.onload = ok; l.onerror = function () { l.parentNode.removeChild(l); erro(); }; document.head.appendChild(l); }); }
 function trazerBoas() { return Promise.all([biblioteca('boasvindas.js'), folhaBoas()]); }
 function canaisDoTuto() { var bons = ['TVGloboSaoPaulo.br', 'SBTNacional.br', 'Record.br', 'Band.br', 'TVCultura.br', 'TVBrasil.br', 'RedeTV.br', 'TVGazeta.br', 'CNNBrasil.br', 'JovemPanNews.br'].map(function (i) { return porId[i]; }).filter(function (c) { return c && c.l; }); return bons.concat(brasil.filter(function (c) { return c.l && bons.indexOf(c) < 0; }).slice(0, 10)).slice(0, 10); }
-function tutorial(so) { return trazerBoas().then(function () { window.Boas.abrir({ canais: canaisDoTuto(), so: so, fim: function () { if (!guardado.tuto) { guardado.tuto = 1; salvar(); } } }); }); }
+function tutorial(so, baixou) { return trazerBoas().then(function () { window.Boas.abrir({ canais: canaisDoTuto(), so: so, baixou: baixou, fim: function () { if (!guardado.tuto) { guardado.tuto = 1; salvar(); } } }); }); }
 function boasVindas() { if (!guardado.tuto && !/^(ver|entrar|tv|ligar)\b/.test(location.hash.slice(1))) tutorial().catch(function () {}); }
 if (!guardado.tuto) trazerBoas().catch(function () {});
 function portaDe() {

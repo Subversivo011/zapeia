@@ -4,6 +4,15 @@ O nome e o logo são uma homenagem à Fê, amiga que amava cinema: é um play br
 
 TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-org](https://github.com/iptv-org/iptv): o Brasil na frente, o resto do mundo separado por idioma.
 
+## No computador
+
+No navegador do Windows e do Mac, o site oferece um programa para baixar: um ícone fixo no pé do menu lateral, que baixa com um clique, uma faixa no Início, o tutorial e Configurações, Ajuda. O do Mac só aparece depois que `Festiflix-Mac.dmg` está em Releases, e ele só vai para lá se abrir no teste. TV, celular, tablet, Xbox e Linux não veem a oferta, e o próprio programa se identifica por `window.FestiflixPC` para não oferecer a si mesmo.
+
+- O programa fica em `pc/` (Electron). Ele abre o site que está no ar, então as novidades chegam sem baixar de novo.
+- `.github/workflows/programa.yml` monta o `.exe` e o `.dmg`, instala em uma máquina Windows e em um Mac, testa com `pc/testar.mjs` e põe os arquivos na versão `programa`, em Releases. O endereço é sempre o mesmo.
+- Mudou algo em `pc/`? Aumente `version` em `pc/package.json`. No Windows, quem já tem recebe sozinho ao fechar o programa. No Mac, é preciso baixar de novo.
+- Não há assinatura paga da Microsoft nem da Apple. Por isso os dois sistemas avisam na primeira vez, e o site explica o que clicar.
+
 ## Todo dia, sozinho
 
 Às 5h17 (Brasília) a rotina em `.github/workflows` baixa a lista nova do iptv-org, testa cada link, tira os que morreram e publica de novo. Se algo falhar, o site continua com a última lista boa. Para rodar na hora: aba **Actions**, **Zapeia**, **Run workflow**.

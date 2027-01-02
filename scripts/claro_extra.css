@@ -27,3 +27,5 @@
 .dia .add .redondo.falta{background:var(--roxo);color:#fff}
 .dia .add small.falta{color:#8a4b00}
 .dia .quadroc{background:#fff}
+/* o desenho do botão de baixar fica branco, como no escuro */
+.dia #menu .baixapc i,.dia #menu .baixapc svg{color:#fff}
