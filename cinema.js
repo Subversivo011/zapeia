@@ -694,7 +694,6 @@ function temporada(pg, s) {
 /* ---------- onde assistir: pergunta a todos os addons ao mesmo tempo ---------- */
 function julgar(s, a) {
   var u = typeof s.url === 'string' && /^https?:\/\//i.test(s.url) ? s.url : '', h = s.behaviorHints || {}, nome = String(s.name || a.m.name || '').trim(), desc = String(s.description || s.title || '').trim(), tx = [nome, desc, h.filename || '', u.split(/[?#]/)[0].slice(-120)].join(' ').toLowerCase(), r = { s: s, a: a, nome: nome, desc: desc, tags: [], nota: 0, grupo: h.bingeGroup || '' };
-  if (/^\s*\[?\s*(⛔|🚫|❌|⚠)/.test(nome) && !s.ytId) { r.tipo = 'aviso'; return r; }
   if (!u) { if (s.ytId) { r.tipo = 'yt'; r.nota = 5; } else if (s.externalUrl) { r.u = s.externalUrl; var dt = String(r.u).match(/^(?:stremio:\/\/\/?|https:\/\/(?:web|app)\.stremio\.com\/#\/|https:\/\/web\.strem\.io\/#\/)detail\/(movie|series)\/([^\/?#]+)/i); r.tipo = dt ? 'ficha' : 'fora'; if (dt) r.vai = [dt[1].toLowerCase(), decodeURIComponent(dt[2])]; } else r.tipo = s.infoHash || s.nzbUrl || s.sources ? 'torrent' : 'nada'; return r; }
   r.tipo = 'video'; r.u = u; var fim = (tx.match(/\.(m3u8|mp4|m4v|webm|mkv|avi|mov|ts)\b/g) || []).pop(); r.fim = fim ? fim.slice(1) : '';
   if (r.fim === 'm3u8') { r.nota += 30; r.tags.push('HLS'); } else if (/^(mp4|m4v|mov|webm)$/.test(r.fim)) { r.nota += 34; r.tags.push(r.fim.toUpperCase()); } else if (r.fim === 'mkv') { r.nota -= Z.apple ? 90 : 12; r.tags.push('MKV'); r.duro = Z.apple; } else if (r.fim === 'avi') { r.nota -= 90; r.tags.push('AVI'); r.duro = true; }
@@ -881,7 +880,7 @@ function carregarFonte(r) {
   /* com reserva, 9 s sem resposta já trocam; sem reserva, espera mais */
   F.relogio = setTimeout(function () {
     if (F.tocou || F.r !== r) return; if (F.fila.length && !vd.readyState) return falhou(); $('.esperaf p', el).textContent = 'Está demorando mais que o normal'; if (!F.hls && !vd.readyState) { vd.src = u; vd.play().catch(nada); }
-    F.relogio = setTimeout(function () { if (!F.tocou && F.r === r && (!vd.readyState || F.fila.length)) falhou(); }, F.fila.length ? 9000 : 12000);
+    F.relogio = setTimeout(function () { if (!F.tocou && F.r === r && (!vd.readyState || F.fila.length)) falhou(); }, F.fila.length ? 9000 : 30000);
   }, tem ? 9000 : 12000);
   /* a resposta demorou: testa as duas seguintes ao mesmo tempo e fica com a que abrir primeiro */
   if (tem) F.tSonda = setTimeout(function () {
@@ -902,7 +901,7 @@ function sessao(o) { if (!navigator.mediaSession || !window.MediaMetadata) retur
 function falhou() {
   clearTimeout(F.relogio); anotarServidor(F.r, false); if (F.r) F.r.vivo = false;
   /* invisível para quem assiste: a próxima reserva entra no lugar, do ponto em que estava */
-  if (F.aberto && F.fila && F.fila.length && F.trocas < 8 && navigator.onLine !== false && (F.tocou || Date.now() - F.inicio < 20000)) { var ja = F.tocou ? vd.currentTime : 0, q = F.fila.shift(); F.trocas++; if (ja > 30) F.comeco = ja; soltarVideo(); el.classList.remove('falhou'); $('.errof', el).hidden = true; if (F.tocou) comecarCarga(F.o); el.classList.add('esperando'); return carregarFonte(q); }
+  if (F.aberto && F.fila && F.fila.length && F.trocas < 8 && navigator.onLine !== false) { var ja = F.tocou ? vd.currentTime : 0, q = F.fila.shift(); F.trocas++; if (ja > 30) F.comeco = ja; soltarVideo(); el.classList.remove('falhou'); $('.errof', el).hidden = true; if (F.tocou) comecarCarga(F.o); el.classList.add('esperando'); return carregarFonte(q); }
   el.classList.remove('abrindo', 'chegou'); el.classList.remove('esperando'); el.classList.add('falhou'); mostrar(); var e = $('.errof', el), r = F.r || {}, and = /Android/i.test(navigator.userAgent) && !Z.naTV, online = navigator.onLine !== false;
   e.innerHTML = '<h3>' + (online ? 'Essa opção não tocou' : 'Sem internet agora') + '</h3><p>' + (!online ? 'Seu ponto está guardado.' : r.fim === 'mkv' || r.duro ? 'O formato dela não é aceito pelo navegador.' : 'Nenhum link deste addon respondeu. O servidor dele pode estar fora do ar.') + '</p><div>' + (F.o && F.o.n ? '<button class="botao forte" data-f="ondeof">Ver onde está disponível</button>' : '') + '<button class="botao ' + (F.o && F.o.n ? 'leve' : 'forte') + '" data-f="outra">Escolher outra</button>' + (online && r.u && !Z.naTV ? '<button class="botao leve" data-f="abrefora">' + (Z.iphone || and ? 'Abrir em outro app' : 'Copiar o link') + '</button>' : '') + '</div>'; e.hidden = false; if (Z.corpo.classList.contains('teclado')) $('button', e).focus();
 }
