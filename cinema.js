@@ -862,7 +862,12 @@ function pintarServicos() {
     return '<div class="serv' + (ruim ? ' ruim' : k ? ' sim' : '') + '"><h3>' + v[0] + '<i>' + (ruim ? 'Chave recusada' : k ? 'Ligado' : 'Desligado') + '</i></h3><p>' + v[1] + '</p>' + (k && !ruim ? (s === 'mdb' && S.mdbDia && S.mdbDia[0] === hoje() ? '<p class="passo">Hoje: ' + num(Math.min(1000, S.mdbDia[1])) + ' de 1.000 consultas.' + (falhaNotas ? ' Não respondeu na última.' : '') + '</p>' : '') : '<p class="passo">' + v[3] + '</p>') +
       (ids.length ? '<ul>' + ids.map(function (i) { var m = meusYT[i]; return '<li><span>' + esc(cs[i].n || 'Canal') + '<small>' + (m ? Z.conta(m.l.length, 'filme', 'filmes') : 'Ainda não carregou') + '</small></span><button class="redondo" data-cine="tirarcanal" data-k="' + esc(i) + '" aria-label="Tirar ' + esc(cs[i].n || 'canal') + '">' + ico('lixo') + '</button></li>'; }).join('') + '</ul>' : '') +
       (k ? '<button class="botao leve" data-cine="tirarserv" data-k="' + s + '">Desligar</button>' : '') + (!k || ruim ? '<button class="botao leve" data-cine="abrirserv" data-k="' + s + '">' + ico('fora') + ' Pegar a chave</button>' : '') + '</div>';
-  }).join('');
+  }).join('') + cartaoLegendas();
+}
+/* a API do OpenSubtitles não aceita pedido de navegador; as legendas deles chegam pelo addon oficial, que já vem ligado e não pede chave */
+function cartaoLegendas() {
+  var l = S.addons.filter(function (a) { return /opensubtitles/i.test((a.m && a.m.id || '') + ' ' + a.u) && !barrado(a); }), sim = !l.length ? !S.addons.length : l.some(function (a) { return a.on !== false; });
+  return '<div class="serv' + (sim ? ' sim' : '') + '"><h3>OpenSubtitles<i>' + (sim ? 'Ligado' : 'Desligado') + '</i></h3><p>Legendas em português e em outras línguas, no botão Legendas do player.</p><p class="passo">' + (sim ? 'Já vem ligado e não precisa de chave.' : 'Ligue na tela de addons. Não precisa de chave.') + '</p>' + (sim ? '' : '<button class="botao leve" data-cine="addons">Ver addons</button>') + '</div>';
 }
 /* ---------- TMDB ---------- */
 var fichasTm = {};
