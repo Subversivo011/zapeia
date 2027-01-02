@@ -23,4 +23,4 @@
 .dia .cel #player.mini{background:rgba(29,14,58,.93)!important;box-shadow:0 14px 30px -12px rgba(46,16,104,.6)}
 /* o play do logo é branco: no claro ele ganha uma sombra roxa para aparecer na folha */
 .dia #menu .marca img,.dia .entrada>.simbolo{filter:drop-shadow(0 3px 9px rgba(46,16,104,.42))}
-.dia #abre{background:#2b0d6e}
+.dia #abre{background:#0d0522}

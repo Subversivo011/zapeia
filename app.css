@@ -439,6 +439,13 @@ body.min .vista{padding-bottom:calc(var(--pe) + 110px)}
 }
 @media(min-width:761px) and (max-height:640px){#menu .marca{display:none}#menu button{height:58px;margin:1px 0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;-webkit-animation:none!important;animation:none!important}}
-/* abertura de quem acabou de entrar pelo convite */
+/* abertura, a cada entrada no app */
 #abertura{position:fixed;z-index:50;left:0;top:0;right:0;bottom:0;overflow:hidden;opacity:0;transition:opacity .26s;-webkit-user-select:none;user-select:none;touch-action:none}
 #abertura.sim{opacity:1}
+/* canais numerados: um quadro só, com outro espiando por trás, e os números na escolha */
+.canal.grupo::before{content:"";position:absolute;left:7%;right:7%;top:-6px;height:24px;border-radius:14px 14px 0 0;background:#3b2a66}
+.opcoes.numeros{display:flex;flex-wrap:wrap;padding:6px 9px 12px}
+.opcoes.numeros>button{flex:none;width:auto;min-width:74px;min-height:64px;justify-content:center;margin:5px;padding:0 18px;border-radius:20px;background:rgba(198,166,255,.13);font-size:20px;font-weight:700}
+.prova{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+/* rádio e canal só com som: o logo fica no lugar da imagem */
+.sosom #sintonia{opacity:1;visibility:visible}.sosom #sintonia .aviso,.sosom #sintonia .acoes{display:none}
