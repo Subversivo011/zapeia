@@ -147,3 +147,9 @@ body.natv{--topo:0px;--base:0px;--lado:calc(132*var(--u));--margem:calc(60*var(-
 .natv.teclado .quemc:focus .bolap:not([data-gato]){color:var(--fot);background:rgba(21,14,36,.1)}
 .natv .gatosf .bolap{width:calc(78*var(--u));height:calc(78*var(--u))}.natv .heroif .gatosf .bolap{width:calc(150*var(--u));height:calc(150*var(--u))}.natv .heroif p,.natv .altof p{font-size:calc(25*var(--u))}
 .natv .destaque .pontos i{width:calc(11*var(--u));height:calc(11*var(--u));border-radius:calc(6*var(--u));margin-left:calc(9*var(--u))}.natv .destaque .pontos.carrega i.sim{width:calc(64*var(--u))}.natv .destaque .pontos.carrega i.sim::after{border-radius:calc(6*var(--u))}
+/* tela de início: letras de sofá e foco bem claro na programação */
+.natv .agora h1{font-size:calc(36*var(--u))}.natv .cartao .de,.natv .cartao .dadosc{font-size:calc(25*var(--u))}.natv .cartao .embr{font-size:calc(30*var(--u))}.natv .vitrine.trocando{opacity:1}
+.natv .bl b{font-size:calc(23*var(--u))}.natv .bl.no b{font-size:calc(25*var(--u))}.natv .bl small{font-size:calc(20*var(--u))}.natv .pista .tq,.natv .agorinha time{font-size:calc(22*var(--u))}.natv .guiac h2,.natv .todosc h2{font-size:calc(34*var(--u))}
+.natv .prateleira h2 .sorteio.ficha{font-size:calc(22*var(--u));height:calc(56*var(--u));border-radius:calc(28*var(--u))}.natv .segue .aov{font-size:calc(19*var(--u));height:calc(34*var(--u))}
+.natv.teclado .lg:focus .bl.no{box-shadow:inset 0 0 0 calc(5*var(--u)) var(--fo)}.natv.teclado .agora .eu:focus{box-shadow:0 0 0 calc(5*var(--u)) var(--fo)}
+.natv .guiac{contain:layout style}

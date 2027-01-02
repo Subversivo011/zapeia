@@ -47,6 +47,16 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 
 Arquivos: `cinema.js`, `cinema.css`, `quero.js` (Letterboxd e Filmow), `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
 
+## Tela de início
+
+Responde *o que assistir agora?*, juntando os canais e o On demand. Vermelho, com o triângulo do logo, é sempre o que está ao vivo. Lilás é o que é da pessoa.
+
+- **Palco**: seis destaques que se alternam entre filme ou série e o que está passando na TV. Passa sozinho a cada 7 segundos, com a marca enchendo até a troca, pelas setas e, no computador, pelas miniaturas. No computador, o canal do destaque começa a tocar sem som.
+- **Abas**: Filmes, Séries, TV aberta, Esportes e as outras trocam o conteúdo ali mesmo, com TV e On demand juntos.
+- **Continue de onde parou**: filmes, séries e canais na mesma fileira.
+- **No ar agora**: a programação em linha do tempo, com a hora atual marcada. No celular vira lista. Favoritos e vistos há pouco vêm primeiro, e só entram canais que mandam a programação. Os dados são de `dados/tv.json` e `dados/fotos.json`.
+- Os filmes e as séries saem prontos de `dados/destaques.json` e `dados/fileiras.json`, então o On demand não precisa estar ligado para a tela abrir.
+
 ## Atualizar agora
 
 Em Configurações, Ajuda, *Atualizar agora* busca canais, programação e versão nova. Se houver versão nova, o app reabre pela abertura, no Início e no mesmo perfil, e avisa que foi atualizado. Sem versão nova, ele não reabre. Quando a versão chega sozinha, sem ninguém pedir, a abertura não se repete.

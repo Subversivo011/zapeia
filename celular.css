@@ -25,7 +25,7 @@
 }
 @media(min-width:761px){.cel #menu .meio{display:none}}
 @media(max-width:350px){.cel #menu button{font-size:9.5px}}
-@media(max-height:430px) and (orientation:landscape){.cartao{height:96vh;min-height:0}.cartao .titulo{font-size:30px}.cel .agora header{padding-top:10px;padding-bottom:6px}}
+@media(max-height:430px) and (orientation:landscape){.cartao{height:96vh;min-height:0}.cartao .titulo{font-size:30px}.cartao .diz{bottom:18px}.cartao .de{margin-bottom:8px;font-size:14px}.cartao .logotipo{max-height:84px}.cartao .embr{margin-top:8px;font-size:15px}.cartao .dadosc{margin-top:4px;font-size:14px}.cartao .tempo{margin-top:8px}.cartao .botao{margin-top:12px;height:44px}.cel .agora header{padding-top:10px;padding-bottom:6px}}
 
 /* ---------- início ---------- */
 .cel .tempo{font-variant-numeric:tabular-nums}
