@@ -37,3 +37,9 @@
 .dia .q-4kh{background:radial-gradient(120% 130% at 100% 0,rgba(255,158,122,.5),rgba(255,158,199,0) 56%),radial-gradient(120% 130% at 0 100%,rgba(84,150,255,.3),rgba(84,150,255,0) 60%),#fff}
 .dia .quali.boa{color:#fff;background:linear-gradient(150deg,#9353fb,#5a1fd0)}.dia .quali.boa small{color:#ece2ff}.dia .quali.boa em{color:#fff;background:rgba(255,255,255,.22)}.dia .quali.boa .irq{background:#fff;color:#5a1fd0}
 .dia .quali.vazq{background:#efe8fb}.dia .maisop,.dia .fontes .andac,.dia .emptq{color:#5d4c7e}
+/* configurações: as cores das partes são as mesmas nos dois modos, com letra e ícone brancos */
+.dia .cor-filmes{--c1:#7c3bf2;--c2:#3c148f}.dia .cor-canais{--c1:#2767dd;--c2:#10357f}.dia .cor-pessoas{--c1:#cb2d6d;--c2:#68103d}.dia .cor-aparelhos{--c1:#0f8a68;--c2:#064537}.dia .cor-aparencia{--c1:#bf5418;--c2:#642606}.dia .cor-ajuda{--c1:#66598a;--c2:#30284a}
+.dia .catc>i,.dia .topoc>i,.dia .conf-parte .linhac>i:not(.foto),.dia .e-sim,.dia .e-ruim{color:#fff}.dia .e-sim{background:#12724a}.dia .e-ruim{background:#8f1d33}.dia .avisoc,.dia .avisoc b{color:#fff}.dia .avisoc{background:#8f1d33}.dia .avisoc span{color:#ffd5da}
+.dia .cel .catc{color:#fff}.dia .cel .catc small{color:rgba(255,255,255,.88)}@media(max-width:899px){.dia .catc{color:#fff}.dia .catc small{color:rgba(255,255,255,.88)}}
+.dia .facilq,.dia .passosq li,.dia .passosq li::before{color:#1d1033}.dia .arrasta{color:#fff}
+.dia .chavef::after{background:#fff}

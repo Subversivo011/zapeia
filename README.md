@@ -6,7 +6,7 @@ TV ao vivo no celular, na TV Samsung e no computador. Os canais vêm do [iptv-or
 
 ## No computador
 
-No navegador do Windows e do Mac, o site oferece um programa para baixar: dois botões fixos no pé do menu lateral, Windows e Mac, que baixam com um clique, uma faixa no Início, o tutorial e Configurações, Ajuda. Os links são `releases/download/programa/Festiflix-Windows.exe` e `Festiflix-Mac.dmg`, e cada arquivo só vai para lá se abrir no teste. TV, celular, tablet, Xbox e Linux não veem a oferta, e o próprio programa se identifica por `window.FestiflixPC` para não oferecer a si mesmo.
+No navegador do Windows e do Mac, o site oferece um programa para baixar: dois botões fixos no pé do menu lateral, Windows e Mac, que baixam com um clique, uma faixa no Início, o tutorial e Configurações, TV e aparelhos. Os links são `releases/download/programa/Festiflix-Windows.exe` e `Festiflix-Mac.dmg`, e cada arquivo só vai para lá se abrir no teste. TV, celular, tablet, Xbox e Linux não veem a oferta, e o próprio programa se identifica por `window.FestiflixPC` para não oferecer a si mesmo.
 
 - O programa fica em `pc/` (Electron). Ele abre o site que está no ar, então as novidades chegam sem baixar de novo.
 - `.github/workflows/programa.yml` monta o `.exe` e o `.dmg`, instala em uma máquina Windows e em um Mac, testa com `pc/testar.mjs` e põe os arquivos na versão `programa`, em Releases. O endereço é sempre o mesmo.
@@ -38,14 +38,17 @@ Filmes e séries com a mecânica do Stremio: capas por catálogo, busca, ficha c
 - **Sinopses em português do Brasil**: vêm do TMDB, para quem tem a chave, ou de `dados/sinopses`, que o mesmo robô preenche. O que faltar é traduzido na hora pela ponte da pessoa (ou por um tradutor público, com limite diário) e fica guardado no aparelho.
 - **Configurar addon**: quem avisa que é configurável (`configurable` ou `configurationRequired` no manifesto) ganha uma engrenagem na lista. Ela abre a página do addon dentro do Fêstiflix, e o link que a página gera entra no lugar do antigo em todos os perfis e aparelhos. Addon da conta do Stremio é trocado só aqui; a conta não muda.
 - **Notas**: IMDb vem do catálogo e a dos críticos do Rotten Tomatoes, da Wikidata. Letterboxd pede uma chave grátis do MDBList.
-- **Quero ver**: em Configurações, Letterboxd, cada perfil liga o seu só com o nome de usuário. A Watchlist pública vem sozinha e é relida a cada três horas. O Fêstiflix pergunta aos addons sobre cada título, aos poucos e só com o On demand na tela, e separa em *Já dá para ver* e *Ainda não*. Com a TorBox ligada, conta o que já está pronto nela; o que ela ainda precisa baixar fica em *Ainda não*, com a etiqueta. Quem lê a lista é o [letterboxd-stremio](https://github.com/harunsahinol/letterboxd-stremio), um conector aberto que recebe só o nome de usuário. Se ele sair do ar, vale a última lista lida. O Filmow bloqueia leitura por outros programas, então não entra.
+- **Lista para ver**: aba do On demand com o que a pessoa quer assistir. Junta, sem repetir, o que ela marcou com **Quero ver** na ficha, a Watchlist do Letterboxd, a lista Quero ver do Filmow e a biblioteca do Stremio. O Fêstiflix pergunta aos addons sobre cada título, aos poucos e só com o On demand na tela, e separa em *Já dá para ver* e *Ainda não*. Com a TorBox ligada, conta o que já está pronto nela; o que ela ainda precisa baixar fica em *Ainda não*, com a etiqueta.
+  - *Letterboxd*: só o nome de usuário, e a Watchlist pública é relida a cada três horas. Quem lê é o [letterboxd-stremio](https://github.com/harunsahinol/letterboxd-stremio), um conector aberto que recebe só esse nome. Se ele sair do ar, vale a última lista lida.
+  - *Filmow*: o site recusa leitura por outros programas, então quem lê é o navegador da pessoa, com um botão guardado nos favoritos. A lista vem por link ou colada, os filmes são achados pelos dois nomes (catálogo do Stremio e Wikidata) e ela viaja com a sincronização.
+- **Destaques**: passam sozinhos a cada 7 segundos e também pelas setas.
 - **Acervo livre** (`acervo/`): filmes em domínio público e curtas abertos, guardados no Internet Archive.
 
-Arquivos: `cinema.js`, `cinema.css`, `quero.js` (lista do Letterboxd), `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
+Arquivos: `cinema.js`, `cinema.css`, `quero.js` (Letterboxd e Filmow), `stremio.js` (protocolo dos addons) e `resolver.js` (manda um magnet para a TorBox da pessoa e devolve o link direto; precisa da ponte).
 
 ## O código de cada pessoa
 
-Cada perfil tem um código de 12 letras e números, em Configurações, *Meu código*, com QR Code. Ele é só daquela pessoa e leva tudo o que ela cadastrou: nome e gatinho, favoritos, conta do Stremio, Letterboxd, addons, chaves de serviços, canais importados, biblioteca, onde parou em cada título e os ajustes do On demand. Ajuste novo, ou serviço novo que se ligue no futuro, entra sozinho: o que não viaja está na lista `FORA_CFG` do `app.js`. A chave da TorBox também fica de fora.
+Cada perfil tem um código de 12 letras e números, em Configurações, TV e aparelhos, *Meu código*, com QR Code. Ele é só daquela pessoa e leva tudo o que ela cadastrou: nome e gatinho, favoritos, conta do Stremio, Letterboxd, Filmow, addons, chaves de serviços, canais importados, Lista para ver, onde parou em cada título e os ajustes do On demand. Ajuste novo, ou serviço novo que se ligue no futuro, entra sozinho: o que não viaja está na lista `FORA_CFG` do `app.js`. A chave da TorBox também fica de fora.
 
 No aparelho novo, a pessoa lê o QR Code ou digita o código em *Já tenho perfil*, e uma tela mostra a porcentagem enquanto tudo chega. Depois disso os aparelhos continuam iguais: o que muda em um vai para os outros, e em cada item vale a mudança mais nova. Quem conecta o Stremio em um aparelho novo também recebe o próprio perfil de volta. A conta do Stremio só é lida.
 

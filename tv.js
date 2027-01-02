@@ -52,7 +52,7 @@ function pedir(o, ped, cb) {
 }
 /* traz do celular a sincronização, a família e as chaves de notas e fichas */
 function trazer(primeira) {
-  return pedir({ t: primeira ? 'Já usa o Fêstiflix no celular?' : 'Ligar com o celular', p: ['Abra o Fêstiflix no celular, entre em Configurações e toque em Ligar uma TV.', 'Digite o código que está embaixo do QR Code.', 'Toque em Enviar para a TV. Seu perfil, canais, addons e notas chegam aqui.'].concat(primeira ? [] : ['Se você usa pelo navegador, basta apontar a câmera.']), x: primeira ? 'Agora não' : '' }, { t: 'tudo' }, function (d) {
+  return pedir({ t: primeira ? 'Já usa o Fêstiflix no celular?' : 'Ligar com o celular', p: ['Abra o Fêstiflix no celular, entre em Configurações, TV e aparelhos, e toque em Ligar uma TV.', 'Digite o código que está embaixo do QR Code.', 'Toque em Enviar para a TV. Seu perfil, canais, addons e notas chegam aqui.'].concat(primeira ? [] : ['Se você usa pelo navegador, basta apontar a câmera.']), x: primeira ? 'Agora não' : '' }, { t: 'tudo' }, function (d) {
     var k = d.k || {}, n = 0, nomes = [], P = window.Par; Object.keys(P.CHAVES).forEach(function (s) { var v = k[s]; if (!v || !/^[\w-]{6,80}$/.test(v)) return; if (s === 'mdb') Z.guardarChave(v); else Z.anotar('api', s, { id: v }); nomes.push(P.CHAVES[s][0]); n++; }); if (n && window.Cinema) window.Cinema.servicos();
     var q = Promise.resolve(), c = /^[0-9A-Z]{12}$/.test(d.c || ''); if (d.n && d.n[0]) q = Z.entrarNuvem(String(d.n[0]), /^[0-9a-f]{20,40}$/.test(d.n[1] || '') ? d.n[1] : ''); else if (d.f && !c) q = Z.entrarFamilia(String(d.f)); else if (nomes.length) Z.recado('Chegou: ' + nomes.join(', '), 5000);
     /* o perfil da pessoa vem junto: ela não faz o gatinho de novo na TV */

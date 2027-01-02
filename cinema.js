@@ -326,8 +326,8 @@ function sair(semAviso) {
 }
 
 /* ---------- biblioteca e ponto em que parou ---------- */
-function biblioteca() { var l = [], tem = {}; Object.keys(S.lib).forEach(function (k) { l.push(S.lib[k]); tem[k] = 1; }); (S.conta && S.conta.lib || []).forEach(function (x) { if (x.lib && !tem[x.id]) l.push(x); }); return l.sort(function (a, b) { return (b.q || 0) - (a.q || 0); }); }
-function naBiblioteca(id) { return !!S.lib[id] || (S.conta && S.conta.lib || []).some(function (x) { return x.lib && x.id === id; }); }
+/* onde o título está guardado: aqui, na conta do Stremio, no Letterboxd ou no Filmow. Tudo isso junto é a Lista para ver */
+function ondeEsta(id) { if (S.lib[id]) return 'aqui'; if ((S.conta && S.conta.lib || []).some(function (x) { return x.lib && x.id === id; })) return 'Stremio'; var g = S.lbx && QV[S.lbx]; if (g && g.l.some(function (x) { return x.id === id; })) return 'Letterboxd'; return listaFw().some(function (x) { return x.id === id; }) ? 'Filmow' : ''; }
 /* o que a pessoa começou e não terminou. Tirar daqui esconde o ponto até ela ver de novo; episódio já terminado continua marcado */
 function continuar() { return emCurso().slice(0, 24); }
 function emCurso() {
@@ -350,15 +350,18 @@ function pagina(nome, fazer) {
 }
 function abrir(caminho) {
   if (!vista) { vista = Z.criarVista('cinema'); vista.classList.add('cine'); vista.addEventListener('error', capaQuebrada, true); }
-  var p = String(caminho || '').split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), nome = p[0] || 'inicio', chave = ['inicio', 'buscar', 'addons', 'biblioteca', 'quero', 'letterboxd'].indexOf(nome) >= 0 ? nome : nome === 'streaming' ? 'streaming/' + p[1] : p.join('/');
+  var p = String(caminho || '').split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), nome = p[0] || 'inicio', chave = ['inicio', 'buscar', 'addons', 'letterboxd', 'filmow'].indexOf(nome) >= 0 ? nome : nome === 'streaming' ? 'streaming/' + p[1] : p.join('/');
   /* com a Fê desligada em Configurações, um link antigo para o Fê recomenda cai no início do On demand */
   if (nome === 'fe' && document.documentElement.classList.contains('semfe')) { Z.enderecar('#cinema'); nome = chave = 'inicio'; }
+  /* #cinema/quero abre o início já na aba; #cinema/filmow/fw1... é a lista que o botão dos favoritos mandou */
+  if (nome === 'quero' || nome === 'biblioteca') { Z.enderecar('#cinema'); if (filtro !== 'quero' || !paginas.inicio) velho = 'tudo'; filtro = 'quero'; nome = chave = 'inicio'; if (paginas.inicio) paginas.inicio._topo = 0; }
+  if (nome === 'filmow' && /^fw1\./.test(p[1] || '')) { Z.enderecar('#cinema/filmow'); receberFw(p[1]); }
   if (nome === 'configurar' && !cfgAlvo) { Z.enderecar('#cinema/addons'); nome = chave = 'addons'; } if (chave !== 'configurar' && paginas.configurar) { vista.removeChild(paginas.configurar); delete paginas.configurar; if (aqui === 'configurar') aqui = ''; }
   if (nome !== 'tocar' && F.aberto) fecharFilme(); if (nome === 'tocar') { if (!F.aberto) Z.enderecar('#cinema'); else return; nome = chave = 'inicio'; }
   if (aqui && paginas[aqui]) { paginas[aqui]._topo = vista.scrollTop; paginas[aqui]._foco = vista.contains(document.activeElement) ? document.activeElement : paginas[aqui]._foco; }
   var volta = paginas[chave] && paginas[chave]._cheia;
   /* só guarda as telas de passagem mais recentes */
-  Object.keys(paginas).forEach(function (k) { if (['inicio', 'buscar', 'addons', 'biblioteca', 'servicos', 'quero', 'letterboxd'].indexOf(k) < 0 && k !== chave && Date.now() - (paginas[k]._quando || 0) > 6e5) { vista.removeChild(paginas[k]); delete paginas[k]; } });
+  Object.keys(paginas).forEach(function (k) { if (['inicio', 'buscar', 'addons', 'servicos', 'letterboxd', 'filmow'].indexOf(k) < 0 && k !== chave && Date.now() - (paginas[k]._quando || 0) > 6e5) { vista.removeChild(paginas[k]); delete paginas[k]; } });
   var pg = pagina(chave); pg._quando = Date.now(); aqui = chave; Object.keys(paginas).forEach(function (k) { paginas[k].classList.toggle('ativa', k === chave); });
   vista.dataset.tela = nome;
   if (nome === 'inicio') { if (!volta || velho === 'tudo') telaInicio(pg); else if (velho === 'livres') { if ($('.delivres', pg)) encherL($('.delivres', pg)); } else if (velho) { linhasDaPessoa(pg); var sg = $('.desug', pg); if (sg && !$('.fileira[aria-busy]', sg)) encherLinha(sg, nossa('sug', filtro || 'movie'), 'lista/' + nossa('sug', filtro || 'movie').k); } velho = ''; }
@@ -366,9 +369,8 @@ function abrir(caminho) {
   else if (nome === 'addons') telaAddons(pg);
   else if (nome === 'configurar') telaConfigurar(pg);
   else if (nome === 'servicos') telaServicos(pg);
-  else if (nome === 'biblioteca') telaBiblioteca(pg);
-  else if (nome === 'quero') { if (!volta || !$('.gq', pg) !== !S.lbx) telaQuero(pg); else pintarQuero(pg); }
   else if (nome === 'letterboxd') telaLb(pg);
+  else if (nome === 'filmow') telaFw(pg);
   else if (nome === 'streaming') { if (!volta || p[2]) telaStreaming(pg, p[1], p[2]); }
   else if (nome === 'lista') { if (!volta) telaLista(pg, p[1], p[2] || ''); }
   else if (nome === 'fe') { if (!volta) telaFe(pg, p[1] || ''); }
@@ -377,13 +379,13 @@ function abrir(caminho) {
   else if (nome === 'titulo') telaTitulo(pg, p[1], p[2]);
   else if (nome === 'fontes') telaFontes(pg, p[1], p[2], p[3] || p[2]);
   else { Z.enderecar('#cinema'); return abrir(''); }
-  if (S.lbx) { lerQuero(); andarQuero(); }
+  if (temLista()) { lerQuero(); andarQuero(); }
   pg._cheia = true; vista.scrollTop = volta && nome !== 'fontes' ? pg._topo || 0 : 0;
   if (Z.corpo.classList.contains('teclado') && !(volta && pg._foco && pg.contains(pg._foco))) setTimeout(function () { if (aqui === chave && !pg.contains(document.activeElement)) Z.focar($('.destaque .botao,.botao,.poster,.fonte,button', pg), true); }, 60); else if (volta && pg._foco && pg.contains(pg._foco) && Z.corpo.classList.contains('teclado')) Z.focar(pg._foco, true);
 }
 function ir() { Z.ir('cinema/' + Array.prototype.map.call(arguments, function (x) { return encodeURIComponent(encodeURIComponent(x)); }).join('/')); }
 /* mudou o que está guardado: as telas prontas são refeitas quando a pessoa voltar a elas */
-function mudou() { velho = 'tudo'; Object.keys(paginas).forEach(function (k) { if (/^(lista|streaming)\//.test(k) && k !== aqui) { vista.removeChild(paginas[k]); delete paginas[k]; } }); if (vista && aqui === 'inicio' && vista.classList.contains('viva') && vista.scrollTop < 40) { velho = ''; telaInicio(paginas.inicio); } if (vista && aqui === 'addons') telaAddons(paginas.addons); if (vista && aqui === 'biblioteca') telaBiblioteca(paginas.biblioteca); }
+function mudou() { velho = 'tudo'; Object.keys(paginas).forEach(function (k) { if (/^(lista|streaming)\//.test(k) && k !== aqui) { vista.removeChild(paginas[k]); delete paginas[k]; } }); if (vista && aqui === 'inicio' && vista.classList.contains('viva') && vista.scrollTop < 40) { velho = ''; telaInicio(paginas.inicio); } if (vista && aqui === 'addons') telaAddons(paginas.addons); }
 function capaQuebrada(e) { var i = e.target; if (!i || i.tagName !== 'IMG') return; var c = i.closest('.poster .foto,.cont .foto'); if (c) { c.classList.add('sem'); i.parentNode.removeChild(i); } else if (i.classList.contains('logotipo')) { var h = i.parentNode.querySelector('h1,h2'); if (h) h.classList.remove('escondido'); i.parentNode.removeChild(i); } else if (i.parentNode) i.parentNode.classList.add('sem'), i.parentNode.removeChild(i); }
 function topo(t, volta, botoes) { return '<header class="alto">' + (volta ? '<button class="redondo" data-cine="volta" aria-label="Voltar">' + ico('volta') + '</button>' : '') + '<h1>' + esc(t) + '</h1>' + (botoes || '') + '</header>'; }
 function botaoR(faz, icone, nome) { return '<button class="redondo" data-cine="' + faz + '" aria-label="' + nome + '">' + ico(icone) + '</button>'; }
@@ -450,10 +452,10 @@ function pintarOficiais(pg, sv, m, l) {
 }
 function semAcento(s) { s = String(s || '').toLowerCase(); return (s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s).replace(/[^a-z0-9]+/g, ''); }
 function telaInicio(pg) {
-  pg.innerHTML = topo('On demand', false, botaoR('buscar', 'lupa', 'Buscar filmes e séries') + (Z.cel() ? '<button class="redondo" data-vai="config" aria-label="Configurações">' + Z.risco('engrenagem') + '</button>' : botaoR('addons', 'pecas', 'Addons e conta do Stremio'))) + '<section class="destaque"><div class="palcos"></div></section><div class="filtros soltos">' + [['', 'Tudo'], ['movie', 'Filmes'], ['series', 'Séries']].map(function (x) { return '<button class="ficha' + (filtro === x[0] ? ' sim' : '') + '" data-cine="filtro" data-k="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="ficha" data-cine="biblioteca">Minha biblioteca</button>' + (S.lbx ? '<button class="ficha" data-cine="verq">Quero ver</button>' : '') + '</div><div class="corpo"><div class="vazio espera">Abrindo os catálogos</div></div>';
-  var cx = $('.corpo', pg), eu = pg._vez = (pg._vez || 0) + 1;
+  pg.innerHTML = topo('On demand', false, botaoR('buscar', 'lupa', 'Buscar filmes e séries') + (Z.cel() ? '<button class="redondo" data-vai="config" aria-label="Configurações">' + Z.risco('engrenagem') + '</button>' : botaoR('addons', 'pecas', 'Addons e conta do Stremio'))) + '<section class="destaque"><div class="palcos"></div></section><div class="filtros soltos">' + [['', 'Tudo'], ['movie', 'Filmes'], ['series', 'Séries'], ['quero', 'Lista para ver']].map(function (x) { return '<button class="ficha' + (filtro === x[0] ? ' sim' : '') + '" data-cine="filtro" data-k="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="corpo"><div class="vazio espera">Abrindo os catálogos</div></div>';
+  var cx = $('.corpo', pg), eu = pg._vez = (pg._vez || 0) + 1, sel = $('.filtros .sim', pg); if (sel) sel.parentNode.scrollLeft = sel.offsetLeft + sel.offsetWidth + 20 - sel.parentNode.clientWidth;
   preparar().then(function () {
-    if (eu !== pg._vez) return; cx.innerHTML = ''; var l = catalogos(filtro);
+    if (eu !== pg._vez) return; cx.innerHTML = ''; if (filtro === 'quero') return abaQuero(pg, cx); var l = catalogos(filtro);
     if (!S.conta && !S.semConvite) cx.insertAdjacentHTML('beforeend', '<section class="convite"><div><h2>Tem conta no Stremio?</h2><p>Conecte para trazer os seus addons, a sua biblioteca e o que você estava assistindo.</p></div><button class="botao forte" data-cine="conectar">Conectar</button><button class="botao leve" data-cine="semconvite">Agora não</button></section>');
     linhasDaPessoa(pg);
     if (!ativos().length) linhaLivres(cx); if (!ativos().length) return cx.insertAdjacentHTML('beforeend', '<div class="vazio"><strong>Os addons não responderam.</strong>Confira a internet ou veja os addons.<br><button class="botao leve" data-cine="addons">Ver addons</button></div>');
@@ -676,10 +678,11 @@ function encherGradec(gr, k, g) {
   mais();
 }
 function linhasDaPessoa(pg) {
-  var cx = $('.corpo', pg), c = continuar().filter(function (x) { return !filtro || x.t === filtro; }), b = biblioteca().filter(function (x) { return !filtro || x.t === filtro; }), antes = $('.secao,.estante:not(.pessoal)', cx), foco = document.activeElement, era = pg._foco;
+  if (filtro === 'quero') return pintarQuero(pg);
+  var cx = $('.corpo', pg), c = continuar().filter(function (x) { return !filtro || x.t === filtro; }), antes = $('.secao,.estante:not(.pessoal)', cx), foco = document.activeElement, era = pg._foco;
   $$('.pessoal', cx).forEach(function (s) { cx.removeChild(s); });
-  function por(s) { s.classList.add('pessoal'); if (antes) cx.insertBefore(s, antes); } if (c.length) por(estante(cx, 'Continuar assistindo', c.map(htmlCont).join(''))); if (b.length) { por(estante(cx, 'Minha biblioteca', b.slice(0, 30).map(htmlPoster).join(''), 'biblioteca')); emPortugues(b.slice(0, 30)); olharNotas(cx); }
-  if (S.lbx) { var q = linhaQ(cx); if (q) { por(q); olharNotas(cx); } }
+  function por(s) { s.classList.add('pessoal'); if (antes) cx.insertBefore(s, antes); } if (c.length) por(estante(cx, 'Continuar assistindo', c.map(htmlCont).join('')));
+  if (temLista()) { var q = linhaQ(cx); if (q) { por(q); olharNotas(cx); } }
   if (era && !cx.contains(era) && era !== foco) pg._foco = $('.pessoal .cont', cx) || era;
 }
 var TONS = ['#8b2fd6', '#d6336c', '#2f6bd6', '#c2571a', '#1f8f6b', '#7a2ff5', '#a3293d', '#2b7f9e', '#9c6a14', '#5b3bd1'];
@@ -717,7 +720,23 @@ function pintarDestaque(s, m) {
       if (m.length > 1) s.insertAdjacentHTML('beforeend', '<div class="pontos" aria-hidden="true">' + m.map(function (_, i) { return '<i' + (i ? '' : ' class="sim"') + '></i>'; }).join('') + '</div>');
       p.addEventListener('scroll', function () { var i = Math.round(p.scrollLeft / p.clientWidth); $$('.pontos i', s).forEach(function (b, j) { b.classList.toggle('sim', i === j); }); }, { passive: true });
       p.addEventListener('focusin', function (e) { var a = e.target.closest('.palco'); if (a) p.scrollLeft = a.offsetLeft; });
+      if (m.length > 1) passarSozinho(s, p, m.length);
     }
+}
+/* os destaques passam sozinhos a cada 7 segundos e também pelas setas. Param enquanto a pessoa mexe neles, com o mouse em cima, com a tela rolada para baixo, com um filme aberto ou se o aparelho pede menos movimento */
+var tDest = 0;
+function passarSozinho(s, p, n) {
+  var mexeu = Date.now(), calmo = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, emCima = false; function toca() { mexeu = Date.now(); } function onde() { return Math.round(p.scrollLeft / Math.max(1, p.clientWidth)); }
+  s._passa = function (d) {
+    var i = onde(), v = (i + d + n) % n, a = document.activeElement; mexeu = Date.now(); if (Z.corpo.classList.contains('teclado') && p.contains(a)) { a = $('.botao', p.children[v]); if (a) return Z.focar(a, true); }
+    if (Math.abs(v - i) === 1 && !calmo) return Z.rolar(p, 'left', v * p.clientWidth); p.classList.add('trocando'); setTimeout(function () { p.style.scrollBehavior = 'auto'; p.scrollLeft = v * p.clientWidth; p.style.scrollBehavior = ''; p.classList.remove('trocando'); }, calmo ? 0 : 220);
+  };
+  s.insertAdjacentHTML('beforeend', [[-1, 'volta', 'Destaque anterior'], [1, 'vai', 'Próximo destaque']].map(function (x) { return '<button class="setad ' + (x[0] < 0 ? 'antes' : 'depois') + '" data-cine="passad" data-k="' + x[0] + '" tabindex="-1" aria-label="' + x[2] + '">' + ico(x[1]) + '</button>'; }).join(''));
+  ['touchstart', 'touchend', 'wheel', 'pointerdown'].forEach(function (e) { s.addEventListener(e, toca, { passive: true }); }); s.addEventListener('mouseenter', function () { emCima = true; }); s.addEventListener('mouseleave', function () { emCima = false; toca(); });
+  clearInterval(tDest); if (calmo) return; tDest = setInterval(function () {
+    if (!document.contains(s)) return clearInterval(tDest); if (document.hidden || F.aberto || aqui !== 'inicio' || !vista.classList.contains('viva')) return toca();
+    if ((emCima && !('ontouchstart' in window)) || Date.now() - mexeu < 7000 || (Z.naTV && Date.now() - teclou < 9000) || vista.scrollTop > s.offsetHeight * .55 || document.getElementById('boas') || !(document.getElementById('escolha') || { hidden: true }).hidden) return; s._passa(1);
+  }, 1000);
 }
 function dados(m, dur) { return [m.a && esc(String(m.a).replace(/[–-]$/, '')), dur && esc(dur), (m.g || []).length && esc((m.g || []).slice(0, 3).map(pt).join(', '))].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(''); }
 
@@ -735,16 +754,20 @@ function telaLista(pg, chave, g) {
     encherGradec($('.gradec', pg), k, g);
   });
 }
-function telaBiblioteca(pg) {
-  var l = biblioteca(); pg.innerHTML = topo('Minha biblioteca', true) + (l.length ? '<div class="gradec">' + l.map(htmlPoster).join('') + '</div>' : '<div class="vazio"><strong>Sua biblioteca está vazia.</strong>Abra um filme ou uma série e toque em Salvar.' + (S.conta ? '' : ' Quem tem conta no Stremio pode trazer a de lá.<br><button class="botao forte" data-cine="conectar">Conectar Stremio</button>') + '</div>'); emPortugues(l); olharNotas(pg);
-}
-/* ---------- quero ver: a lista de desejos do Letterboxd (quero.js), separada no que já dá para assistir aqui e no que ainda não.
+/* ---------- Lista para ver: o que a pessoa marcou com Quero ver, mais as listas do Letterboxd e do Filmow (quero.js) e a biblioteca do Stremio, separado no que já dá para assistir aqui e no que ainda não.
    Cada perfil liga o seu (S.lbx). As listas lidas ficam em zapeia-quero. O que os addons responderam sobre cada título fica em zapeia-tem: [3 toca, 2 precisa baixar antes ou 0 ninguém tem, quando] ---------- */
 var QV = guardado2('zapeia-quero'), TEM = guardado2('zapeia-tem'), lendoQ = null, erroQ = '', tentouQ = 0, nQ = 0, feitosQ = 0, tQ = 0, tPintaQ = 0, tTem = 0, comAddons = false, emVer = {}, deuErro = {}, falhasQ = {}, livreTT = null, teclou = 0, mudaramQ = []; TEM.l = TEM.l || {}; TEM.a = TEM.a || {};
 function guardado2(k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
 function guardar2(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function salvarTem() { clearTimeout(tTem); tTem = setTimeout(function () { var ks = Object.keys(TEM.l); if (ks.length > 4000) ks.sort(function (a, b) { return TEM.l[a][1] - TEM.l[b][1]; }).slice(0, 1000).forEach(function (k) { delete TEM.l[k]; }); guardar2('zapeia-tem', TEM); }, 1500); }
-function daQuero() { var g = S.lbx && QV[S.lbx]; return (g ? g.l : []).filter(function (m) { return aqui !== 'inicio' || !filtro || m.t === filtro; }); }
+/* a Lista para ver: o que foi marcado aqui, o Letterboxd, o Filmow e a biblioteca do Stremio, nessa ordem e sem repetir, mesmo quando o código muda de um para outro. Nas abas Filmes e Séries, só o que é de cada uma */
+var listaC = { k: '', l: [] };
+function daQuero() {
+  var g = S.lbx && QV[S.lbx], f = listaFw(), ks = Object.keys(S.lib), st = S.conta && S.conta.lib || [], k = [S.lbx, g ? g.q + '.' + g.l.length : '', S.fwx, f.length, fwC.q, ks.join(), st.length, st[0] && st[0].q].join('|'), tem;
+  if (k !== listaC.k) { tem = {}; listaC = { k: k, l: ks.map(function (x) { return S.lib[x]; }).sort(function (a, b) { return (b.q || 0) - (a.q || 0); }).concat(g ? g.l : [], f, st.filter(function (x) { return x.lib; }).sort(function (a, b) { return (b.q || 0) - (a.q || 0); })).filter(function (m) { if (!m || !m.id || jaTem(tem, m)) return false; guardarMarcas(tem, m); return true; }) }; }
+  return aqui === 'inicio' && /^(movie|series)$/.test(filtro) ? listaC.l.filter(function (m) { return m.t === filtro; }) : listaC.l;
+}
+function naAbaQ() { return aqui === 'inicio' && filtro === 'quero'; }
 function lerDe(u) {
   return Z.biblioteca('quero.js').then(function () { return window.Quero.ler(u); }).then(function (r) {
     var g = QV[u], us; if (r.parcial && g && g.l.length > r.l.length) { g.q = Date.now(); g.parcial = 1; } else if (r.l.length) QV[u] = { q: Date.now(), l: r.l, parcial: r.parcial ? 1 : 0 }; else if (g) { g.q = Date.now(); g.l = []; }
@@ -768,7 +791,7 @@ function separarQ() {
 }
 /* pergunta a um addon por vez, começando por quem mais acerta, e para no primeiro que tiver um vídeo que toque */
 function conferirTem(m) {
-  var v = m.t === 'series' ? m.id + ':1:1' : m.id, todos = ativos().filter(function (a) { return !/watchhub|opensubtitles/i.test(a.u) && P.atende(a.m, 'stream', m.t, v); }), l = todos.filter(function (a) { return !(falhasQ[a.u] && falhasQ[a.u][1] > Date.now()); }), melhor = 0, caiu = todos.length - l.length;
+  var v = m.t === 'movie' ? m.id : /^kitsu:/.test(m.id) ? m.id + ':1' : /^tt/.test(m.id) || m.t === 'series' ? m.id + ':1:1' : m.id, todos = ativos().filter(function (a) { return !/watchhub|opensubtitles/i.test(a.u) && P.atende(a.m, 'stream', m.t, v); }), l = todos.filter(function (a) { return !(falhasQ[a.u] && falhasQ[a.u][1] > Date.now()); }), melhor = 0, caiu = todos.length - l.length;
   l.sort(function (a, b) { return (TEM.a[b.m.id] || 0) - (TEM.a[a.m.id] || 0); }); function achou(a) { TEM.a[a.m.id] = (TEM.a[a.m.id] || 0) + 1; return 3; }
   return (function vai(i) {
     if (i >= l.length) return Promise.resolve(melhor || (caiu ? -1 : 0)); var a = l[i];
@@ -784,65 +807,104 @@ function conferirTem(m) {
 }
 function videoQ() { return ativos().filter(function (a) { return !/watchhub|opensubtitles/i.test(a.u) && P.atende(a.m, 'stream', 'movie', 'tt0000001'); }); }
 function paradosQ() { var l = videoQ(); return l.length > 0 && l.every(function (a) { return falhasQ[a.u] && falhasQ[a.u][1] > Date.now(); }); }
-/* confere aos poucos e só com o On demand na tela: nunca com um filme aberto nem enquanto a pessoa escolhe onde assistir. No início, só um pedaço da lista; em Quero ver, a lista toda */
+/* confere aos poucos e só com o On demand na tela: nunca com um filme aberto nem enquanto a pessoa escolhe onde assistir. Nas outras abas, só um pedaço da lista; em Quero ver, a lista toda */
 function andarQuero() {
-  clearTimeout(tQ); if (!S.lbx || !vista || !vista.classList.contains('viva') || document.hidden) return;
+  clearTimeout(tQ); if (!temLista() || !vista || !vista.classList.contains('viva') || document.hidden) return;
   if (F.aberto || navigator.onLine === false || /^(titulo|fontes)\//.test(aqui) || (Z.naTV && Date.now() - teclou < 2500)) { tQ = setTimeout(andarQuero, 3000); return; }
   if (!comAddons) { preparar().then(function () { comAddons = true; andarQuero(); }); return; }   /* sem os addons abertos, pareceria que ninguém tem nada */
   if (!livreTT) { livreTT = {}; livres().then(function (lv) { lv.forEach(function (x) { if (x.tt && x.y) livreTT[x.tt] = 1; }); repintarQ(); }, function () {}); }
   var s = marcaDe(ativos().map(function (a) { return a.u; }).sort().join(' ') + nuvemPronta()), l, m; if (TEM.s !== s) { TEM.s = s; Object.keys(TEM.l).forEach(function (k) { TEM.l[k][1] = 0; }); salvarTem(); }   /* mudaram os addons: o que se sabia continua na tela, mas é conferido de novo */
   if (paradosQ()) { tQ = setTimeout(andarQuero, 2e4); return; }
-  l = daQuero().filter(faltaVer); while (l.length && nQ < (Z.naTV ? 1 : 2) && (aqui === 'quero' || feitosQ < 60)) { m = l.shift(); nQ++; feitosQ++; conferirUm(m); }
+  l = daQuero().filter(faltaVer); while (l.length && nQ < (Z.naTV ? 1 : 2) && (naAbaQ() || feitosQ < 60)) { m = l.shift(); nQ++; feitosQ++; conferirUm(m); }
 }
 function conferirUm(m) {
   emVer[m.id] = 1; conferirTem(m).catch(function () { return -1; }).then(function (s) { nQ--; delete emVer[m.id]; if (s < 0) deuErro[m.id] = Date.now(); else { TEM.l[m.id] = [s, Date.now()]; mudaramQ.push(m.id); salvarTem(); } repintarQ(); clearTimeout(tQ); tQ = setTimeout(andarQuero, 700); });
 }
 function repintarQ(ja) {
   if (!ja) { if (!tPintaQ) tPintaQ = setTimeout(function () { tPintaQ = 0; pinta(); }, 800); return; } clearTimeout(tPintaQ); tPintaQ = 0; pinta();
-  function pinta() { if (!vista) return; if (paginas.letterboxd) pintarLb(); if (paginas.quero) pintarQuero(paginas.quero); if (paginas.inicio && aqui === 'inicio') pintarLinhaQ(); else velho = velho || 'linhas'; mudaramQ = []; }
+  function pinta() { if (!vista) return; if (paginas.letterboxd) pintarLb(); if (paginas.filmow) pintarFw(); if (naAbaQ()) pintarQuero(paginas.inicio); else if (paginas.inicio && aqui === 'inicio') pintarLinhaQ(); else velho = velho || 'linhas'; mudaramQ = []; }
 }
-function dizerQ(r) { var n = r.ja.length; return n ? Z.conta(n, 'título', 'títulos') + ' da sua lista do Letterboxd já ' + (n > 1 ? 'podem ser vistos' : 'pode ser visto') + ' aqui.' : r.falta ? 'Vendo o que da sua lista do Letterboxd já dá para assistir aqui.' : 'Nada da sua lista do Letterboxd toca aqui ainda.'; }
-/* na tela inicial: primeiro o que já toca. Enquanto nada foi conferido, a lista como ela é */
-function linhaQ(cx) { var r = separarQ(), l; if (!r.tudo.length) return null; l = (r.ja.length ? r.ja : r.tudo).slice(0, 30); var s = estante(cx, 'Quero ver', l.map(htmlPosterQ).join(''), 'quero'); s.classList.add('dequero'); $('.fileira', s).insertAdjacentHTML('beforebegin', '<p class="porque">' + dizerQ(r) + '</p>'); s._so = !!r.ja.length; emPortugues(l.filter(function (m) { return !m.k; })); return s; }
+function rotuloQ(id) { return ondeEsta(id) ? ico('feito') + '<span>Na lista</span>' : ico('mais') + '<span>Quero ver</span>'; }
+function dizerQ(r) { var n = r.ja.length; return n ? Z.conta(n, 'título', 'títulos') + ' da sua lista já ' + (n > 1 ? 'podem ser vistos' : 'pode ser visto') + ' aqui.' : r.falta ? 'Vendo o que da sua lista já dá para assistir aqui.' : 'Nada da sua lista toca aqui ainda.'; }
+/* nas abas Tudo, Filmes e Séries: uma fileira com a lista, começando pelo que já toca */
+function linhaQ(cx) { var r = separarQ(), l, s; if (!r.tudo.length) return null; l = r.ja.concat(r.tudo.filter(function (m) { return r.ja.indexOf(m) < 0; })).slice(0, 30); s = estante(cx, 'Lista para ver', l.map(htmlPosterQ).join(''), 'quero'); $('h2 button', s).dataset.cine = 'filtro'; s.classList.add('dequero'); $('.fileira', s).insertAdjacentHTML('beforebegin', '<p class="porque">' + dizerQ(r) + '</p>'); emPortugues(l.filter(function (m) { return !m.k; })); return s; }
+/* a ordem não muda com a pessoa olhando: só os sinais de quem já toca e o texto */
 function pintarLinhaQ() {
-  var s = $('.dequero', paginas.inicio), r, f, tem = {}; if (!s) { if (daQuero().length && $('.estante', paginas.inicio)) linhasDaPessoa(paginas.inicio); return; } r = separarQ(); $('.porque', s).textContent = dizerQ(r); f = $('.fileira', s);
-  if (!s._so && r.ja.length && !s.contains(document.activeElement)) { f.innerHTML = ''; s._so = true; } if (!s._so) return;
-  $$('.poster', f).forEach(function (x) { tem[x.dataset.id] = 1; }); var n = r.ja.filter(function (m) { return !tem[m.id]; }).slice(0, Math.max(0, 30 - f.children.length)); if (n.length) { f.insertAdjacentHTML('beforeend', n.map(htmlPosterQ).join('')); emPortugues(n); olharNotas(f); }
+  var s = $('.dequero', paginas.inicio), f, tem = {}, n; if (!s) { if (daQuero().length && $('.estante', paginas.inicio)) linhasDaPessoa(paginas.inicio); return; } $('.porque', s).textContent = dizerQ(separarQ()); f = $('.fileira', s); marcarQ(f, daQuero());
+  $$('.poster', f).forEach(function (x) { tem[x.dataset.id] = 1; }); n = daQuero().filter(function (m) { return !tem[m.id]; }).slice(0, Math.max(0, 30 - f.children.length)); if (n.length) { f.insertAdjacentHTML('beforeend', n.map(htmlPosterQ).join('')); emPortugues(n); olharNotas(f); }
 }
+function marcarQ(cx, l) { mudaramQ.forEach(function (i) { var x = $('.poster[data-id="' + i + '"] .foto', cx), m, v; if (!x) return; v = $('.temq,.baixaq', x); if (v) x.removeChild(v); m = l.filter(function (y) { return y.id === i; })[0]; if (m) x.insertAdjacentHTML('beforeend', seloQ(m)); }); }
 function seloQ(m) { var s = temAqui(m); return s === 3 ? '<i class="temq">' + ico('toca') + '</i>' : s === 2 ? '<i class="baixaq">Precisa baixar</i>' : ''; }
 /* título que o catálogo não conhece abre a busca com o nome dele */
 function htmlPosterQ(m) { var h = htmlPoster(m); if (m.k) h = h.replace('data-cine="titulo"', 'data-cine="buscarn"'); return h.replace('</span><span class="nome">', seloQ(m) + '</span><span class="nome">'); }
-function telaQuero(pg) {
-  pg._aba = pg._aba || 'ja'; pg.innerHTML = topo('Quero ver', true, '<button class="redondo" data-cine="lerq" aria-label="Atualizar a lista">' + Z.risco('gira') + '</button><button class="redondo" data-cine="contaq" aria-label="Conta do Letterboxd">' + Z.risco('engrenagem') + '</button>') + (S.lbx ? '<p class="porque"></p><div class="filtros soltos"></div><div class="gradec gq"></div><div class="nadaq"></div>' : '<div class="vazio"><strong>Traga a sua lista do Letterboxd.</strong>Aqui aparece tudo que você quer ver, separado no que já dá para assistir.<br><button class="botao forte" data-cine="contaq">Conectar o Letterboxd</button></div>');
-  pg._l = null; if (S.lbx) pintarQuero(pg);
+/* a aba Lista para ver do início. O destaque do alto é da própria lista: só entra o que já toca e tem imagem grande */
+function abaQuero(pg, cx) {
+  pg._l = null;
+  cx.innerHTML = temLista() ? '<div class="altoq"><p class="porque txq" role="status"></p>' + (S.lbx ? '<button class="redondo" data-cine="lerq" aria-label="Ler a lista de novo">' + Z.risco('gira') + '</button>' : '') + '<button class="redondo" data-cine="contaq" aria-label="Letterboxd e Filmow">' + Z.risco('engrenagem') + '</button></div><div class="tiras abasq"></div><div class="gradec gq"></div><div class="nadaq"></div>' :
+    '<div class="vazio"><strong>Sua Lista para ver está vazia.</strong>Abra um filme ou uma série e toque em Quero ver. Ou traga a lista que você já tem, e o Fêstiflix separa o que dá para assistir aqui.<br><button class="botao forte" data-cine="ligarq" data-k="letterboxd">Usar o Letterboxd</button><button class="botao leve" data-cine="ligarq" data-k="filmow">Usar o Filmow</button></div>';
+  if (temLista()) pintarQuero(pg); var s = $('.destaque', pg), l = separarQ().ja.filter(function (m) { return /^tt/.test(m.id); }).slice(0, 12), bons = []; if (!l.length) return s.classList.add('nada');
+  Promise.all(l.map(function (m) { return new Promise(function (ok) { var i = new Image(), u = 'https://images.metahub.space/background/medium/' + m.id + '/img'; i.referrerPolicy = 'no-referrer'; i.onload = function () { if (i.naturalWidth > 300) bons.push({ id: m.id, t: m.t, n: m.n, a: m.a, f: u, l: 'https://images.metahub.space/logo/medium/' + m.id + '/img', g: [], r: '', o: l.indexOf(m) }); ok(); }; i.onerror = ok; setTimeout(ok, 5000); i.src = u; }); })).then(function () {
+    if (!s.parentNode || filtro !== 'quero') return; if (!bons.length) return s.classList.add('nada'); pintarDestaque(s, bons.sort(function (a, b) { return a.o - b.o; }).slice(0, 6));
+  });
 }
 function pintarQuero(pg) {
-  var gr = $('.gq', pg); if (!gr) return; var r = separarQ(), l = r[pg._aba], n = r.tudo.length, tem = {}, novos; 
-  $('.porque', pg).textContent = (lendoQ && !n ? 'Lendo a sua lista no Letterboxd.' : n ? Z.conta(n, 'título', 'títulos') + ' na lista de @' + S.lbx + '.' + (!r.falta ? '' : paradosQ() ? ' Seus addons não estão respondendo agora. O Fêstiflix tenta de novo sozinho.' : ' Conferindo nos seus addons, faltam ' + num(r.falta) + '.') : '') + (erroQ && !lendoQ ? ' ' + erroQ : '');
-  var fs = $('.filtros', pg), foco = fs.contains(document.activeElement) && document.activeElement.dataset.k, h = [['ja', 'Já dá para ver', r.ja.length], ['nao', 'Ainda não', r.nao.length], ['tudo', 'Tudo', n]].map(function (x) { return '<button class="ficha' + (x[0] === pg._aba ? ' sim' : '') + '" data-cine="abaq" data-k="' + x[0] + '" aria-pressed="' + (x[0] === pg._aba) + '">' + x[1] + ' <small>' + num(x[2]) + '</small></button>'; }).join(''); if (fs._h !== h) { fs._h = h; fs.innerHTML = h; if (foco) { foco = $('[data-k="' + foco + '"]', fs); if (foco) foco.focus(); } }
+  var gr = $('.gq', pg); if (!gr) { if (temLista() && $('.corpo', pg)) abaQuero(pg, $('.corpo', pg)); return; } var r = separarQ(), l, n = r.tudo.length, tem = {}, novos, h; if (!pg._aba || pg._cedo) { pg._cedo = !n; pg._aba = !n || r.ja.length || r.falta ? 'ja' : 'tudo'; } l = r[pg._aba];
+  $('.txq', pg).textContent = (lendoQ && !n ? 'Lendo a sua lista.' : n ? Z.conta(n, 'título', 'títulos') + ' na lista.' + (!r.falta ? '' : paradosQ() ? ' Seus addons não estão respondendo agora. O Fêstiflix tenta de novo sozinho.' : ' Conferindo nos seus addons, faltam ' + num(r.falta) + '.') : '') + (erroQ && !lendoQ ? ' ' + erroQ : '');
+  var fs = $('.abasq', pg), foco = fs.contains(document.activeElement) && document.activeElement.dataset.k; h = [['ja', 'Já dá para ver', r.ja.length], ['nao', 'Ainda não', r.nao.length], ['tudo', 'Tudo', n]].map(function (x) { return '<button class="tira' + (x[0] === pg._aba ? ' sim' : '') + '" data-cine="abaq" data-k="' + x[0] + '" aria-pressed="' + (x[0] === pg._aba) + '">' + x[1] + ' <small>' + num(x[2]) + '</small></button>'; }).join(''); if (fs._h !== h) { fs._h = h; fs.innerHTML = h; if (foco) { foco = $('[data-k="' + foco + '"]', fs); if (foco) foco.focus(); } }
   l.forEach(function (m) { tem[m.id] = 1; });
   /* o que chegou entra no fim; se algo saiu da lista, ela é refeita */
   if (!pg._l || pg._l.some(function (m) { return !tem[m.id]; })) { pg._l = l.slice(); pg._n = 0; gr.innerHTML = ''; gr.classList.toggle('soja', pg._aba === 'ja'); maisQ(pg); }
   else { tem = {}; pg._l.forEach(function (m) { tem[m.id] = 1; }); novos = l.filter(function (m) { return !tem[m.id]; }); if (novos.length) { pg._l = pg._l.concat(novos); if (!$('.fim', gr)) maisQ(pg); } }
-  if (pg._aba === 'tudo') mudaramQ.forEach(function (i) { var x = $('.poster[data-id="' + i + '"] .foto', gr), m, v; if (!x) return; v = $('.temq,.baixaq', x); if (v) x.removeChild(v); m = pg._l.filter(function (y) { return y.id === i; })[0]; if (m) x.insertAdjacentHTML('beforeend', seloQ(m)); });
-  h = l.length || (lendoQ && !n) ? '' : !n ? erroQ ? '<button class="botao leve" data-cine="lerq">Tentar de novo</button>' : '<strong>A sua lista está vazia.</strong>O que você marcar na Watchlist do Letterboxd aparece aqui.' : pg._aba === 'nao' ? r.falta ? '' : '<strong>Tudo da sua lista já dá para assistir.</strong>' : r.falta ? '<strong>Conferindo a sua lista.</strong>O que já dá para assistir aparece aqui aos poucos.' : '<strong>Nada da sua lista toca aqui ainda.</strong>Quem traz os vídeos são os addons. O Fêstiflix confere de novo sozinho.<br><button class="botao leve" data-cine="addons">Ver addons</button>'; var v = $('.nadaq', pg); if (v._h !== h) { v._h = h; v.className = 'nadaq' + (h ? ' vazio' : ''); v.innerHTML = h; }
+  if (pg._aba === 'tudo') marcarQ(gr, pg._l);
+  h = l.length || (lendoQ && !n) ? '' : !n ? erroQ ? '<button class="botao leve" data-cine="lerq">Tentar de novo</button>' : '<strong>A sua lista está vazia.</strong>O que você marcar para ver no Letterboxd ou no Filmow aparece aqui.' : pg._aba === 'nao' ? r.falta ? '' : '<strong>Tudo da sua lista já dá para assistir.</strong>' : r.falta ? '<strong>Conferindo a sua lista.</strong>O que já dá para assistir aparece aqui aos poucos.' : '<strong>Nada da sua lista toca aqui ainda.</strong>Quem traz os vídeos são os addons. O Fêstiflix confere de novo sozinho.<br><button class="botao leve" data-cine="addons">Ver addons</button>'; var v = $('.nadaq', pg); if (v._h !== h) { v._h = h; v.className = 'nadaq' + (h ? ' vazio' : ''); v.innerHTML = h; }
 }
 function maisQ(pg) {
   var gr = $('.gq', pg), p = pg._l.slice(pg._n, pg._n + (Z.naTV ? 32 : 60)); if (!p.length) return; pg._n += p.length; gr.insertAdjacentHTML('beforeend', p.map(htmlPosterQ).join('')); emPortugues(p.filter(function (m) { return !m.k; })); olharNotas(gr);
   if (pg._n < pg._l.length) { var z = document.createElement('i'); z.className = 'fim'; gr.appendChild(z); Z.aparecer(z, vista, function () { if (!z.parentNode) return; gr.removeChild(z); maisQ(pg); }); }
 }
-/* a conta: só o nome de usuário, sem senha */
+/* as duas contas. Letterboxd: só o nome de usuário, sem senha */
 function telaLb(pg) { pg.innerHTML = topo('Letterboxd', true) + '<section class="servf lbf"></section><p class="credits">O Fêstiflix só lê a lista pública e não muda nada na sua conta. A leitura passa pelo letterboxd-stremio, um conector de código aberto que recebe apenas o nome de usuário. Sem ligação com o Letterboxd.</p>'; pintarLb(); }
 function pintarLb() {
   var pg = paginas.letterboxd, cx = pg && $('.lbf', pg); if (!cx) return; if (!S.lbx) {
     if ($('#lbnome', cx)) return; cx.innerHTML = '<p>Traga a sua Watchlist, com tudo que você quer ver. O Fêstiflix separa o que dela já dá para assistir aqui e relê a lista sozinho.</p><input type="text" id="lbnome" placeholder="Nome de usuário ou link do perfil" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Nome de usuário do Letterboxd"><button class="botao forte" data-cine="ligarlb">Conectar</button><p class="dizs" role="status"></p><p class="passo">Não precisa de senha. A Watchlist precisa estar visível para todos no Letterboxd.</p>';
     $('#lbnome', cx).addEventListener('keydown', function (e) { if (e.key === 'Enter' && !Z.naTV) { e.preventDefault(); CL.ligarlb(); } }); return;
   }
-  var g = QV[S.lbx], r = separarQ(), h = '<h2>@' + esc(S.lbx) + '</h2><p>' + (lendoQ ? 'Lendo a sua lista.' : erroQ ? esc(erroQ) : g ? Z.conta(g.l.length, 'título', 'títulos') + ' na lista, lida ' + Z.hora(g.q) + '.' : '') + '</p>' + (r.ja.length ? '<p>' + dizerQ(r) + '</p>' : '') + '<div class="botoes"><button class="botao forte" data-cine="verq">Ver a lista</button><button class="botao leve" data-cine="lerq">Atualizar</button><button class="botao leve" data-cine="tirarlb">Desconectar</button></div>';
-  if (cx._h !== h || !$('h2', cx)) { var b = cx.contains(document.activeElement) && document.activeElement.dataset.cine; cx._h = h; cx.innerHTML = h; if (b && (b = $('[data-cine="' + b + '"]', cx))) b.focus(); }
+  var g = QV[S.lbx]; trocarFolha(cx, '<h2>@' + esc(S.lbx) + '</h2><p>' + (lendoQ ? 'Lendo a sua lista.' : erroQ ? esc(erroQ) : g ? Z.conta(g.l.length, 'título', 'títulos') + ' na lista, lida ' + Z.hora(g.q) + '.' : '') + '</p><div class="botoes"><button class="botao forte" data-cine="verq">Ver a lista</button><button class="botao leve" data-cine="lerq">Atualizar</button><button class="botao leve" data-cine="tirarlb">Desconectar</button></div>');
+}
+/* troca o conteúdo só quando mudou, sem tirar o foco do botão em que a pessoa está */
+function trocarFolha(cx, h) { if (cx._h === h && cx.firstChild) return; var b = cx.contains(document.activeElement) && document.activeElement.dataset.cine; cx._h = h; cx.innerHTML = h; if (b && (b = $('[data-cine="' + b + '"]', cx))) b.focus(); }
+/* ---------- Filmow: a lista vem do botão dos favoritos (quero.js), por link ou colada. Fica na coleção fw, que viaja trancada com a sincronização, então basta trazer em um aparelho ---------- */
+var chegouFw = null, casaFw = null, erroFw = '', fwC = {};
+function listaFw() { var x = S.fwx && Z.colecao('fw').l[S.fwx]; if (!x) return []; if (!window.Quero) { Z.biblioteca('quero.js').then(function () { repintarQ(true); andarQuero(); }, function () {}); return []; } if (fwC.u !== S.fwx || fwC.q !== x.q) fwC = { u: S.fwx, q: x.q, l: window.Quero.abrirLista(x.id) }; return fwC.l; }
+function contarFw(u) { var x = Z.colecao('fw').l[u]; return x ? x.id.split('\n').length : 0; }
+function temLista() { return !!(S.lbx || S.fwx || Object.keys(S.lib).length || (S.conta && S.conta.lib || []).some(function (x) { return x.lib; })); }
+function telaFw(pg) { pg.innerHTML = topo('Filmow', true) + '<section class="servf fwf"></section><p class="credits">O botão roda no seu navegador e lê só a lista Quero ver do perfil que estiver aberto. Nada é enviado para outro lugar, e a sua conta não muda. Sem ligação com o Filmow.</p>'; pintarFw(); }
+function pintarFw() {
+  var pg = paginas.filmow, cx = pg && $('.fwf', pg), us, h = '', ua = navigator.userAgent, modo = Z.naTV ? 'tv' : /iPhone|iPad|iPod/.test(ua) || Z.iphone ? 'ios' : /Android/.test(ua) ? 'android' : window.FestiflixPC || /Electron/.test(ua) ? 'app' : 'pc'; if (!cx) return;
+  if (casaFw) { var b = $('.barraq i', cx); if (b) { b.style.width = casaFw.p + '%'; return; } return trocarFolha(cx, '<h2>Achando os seus filmes</h2><p>' + Z.conta(casaFw.t, 'título', 'títulos') + ' de @' + esc(casaFw.u) + '. Deixe o Fêstiflix aberto, leva cerca de um minuto.</p><div class="barraq"><i style="width:' + casaFw.p + '%"></i></div>'); }
+  if (chegouFw) return trocarFolha(cx, '<h2>Sua lista chegou</h2><p>' + Z.conta(chegouFw.l.length, 'título', 'títulos') + ' que @' + esc(chegouFw.u) + ' quer ver.</p><div class="botoes"><button class="botao forte" data-cine="usarfw">Usar esta lista</button><button class="botao leve" data-cine="largarfw">Descartar</button></div>');
+  if (S.fwx) { var x = Z.colecao('fw').l[S.fwx]; return trocarFolha(cx, '<h2>@' + esc(S.fwx) + '</h2><p>' + (x ? Z.conta(contarFw(S.fwx), 'título', 'títulos') + ' na lista, trazida ' + Z.hora(x.q) + '.' : 'A lista foi apagada em outro aparelho.') + '</p>' + (erroFw ? '<p class="dizs">' + esc(erroFw) + '</p>' : '') + '<p class="passo">Para atualizar, ' + (modo === 'tv' ? 'use o botão dos favoritos de novo no computador ou no celular.' : 'abra o Filmow e toque de novo no botão que você guardou nos favoritos.') + '</p><div class="botoes"><button class="botao forte" data-cine="verq">Ver a lista</button>' + (modo === 'tv' || modo === 'pc' ? '' : '<button class="botao leve" data-cine="colarfw">Colar a lista nova</button>') + '<button class="botao leve" data-cine="tirarfw">Desconectar</button></div><textarea id="colafw" hidden placeholder="Cole aqui" aria-label="Lista copiada do Filmow"></textarea>'); }
+  us = Object.keys(Z.colecao('fw').l); if (us.length) h += '<h2>' + (modo === 'tv' ? 'Qual é a sua lista?' : 'Trazida em outro aparelho') + '</h2><div class="botoes">' + us.map(function (u) { return '<button class="botao forte" data-cine="pegarfw" data-k="' + esc(u) + '">Usar a lista de @' + esc(u) + '</button>'; }).join('') + '</div>'; if (us.length && modo !== 'tv') h += '<h2 class="outrafw">Trazer outra</h2>';
+  function passos(l) { return '<ol class="passosq">' + l.map(function (p) { return '<li><div>' + p + '</div></li>'; }).join('') + '</ol>'; } var copia = 'Copie o botão do Fêstiflix.<button class="botao forte" data-cine="copiarfw">Copiar</button>', cola = 'Quando ele terminar, toque em <b>Copiar a lista</b>, volte aqui e cole.<button class="botao forte" data-cine="colarfw">Colar a lista</button>', facil = '<p>O Filmow não deixa outros sites lerem a sua lista, então quem lê é o seu navegador, com um botão guardado nos favoritos.</p>';
+  if (modo === 'tv') h += us.length ? '' : '<p>' + ('Traga a lista pelo computador ou pelo celular, em Configurações, Filmes e séries, Filmow. Com o Meu código ou com Sincronizar ligado, ela aparece aqui.') + '</p>';
+  else if (modo === 'pc') h += facil + passos(['Arraste este botão para a barra de favoritos do navegador.<a class="botao forte arrasta" draggable="true" href="#">Trazer do Filmow</a><small>A barra não aparece? Aperte Ctrl + Shift + B. No Mac, ⌘ + Shift + B.</small>', 'Abra o seu perfil no Filmow.<button class="botao leve" data-cine="abrirfw">Abrir o Filmow</button>', 'Com o Filmow aberto, clique no botão que você arrastou. Ele lê a lista e mostra <b>Enviar para o Fêstiflix</b>.']);
+  else if (modo === 'app') h += facil + passos([copia, 'No seu navegador, crie um favorito chamado <b>Filmow</b> e, no lugar do endereço, cole o que você copiou.', 'Abra o seu perfil no filmow.com e clique nesse favorito.', cola]);
+  else h += '<p class="facilq">No computador é mais fácil, é só arrastar um botão. Com o Meu código ou com Sincronizar ligado, a lista chega aqui sozinha.</p>' + facil + passos(modo === 'ios' ? [copia, 'No Safari, abra qualquer página, toque em <b>Compartilhar</b> e em <b>Adicionar aos Favoritos</b>. Dê o nome <b>Filmow</b>.', 'Abra os Favoritos, toque em <b>Editar</b> e escolha o Filmow. Apague o endereço e cole o que você copiou.', 'Ainda no Safari, abra o seu perfil no filmow.com e toque no favorito Filmow.', cola] : [copia, 'No Chrome, salve qualquer página nos favoritos. Edite esse favorito: no nome, escreva <b>Filmow</b>; no endereço, cole o que você copiou.', 'Abra o seu perfil no filmow.com. Toque na barra de endereço, escreva <b>Filmow</b> e toque no favorito que aparece com a estrela.', cola]);
+  h += (erroFw ? '<p class="dizs">' + esc(erroFw) + '</p>' : '') + (modo === 'tv' || modo === 'pc' ? '' : '<textarea id="colafw" hidden placeholder="Cole aqui" aria-label="Lista copiada do Filmow"></textarea>'); trocarFolha(cx, h);
+  var a = $('.arrasta', cx); if (a && !a._ok) { a._ok = true; Z.biblioteca('quero.js').then(function () { a.href = window.Quero.botaoFilmow(SITEFW); }); a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); Z.recado('Arraste este botão para a barra de favoritos', 4000); }); }
+}
+var SITEFW = document.baseURI.split('#')[0].split('?')[0].replace(/index\.html$/, '');
+function receberFw(t, direto) {
+  return Z.biblioteca('quero.js').then(function () { var d = window.Quero.deFilmow(t); erroFw = d && d.l.length ? '' : 'O que foi copiado não é a lista do Filmow. Toque no favorito com o Filmow aberto e depois em Copiar a lista.'; chegouFw = d && d.l.length ? d : null; if (chegouFw && direto) usarFw(); else pintarFw(); return !erroFw; }, function () { erroFw = 'Não carregou. Confira a internet.'; pintarFw(); });
+}
+function usarFw() {
+  var d = chegouFw, con = guardado2('zapeia-fwid'), q = 0; if (!d || casaFw) return; chegouFw = null; erroFw = ''; casaFw = { u: d.u, t: d.l.length, p: 2 }; pintarFw();
+  window.Quero.casarFilmow(d.l, con, function (x) { casaFw.p = Math.round(2 + x * 96); if (Date.now() - q > 400) { q = Date.now(); pintarFw(); } }).then(function (l) {
+    casaFw = null; if (!l.some(function (x) { return !x.k; }) && l.length > 3) throw 0; guardar2('zapeia-fwid', con); Z.anotar('fw', d.u, { n: d.u, id: window.Quero.guardarLista(l) }); S.fwx = d.u; feitosQ = 0; salvar(); velho = 'tudo'; pintarFw(); Z.recado(Z.conta(l.length, 'título', 'títulos') + ' na sua lista', 4000); if (aqui === 'filmow') CL.verq();
+  }).catch(function () { casaFw = null; erroFw = 'Não deu para achar os filmes agora. Confira a internet e tente de novo.'; chegouFw = d; pintarFw(); });
 }
 window.addEventListener('keydown', function () { teclou = Date.now(); }, true);
-document.addEventListener('visibilitychange', function () { if (!document.hidden && S.lbx && vista && vista.classList.contains('viva')) { lerQuero(); andarQuero(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && temLista() && vista && vista.classList.contains('viva')) { lerQuero(); andarQuero(); } });
 function comBusca() { var l = []; ativos().forEach(function (a) { a.m.catalogs.forEach(function (c) { var s = extra(c, 'search'); if (!s || P.ehDeTV(c) || extras(c).some(function (e) { return e.isRequired && e.name !== 'search'; })) return; l.push({ a: a, c: c }); }); }); return l; }
 function livresCom(lv, q) { var qs = semAcento(q); return lv.filter(function (x) { return semAcento(x.n).indexOf(qs) >= 0 || (qs.length > 4 && semAcento(x.d).indexOf(qs) >= 0); }).sort(function (a, b) { return !a.y - !b.y; }); }
 /* a busca do menu, na TV e no computador: uma fileira de filmes, uma de séries e a dos grátis, dentro de cx. veio(n) a cada resposta, fim(n) quando todos os addons responderam.
@@ -924,7 +986,7 @@ function telaTitulo(pg, t, id) {
     if (eu !== pg._vez) return; var sv0 = (vistosMeta[t + '|' + id] || {}).sv, l = leve(m, t); l.id = id; l.t = t; if (sv0) l.sv = sv0; if (!l.n) l.n = m.name; var vs = videosDe(m), serie = vs.length > 1 || (t !== 'movie' && vs.length > 0), da = serie ? daVez(vs, id) : null, vid = serie ? da && da.v : vs.length === 1 && t !== 'movie' ? vs[0].v : m.behaviorHints && m.behaviorHints.defaultVideoId || (vs[0] && vs[0].v) || id, p = vid && parou(vid), n = nomeBR(l), tr = (m.trailers || []).filter(function (x) { return x && x.source; })[0] || ((m.trailerStreams || [])[0] && { source: m.trailerStreams[0].ytId }), dur = m.runtime ? String(m.runtime).replace(/^(\d+) ?min$/, function (_, x) { return x >= 60 ? Math.floor(x / 60) + 'h' + (x % 60 ? (x % 60 < 10 ? '0' : '') + x % 60 : '') : x + ' min'; }) : '';
     pg._m = m; pg._vs = vs; pg._l = l; var rot = p && p.o > 30 && !p.ok ? 'Continuar' + (serie ? ' T' + da.s + ' E' + da.e : ' de ' + tempo(p.o)) : serie && da ? 'Assistir T' + da.s + ' E' + da.e : 'Assistir';
     pg.innerHTML = '<div class="fundot">' + (l.f ? '<img src="' + esc(l.f) + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '') + '</div><header class="alto claro">' + botaoR('volta', 'volta', 'Voltar') + '</header><div class="fichac"><h1' + (l.l ? ' class="escondido"' : '') + '>' + esc(n) + '</h1>' + (l.l ? '<img class="logotipo" src="' + esc(l.l) + '" alt="' + esc(n) + '" decoding="async" referrerpolicy="no-referrer">' : '') + '<p class="embr"' + (l.l && n !== l.n ? '' : ' hidden') + '>' + esc(n) + '</p><p class="dados">' + dados(l, dur) + '</p><div class="placar" data-id="' + esc(id) + '" data-t="' + esc(t) + '">' + htmlPlacar(id, l.r, t) + '</div><div class="fezona" data-fe="' + esc(id) + '">' + htmlFeGrande(id) + '</div>' +
-      '<div class="botoes">' + (vid ? '<button class="botao forte" data-cine="fontes" data-v="' + esc(vid) + '">' + ico('toca') + rot + '</button>' : '') + (tr ? '<button class="botao leve" data-cine="trailer" data-k="' + esc(tr.source) + '">' + ico('trailer') + 'Trailer</button>' : '') + '<button class="botao leve guarda" data-cine="guardar" aria-label="Minha biblioteca" aria-pressed="' + naBiblioteca(id) + '">' + (naBiblioteca(id) ? ico('feito') + '<span>Salvo</span>' : ico('mais') + '<span>Salvar</span>') + '</button>' + (emCurso().some(function (x) { return x.id === id; }) ? '<button class="botao leve tirav" data-cine="tiravisto">' + ico('xis') + 'Tirar de Continuar assistindo</button>' : '') + '</div><div class="oficiais"></div></div>' +
+      '<div class="botoes">' + (vid ? '<button class="botao forte" data-cine="fontes" data-v="' + esc(vid) + '">' + ico('toca') + rot + '</button>' : '') + (tr ? '<button class="botao leve" data-cine="trailer" data-k="' + esc(tr.source) + '">' + ico('trailer') + 'Trailer</button>' : '') + '<button class="botao leve guarda" data-cine="guardar" aria-pressed="' + !!ondeEsta(id) + '">' + rotuloQ(id) + '</button>' + (emCurso().some(function (x) { return x.id === id; }) ? '<button class="botao leve tirav" data-cine="tiravisto">' + ico('xis') + 'Tirar de Continuar assistindo</button>' : '') + '</div><div class="oficiais"></div></div>' +
       '<div class="sobre"><section class="sinopsec"><h2>Sinopse</h2><div class="textos"></div></section>' + fatos(m, l, serie, dur) + '</div>' + (serie ? '<div class="epis"></div>' : '');
     pintarOficiais(pg, l.sv, m, l); if (ehPortugues(l.d)) sinopse(pg, l.d); else sinopse(pg, 'Buscando a sinopse em português.', '', '', true); if (vid && !(vs.length && da && da.q > Date.now())) setTimeout(function () { if (eu === pg._vez && pg.classList.contains('ativa')) pedirFontes(t, vid, da && da.st || m.streams || [], function () {}); }, 500);
     pg._tv = undefined; if (serie) temporada(pg, da ? da.s : vs[0].s);
@@ -1344,7 +1406,7 @@ function ligarServ(s, k) {
   var n = SERVS[s][0]; dizerServ('É do ' + n + '. Testando.'); if (s === 'mdb') return testarChave(k).then(function () { if (chaveDe('mdb') === k) { Z.conectou('mdb'); limparServ(); dizerServ('MDBList ligado.'); } else dizerServ('O MDBList não aceitou essa chave.'); });
   return TESTES[s](k).then(function (e) { if (e) return dizerServ(e); if (S.apiRuim) delete S.apiRuim[s]; Z.anotar('api', s, { id: k }); salvar(); firmarGuardados(); limparServ(); mudouServicos(); if (s !== 'torbox') Z.conectou(s); dizerServ(n + ' ligado.' + (s === 'yt' ? ' Agora cole o link de um canal com filmes.' : '')); }, function () { dizerServ('O ' + n + ' não respondeu. Confira a internet.'); });
 }
-function mudouServicos() { fontesG = {}; fichasTm = {}; esperaL = null; velho = 'tudo'; pintarServicos(); }
+function mudouServicos() { fontesG = {}; fichasTm = {}; esperaL = null; velho = 'tudo'; pintarServicos(); repintarQ(true); }
 function pintarChave() { pintarServicos(); }
 function telaServicos(pg) {
   pg.innerHTML = topo('Serviços', true) + '<section class="servf"><p>Cole uma chave de API e o Fêstiflix reconhece de qual serviço ela é. Também vale link de addon, de lista M3U ou de canal do YouTube.</p><textarea id="colaserv" placeholder="Cole aqui" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Chave ou link"></textarea><button class="botao forte" data-cine="reconhecer">Reconhecer</button><p class="dizs" role="status"></p></section><section class="servs"></section><p class="credits">As chaves ficam neste aparelho. Com a sincronização ligada, vão trancadas com o seu código para os outros. Cada uma só é enviada ao próprio serviço; a da TorBox passa pela sua ponte. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>';
@@ -1681,22 +1743,32 @@ function tecla(e, dir) {
 
 /* ---------- toques ---------- */
 var CL = {
-  volta: function () { if (history.length > 1 && F.veio !== false) history.back(); else Z.ir('cinema'); }, buscar: function () { ir('buscar'); }, addons: function () { ir('addons'); }, biblioteca: function () { ir('biblioteca'); },
-  verq: function () { ir('quero'); }, contaq: function () { ir('letterboxd'); }, abaq: function (d) { var pg = paginas.quero; if (pg._aba === d.k) return; pg._aba = d.k; pg._l = null; pintarQuero(pg); if (Z.corpo.classList.contains('teclado')) Z.focar($('.filtros .sim', pg), true); }, lerq: function () { if (!S.lbx) return ir('letterboxd'); deuErro = {}; Z.recado('Lendo a sua lista'); lerQuero(true).then(function () { Z.recado(erroQ || 'Lista atualizada', 4000); }); },
+  passad: function (d, b) { var s = b.closest('.destaque'); if (s && s._passa) s._passa(+d.k); },
+  volta: function () { if (history.length > 1 && F.veio !== false) history.back(); else Z.ir('cinema'); }, buscar: function () { ir('buscar'); }, addons: function () { ir('addons'); }, biblioteca: function () { ir('quero'); },
+  verq: function () { ir('quero'); }, contaq: function () { Z.ir('config/filmes'); }, ligarq: function (d) { ir(d.k); }, abaq: function (d) { var pg = paginas.inicio; if (pg._aba === d.k) return; pg._aba = d.k; pg._cedo = 0; pg._l = null; pintarQuero(pg); if (Z.corpo.classList.contains('teclado')) Z.focar($('.abasq .sim', pg), true); },
+  lerq: function () { if (!S.lbx) return; deuErro = {}; Z.recado('Lendo a sua lista'); lerQuero(true).then(function () { Z.recado(erroQ || 'Lista atualizada', 4000); }); },
+  copiarfw: function () { Z.biblioteca('quero.js').then(function () { var t = window.Quero.botaoFilmow(SITEFW), c = navigator.clipboard; if (c && c.writeText) c.writeText(t).then(function () { Z.recado('Copiado. Agora crie o favorito', 4000); }, nao); else nao(); function nao() { var x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); document.body.removeChild(x); Z.recado('Copiado. Agora crie o favorito', 4000); } }, function () { Z.recado('Não carregou. Confira a internet'); }); },
+  colarfw: function () { var x = $('#colafw'), c = navigator.clipboard; if (x.value.trim()) return receberFw(x.value, true); function nao() { x.hidden = false; x.focus(); if (!x._ok) { x._ok = true; x.addEventListener('input', function () { if (/fw1\./.test(x.value)) receberFw(x.value, true); }); } Z.recado('Cole a lista no campo', 4000); } if (!c || !c.readText) return nao(); c.readText().then(function (t) { receberFw(t, true); }, nao); },
+  usarfw: usarFw, largarfw: function () { chegouFw = null; pintarFw(); }, abrirfw: function () { window.open('https://filmow.com/', '_blank', 'noopener'); }, pegarfw: function (d) { S.fwx = d.k; feitosQ = 0; salvar(); velho = 'tudo'; pintarFw(); Z.recado('Lista de @' + d.k + ' neste perfil'); CL.verq(); },
+  tirarfw: function () { Z.escolher('Desconectar o Filmow?', [[1, 'Só deste perfil'], [2, 'Apagar a lista de todos os aparelhos'], [0, 'Manter']], null, function (s) { if (!s) return; if (s === 2) Z.anotar('fw', S.fwx, null); S.fwx = ''; salvar(); velho = 'tudo'; pintarFw(); Z.recado('Filmow desconectado'); }); },
   buscarn: function (d, b) { var n = $('.foto b', b).textContent; ir('buscar'); setTimeout(function () { var c = $('#buscacine'); if (!c) return; c.value = n; c.dispatchEvent(new Event('input', { bubbles: true })); }, 400); },
   ligarlb: function () {
     var c = $('#lbnome'), p = $('.lbf .dizs', paginas.letterboxd), b = $('.lbf .botao', paginas.letterboxd); function diz(t) { p.textContent = t; b.disabled = false; } if (!c || b.disabled) return; if (!c.value.trim()) { c.focus(); return diz('Falta o nome de usuário.'); } b.disabled = true; p.textContent = 'Lendo a sua lista. Listas grandes levam alguns segundos.';
     Z.biblioteca('quero.js').then(function () {
       var u = window.Quero.usuario(c.value); if (!u) return diz('Escreva só o nome de usuário, como aparece no link do seu perfil.');
-      return lerDe(u).then(function (r) { if (!r.l.length) return diz('A Watchlist de @' + u + ' está vazia ou fechada. No Letterboxd, deixe ela visível para todos.'); S.lbx = u; erroQ = ''; feitosQ = 0; salvar(); velho = 'tudo'; if (paginas.quero) { vista.removeChild(paginas.quero); delete paginas.quero; } pintarLb(); Z.recado(Z.conta(r.l.length, 'título', 'títulos') + ' na sua lista'); if (aqui === 'letterboxd') ir('quero'); }, function (e) { diz(e.message); });
+      return lerDe(u).then(function (r) { if (!r.l.length) return diz('A Watchlist de @' + u + ' está vazia ou fechada. No Letterboxd, deixe ela visível para todos.'); S.lbx = u; erroQ = ''; feitosQ = 0; salvar(); velho = 'tudo'; pintarLb(); Z.recado(Z.conta(r.l.length, 'título', 'títulos') + ' na sua lista'); if (aqui === 'letterboxd') ir('quero'); }, function (e) { diz(e.message); });
     }, function () { diz('Não carregou. Confira a internet.'); });
   },
-  tirarlb: function () { Z.escolher('Desconectar o Letterboxd?', [[1, 'Desconectar'], [0, 'Manter']], null, function (s) { if (!s) return; delete QV[S.lbx]; guardar2('zapeia-quero', QV); S.lbx = ''; salvar(); velho = 'tudo'; if (paginas.quero) { vista.removeChild(paginas.quero); delete paginas.quero; } telaLb(paginas.letterboxd); Z.recado('Letterboxd desconectado'); }); },
+  tirarlb: function () { Z.escolher('Desconectar o Letterboxd?', [[1, 'Desconectar'], [0, 'Manter']], null, function (s) { if (!s) return; delete QV[S.lbx]; guardar2('zapeia-quero', QV); S.lbx = ''; salvar(); velho = 'tudo'; telaLb(paginas.letterboxd); Z.recado('Letterboxd desconectado'); }); },
   conectar: function () { if (aqui !== 'addons') ir('addons'); setTimeout(conectar, 80); }, semconvite: function (d, b) { S.semConvite = 1; salvar(); var s = b.closest('.convite'); s.parentNode.removeChild(s); },
-  titulo: function (d) { ir('titulo', d.t, d.id); }, ir: function (d) { ir.apply(null, partes(d.k)); }, trocar: function (d) { var p = partes(d.k); Z.enderecar('#cinema/' + p.map(function (x) { return encodeURIComponent(encodeURIComponent(x)); }).join('/')); abrir(p.map(encodeURIComponent).join('/')); }, filtro: function (d) { filtro = d.k; telaInicio(paginas.inicio); if (Z.corpo.classList.contains('teclado')) Z.focar($('.filtros .sim', paginas.inicio), true); },
+  titulo: function (d) { ir('titulo', d.t, d.id); }, ir: function (d) { ir.apply(null, partes(d.k)); }, trocar: function (d) { var p = partes(d.k); Z.enderecar('#cinema/' + p.map(function (x) { return encodeURIComponent(encodeURIComponent(x)); }).join('/')); abrir(p.map(encodeURIComponent).join('/')); }, filtro: function (d, b) { var eu = paginas.inicio, f = $('.filtros', eu), y = b && f.contains(b) ? f.getBoundingClientRect().top : null; filtro = d.k; telaInicio(eu); if (filtro === 'quero' && !separarQ().ja.length) $('.destaque', eu).classList.add('nada'); if (y === null) vista.scrollTop = 0; else vista.scrollTop += $('.filtros', eu).getBoundingClientRect().top - y; andarQuero(); if (filtro === 'quero') lerQuero(); if (Z.corpo.classList.contains('teclado')) Z.focar($('.filtros .sim', paginas.inicio), true); },
   siteL: function (d) { window.open(GRATIS[d.k][4], '_blank', 'noopener'); }, tocaL: function () { var x = paginas[aqui]._x; tocarYT(x.y, { n: x.n, livre: x.ch, sub: GRATIS[x.s][0] + ', no YouTube' }); }, abrirL: function () { window.open(paginas[aqui]._u, '_blank', 'noopener'); }, abrirU: function (d) { window.open(d.u, '_blank', 'noopener'); },
   fontes: function (d) { var p = aqui.split('/'); ir('fontes', p[1], p.slice(2).join('/'), d.v); }, continuar: function (d) { ir('titulo', d.t, d.id); }, temporada: function (d) { temporada(paginas[aqui], +d.k); if (Z.corpo.classList.contains('teclado')) Z.focar($('.epis .ficha.sim', paginas[aqui]), true); }, trailer: function (d) { tocarYT(d.k, { n: paginas[aqui]._l.n, id: paginas[aqui]._l.id }); },
-  guardar: function (d, b) { var l = paginas[aqui]._l, tem = !!S.lib[l.id]; if (tem) { delete S.lib[l.id]; (S.lx = S.lx || {})[l.id] = Date.now(); } else if (naBiblioteca(l.id)) return Z.recado('Está na biblioteca da sua conta. Para tirar, use o Stremio', 4000); else S.lib[l.id] = { id: l.id, t: l.t, n: l.n, p: l.p, f: l.f, l: l.l, a: l.a, g: l.g, d: l.d.slice(0, 300), q: Date.now() }; salvar(); Z.mexeuPerfil(); velho = velho || 'linhas'; b.setAttribute('aria-pressed', !tem); b.innerHTML = tem ? ico('mais') + '<span>Salvar</span>' : ico('feito') + '<span>Salvo</span>'; Z.recado(tem ? 'Saiu da sua biblioteca' : 'Salvo na sua biblioteca'); },
+  guardar: function (d, b) {
+    var l = paginas[aqui]._l, o = ondeEsta(l.id); if (o && o !== 'aqui') return Z.recado('Está na sua lista do ' + o + '. Para tirar, mude por lá', 4500);
+    if (o) { delete S.lib[l.id]; (S.lx = S.lx || {})[l.id] = Date.now(); } else S.lib[l.id] = { id: l.id, t: l.t, n: l.n, p: l.p, f: l.f, l: l.l, a: l.a, g: l.g, d: l.d.slice(0, 300), q: Date.now() }; salvar(); Z.mexeuPerfil(); velho = velho || 'linhas'; if (paginas.inicio) paginas.inicio._l = null; o = ondeEsta(l.id);
+    b.setAttribute('aria-pressed', !!o); b.innerHTML = rotuloQ(l.id); Z.recado(S.lib[l.id] ? 'Entrou na Lista para ver' : o ? 'Continua na lista, porque está no seu ' + o : 'Saiu da Lista para ver', 4000);
+  },
   tiravisto: function () { var pg = paginas[aqui], k = aqui.split('/'), l = pg._l; tirarVisto(l.id, nomeBR(l), function () { var y = vista.scrollTop; telaTitulo(pg, k[1], k.slice(2).join('/')); vista.scrollTop = y; }); },
   tiralivre: function () { var pg = paginas[aqui], x = pg._x; Z.escolher('Esquecer onde você parou em ' + x.n + '?', [[1, 'Esquecer'], [0, 'Manter']], null, function (sim) { if (!sim) return; delete S.lv[x.ch]; salvar(); velho = velho || 'livres'; telaLivre(pg, x.ch); Z.recado('Na próxima vez, começa do início'); }); },
   denovo: function () { telaTitulo(paginas[aqui], aqui.split('/')[1], aqui.split('/').slice(2).join('/')); }, audio: function (d) { var pg = paginas[aqui]; if (pg._au === d.k) return; pg._au0 = d.k; S.au = d.k; salvar(); pintarFontes(pg, pg._todas, pg._falta, pg._total); },
