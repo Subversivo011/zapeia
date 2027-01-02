@@ -1,0 +1,64 @@
+# Monta o Fêstiflix para Windows e Mac, instala, testa e publica em Releases. O botão do site baixa de lá.
+name: Programa para computador
+on:
+  push:
+    branches: [main, programa-pc]
+    paths: ['pc/**', '.github/workflows/programa.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: programa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  montar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { so: windows-latest, arq: Festiflix-Windows.exe }
+          - { so: macos-latest, arq: Festiflix-Mac.dmg }
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 40
+    defaults: { run: { working-directory: pc, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      # no Mac o nome de dentro vai sem acento: com ele, o programa não acha os próprios ajudantes e fecha ao abrir
+      - run: npm run ${{ runner.os == 'macOS' && 'montar-mac' || 'montar' }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - run: ls -la dist
+      - name: Instalar e testar no Windows
+        if: runner.os == 'Windows'
+        run: |
+          powershell -Command "Start-Process -Wait dist\\Festiflix-Windows.exe -ArgumentList '/S'"
+          P="$LOCALAPPDATA/Programs/festiflix"; ls "$P" | head -40; ls "$USERPROFILE/Desktop" "$APPDATA/Microsoft/Windows/Start Menu/Programs" | grep -i stiflix
+          taskkill //F //IM Festiflix.exe 2>/dev/null || true
+          node testar.mjs "$(cygpath -w "$P/Festiflix.exe")" fotos
+      - name: Instalar e testar no Mac
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/fes dist/Festiflix-Mac.dmg && ls /tmp/fes && cp -R /tmp/fes/*.app /Applications/ && hdiutil detach /tmp/fes
+          A=/Applications/Festiflix.app; codesign --verify --deep --strict --verbose=2 "$A"; lipo -archs "$A"/Contents/MacOS/*
+          node testar.mjs "$A/Contents/MacOS/Festiflix" fotos
+      - name: Por que não abriu no Mac
+        if: failure() && runner.os == 'macOS'
+        run: |
+          (ELECTRON_ENABLE_LOGGING=1 /Applications/Festiflix.app/Contents/MacOS/Festiflix & sleep 12; kill $! ) 2>&1 | tail -30
+          head -c 5000 "$(ls -t ~/Library/Logs/DiagnosticReports/*.ips | head -1)" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'fotos-${{ runner.os }}', path: pc/fotos, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'programa-${{ runner.os }}', path: 'pc/dist/${{ matrix.arq }}', compression-level: 0 }
+      # cada sistema publica o seu, e só se passou no teste. A etiqueta é sempre a mesma, para o endereço do botão e do atualizador nunca mudar
+      - name: Publicar
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$(node -p "require('./package.json').version"); T="Fêstiflix para computador $V"; N="Baixe Festiflix-Windows.exe no Windows ou Festiflix-Mac.dmg no Mac."
+          gh release edit programa --title "$T" --notes "$N" || gh release create programa --target "$GITHUB_SHA" --title "$T" --notes "$N" || sleep 10
+          gh release upload programa "dist/${{ matrix.arq }}" --clobber
+          [ "$RUNNER_OS" != Windows ] || gh release upload programa dist/latest.yml --clobber
