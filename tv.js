@@ -56,7 +56,7 @@ function pedir(o, ped, cb) {
 }
 /* traz do celular a sincronização, a família e as chaves de notas e fichas */
 function trazer(primeira) {
-  pedir({ t: primeira ? 'Já usa o Fêstiflix no celular?' : 'Ligar com o celular', p: ['Abra o Fêstiflix no celular, entre em Configurações e toque em Ligar uma TV.', 'Digite o código que está embaixo do QR Code.', 'Toque em Enviar para a TV. Seus canais, addons e notas chegam aqui.'].concat(primeira ? [] : ['Se você usa pelo navegador, basta apontar a câmera.']), x: primeira ? 'Agora não' : '' }, { t: 'tudo' }, function (d) {
+  return pedir({ t: primeira ? 'Já usa o Fêstiflix no celular?' : 'Ligar com o celular', p: ['Abra o Fêstiflix no celular, entre em Configurações e toque em Ligar uma TV.', 'Digite o código que está embaixo do QR Code.', 'Toque em Enviar para a TV. Seus canais, addons e notas chegam aqui.'].concat(primeira ? [] : ['Se você usa pelo navegador, basta apontar a câmera.']), x: primeira ? 'Agora não' : '' }, { t: 'tudo' }, function (d) {
     var k = d.k || {}, n = 0, nomes = [], P = window.Par; Object.keys(P.CHAVES).forEach(function (s) { var v = k[s]; if (!v || !/^[\w-]{6,80}$/.test(v)) return; if (s === 'mdb') Z.guardarChave(v); else Z.anotar('api', s, { id: v }); nomes.push(P.CHAVES[s][0]); n++; }); if (n && window.Cinema) window.Cinema.servicos();
     var q = Promise.resolve(); if (d.n && d.n[0]) q = Z.entrarNuvem(String(d.n[0]), /^[0-9a-f]{20,40}$/.test(d.n[1] || '') ? d.n[1] : ''); else if (d.f) q = Z.entrarFamilia(String(d.f)); else Z.recado('Chegou: ' + nomes.join(', '), 5000);
     return q.then(function (e) { if (typeof e === 'string' && e) return { ok: 0, m: e }; Z.ir('inicio'); return 'A TV recebeu tudo.'; });
@@ -118,6 +118,6 @@ function acertarFoco() {
 window.addEventListener('hashchange', acertarFoco); window.addEventListener('popstate', acertarFoco); document.addEventListener('click', function () { setTimeout(acertarFoco, 0); }); acertarFoco();
 window.TV = { trazer: trazer, chave: chave, stremio: stremio, fechar: function () { fechar(true); }, aberto: function () { return !!caixa; } };
 /* primeira vez nesta TV: oferece trazer tudo do celular, uma vez só */
-function convite() { var g = Z.guardado; if (g.viuQR || g.nuvem || g.familia) return; if (!corpo.classList.contains('pronto') || $('#abertura') || caixa || !/^#?(inicio)?$/.test(location.hash) || !$('#escolha').hidden) return void setTimeout(convite, 1500); g.viuQR = 1; Z.salvar(); trazer(true); }
+function convite() { var g = Z.guardado; if (g.viuQR || g.nuvem || g.familia) return; if (!corpo.classList.contains('pronto') || $('#abertura') || caixa || !/^#?(inicio)?$/.test(location.hash) || !$('#escolha').hidden) return void setTimeout(convite, 1500); trazer(true).then(function () { g.viuQR = 1; Z.salvar(); /* se a pessoa já foi para outra tela enquanto ele abria, não atrapalha */ if (!/^#?(inicio)?$/.test(location.hash)) fechar(); }); }
 setTimeout(convite, 1500);
 })();

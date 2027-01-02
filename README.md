@@ -39,6 +39,8 @@ Na aba **Importar**, cole uma lista M3U, o link de uma lista, links soltos ou o 
 | `m3u.js` | Lê as listas importadas |
 | `hls.min.js`, `dash.min.js`, `mpegts.min.js` | Bibliotecas hls.js e mpegts.js (Apache 2.0) e dash.js (BSD), que tocam as transmissões |
 | `tv.js`, `tv.css`, `tv/` | O que só existe na TV: menu lateral, letras maiores, foco do controle, QR Code e o pacote da Samsung |
+| `sinc.js`, `sinc.css` | Painel de sincronizar a legenda: arrastar, passo fino, marcar a fala e o encaixe sozinho |
+| `voz.js`, `voz.bin` | Detector de fala (Silero VAD 6, licença MIT, reescrito em JavaScript) e o encaixe da legenda nas vozes. Roda no aparelho, num Worker |
 | `par.js`, `qr.js` | Ligação entre a TV e o celular por QR Code, trancada com AES-GCM, e o gerador qrcode-generator (MIT) |
 | `bandeiras/` | Bandeiras do projeto flag-icons (licença MIT) |
 | `dados/`, `logos/` | Canais e logos, gerados pela rotina |

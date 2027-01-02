@@ -1137,6 +1137,8 @@ function montar() {
     '<div class="painelf"><header>' + '<button data-f="volta" aria-label="Voltar">' + ico('volta') + '</button><div><h2></h2><p></p></div></header><div class="meiof"><button data-f="menos" aria-label="Voltar 10 segundos">' + ico('menos10') + '</button><button data-f="toca" class="grandef" aria-label="Pausar">' + ico('pausa') + '</button><button data-f="mais" aria-label="Avançar 10 segundos">' + ico('mais10') + '</button></div><footer><div class="tempof"><span>0:00</span><input type="range" min="0" max="1000" value="0" step="1" aria-label="Posição"><span>0:00</span></div><div class="acoesf">' +
     [['legenda', 'legenda', 'Legendas'], ['audio', 'audio', 'Áudio'], ['ritmo', 'ritmo', 'Velocidade'], ['pip', 'pip', 'Janela flutuante'], ['airplay', 'airplay', 'Enviar para a TV'], ['proximo', 'proximo', 'Próximo episódio'], ['cheia', 'cheia', 'Tela cheia']].map(function (x) { return '<button data-f="' + x[0] + '" aria-label="' + x[2] + '">' + ico(x[1]) + '<span>' + x[2] + '</span></button>'; }).join('') + '</div></footer></div><button class="proxf botao forte" data-f="proximo" hidden></button>';
   document.body.insertBefore(el, $('#escolha')); vd = $('video', el);
+  $('[data-f=legenda]', el).insertAdjacentHTML('afterend', '<button data-f="sinc" aria-label="Sincronizar legenda" hidden><svg viewBox="0 0 24 24"><path d="M4 10.500v3M8 7v10M12 4v16M16 8v8M20 10.500v3"/></svg><span>Sincronizar</span></button>');
+  vd.addEventListener('playing', correrLeg); vd.addEventListener('seeked', function () { legendar(vd.currentTime); }); vd.addEventListener('loadedmetadata', lembrarSinc);
   el.addEventListener('click', clique); var r = $('input', el);
   r.addEventListener('input', function () { F.arrasta = true; var t = r.value / 1000 * (vd.duration || 0); pintaTempo(t); mostrar(); }); r.addEventListener('change', function () { var t = r.value / 1000 * (vd.duration || 0); F.arrasta = false; if (isFinite(t)) vd.currentTime = t; });
   vd.addEventListener('timeupdate', andou); vd.addEventListener('play', estado); vd.addEventListener('pause', function () { estado(); gravar(); }); vd.addEventListener('playing', function () { if (!F.tocou) anotarServidor(F.r, true); F.tocou = true; F.motivo = ''; clearTimeout(F.relogio); clearTimeout(F.tSonda); pararSondas(); el.classList.remove('esperando', 'falhou'); chegou100(); $('.errof', el).hidden = true; estado(); }); vd.addEventListener('waiting', function () { if (!el.classList.contains('falhou')) el.classList.add('esperando'); });
@@ -1153,6 +1155,7 @@ function andou() {
 function gravar() { F.grava = Date.now(); var t = vd.currentTime, d = vd.duration; if (!F.o || !F.tocou || !isFinite(d) || d < 60 || t < 15) return; marcar(F.o, t, d, t / d > .93 || (d > 1200 && d - t < 90)); }
 function aoCarregar() { var p = F.comeco; F.comeco = 0; if (p > 30 && isFinite(vd.duration) && p < vd.duration * .95) try { vd.currentTime = p; } catch (e) {} vd.playbackRate = S.ritmo || 1; $('[data-f=audio]', el).hidden = faixas().length < 2; pintaTempo(p || 0); }
 function abrirFilme(o, sub) {
+  montar(); if (window.Sinc) window.Sinc.sair(); F.sinc = null; F.lembrei = ''; $('[data-f=sinc]', el).hidden = true;
   montar(); Z.pararTV(); F.o = o; F.yt = null; F.tocou = false; F.cues = null; F.legs = []; F.legN = ''; F.atraso = 0; F.grava = Date.now(); if (!F.aberto) { F.aberto = true; el.hidden = false; Z.corpo.classList.add('nofilme'); Z.ir('cinema/tocar'); }
   el.className = 'esperando mostra' + (el.classList.contains('deitado') ? ' deitado' : ''); $('h2', el).textContent = o && o.n ? nomeBR({ id: o.id, n: o.n }) : ''; $('header p', el).textContent = o && o.ep ? 'T' + o.ep[0] + ' E' + o.ep[1] + (o.en ? ', ' + o.en : '') : sub || ''; $('.esperaf p', el).textContent = ''; $('.errof', el).hidden = true; $('.legendac', el).innerHTML = ''; $('.proxf', el).hidden = true; $('.yt', el).innerHTML = '';
   $('[data-f=proximo]', $('.acoesf', el)).hidden = !(o && o.prox); $('[data-f=pip]', el).hidden = !(document.pictureInPictureEnabled || vd.webkitSupportsPresentationMode) || Z.naTV; $('[data-f=airplay]', el).hidden = !window.WebKitPlaybackTargetAvailabilityEvent; $('[data-f=cheia]', el).hidden = Z.naTV; $('[data-f=audio]', el).hidden = true;
@@ -1160,6 +1163,7 @@ function abrirFilme(o, sub) {
 }
 function parar() { clearTimeout(F.relogio); clearTimeout(F.tSonda); pararSondas(); if (F.hls) { F.hls.destroy(); F.hls = null; } if (vd) { vd.pause(); vd.removeAttribute('src'); try { vd.load(); } catch (e) {} } }
 function fecharFilme() {
+  if (window.Sinc) window.Sinc.sair(); if (el) $('[data-f=sinc]', el).hidden = true;
   if (!F.aberto) return; gravar(); var yt = F.yt; if (yt) { pontoYT(); F.yt = null; } F.aberto = false; parar(); el.hidden = true; el.className = ''; $('.yt', el).innerHTML = ''; Z.corpo.classList.remove('nofilme'); if (document.pictureInPictureElement) document.exitPictureInPicture().catch(function () {}); if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); F.o = null; salvarJa();
   Object.keys(paginas).forEach(function (k) { if (/^(titulo)/.test(k)) paginas[k]._cheia = paginas[k]._cheia; }); document.title = 'Fêstiflix'; if (yt) { velho = velho || 'livres'; var pl = paginas['livre/' + yt.ch]; if (pl) telaLivre(pl, yt.ch); }
 }
@@ -1272,22 +1276,38 @@ function buscarLegendas(r, o) {
   }
 }
 function usarLegenda(x) {
-  F.legN = x.l; F.legU = x.u; F.cues = null; F.atraso = 0; var u = x.u.replace(/^http:/i, 'https:'), eu = F.o;
-  return Z.noMaximo(fetch(u, { credentials: 'omit' }), 20000).then(function (r) { if (!r || !r.ok) throw new Error('legenda'); return r.arrayBuffer(); }).then(function (b) { var t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { t = new TextDecoder('windows-1252').decode(b); } if (F.o !== eu || F.legU !== x.u) return; F.cues = lerLegenda(t); if (!F.cues.length) throw new Error('vazia'); $('[data-f=legenda]', el).classList.add('sim'); legendar(vd.currentTime); }).catch(function () { if (F.legU === x.u) { F.legN = ''; F.legU = ''; var i = F.legs.indexOf(x), prox = F.legs.slice(i + 1).filter(function (y) { return y.l === x.l; })[0]; if (i >= 0 && prox && (F.quebradas = (F.quebradas || 0) + 1) < 6) usarLegenda(prox); else if (F.legAuto && F.sozinha) { F.legRuim[x.l] = 1; F.sozinha(); } } });
+  if (window.Sinc) window.Sinc.sair(); F.sinc = null; F.lembrei = ''; F.legN = x.l; F.legU = x.u; F.cues = null; F.atraso = 0; var u = x.u.replace(/^http:/i, 'https:'), eu = F.o;
+  return Z.noMaximo(fetch(u, { credentials: 'omit' }), 20000).then(function (r) { if (!r || !r.ok) throw new Error('legenda'); return r.arrayBuffer(); }).then(function (b) { var t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { t = new TextDecoder('windows-1252').decode(b); } if (F.o !== eu || F.legU !== x.u) return; F.cues = lerLegenda(t); if (!F.cues.length) throw new Error('vazia'); $('[data-f=legenda]', el).classList.add('sim'); $('[data-f=sinc]', el).hidden = false; legendar(vd.currentTime); lembrarSinc(); if (!vd.paused) correrLeg(); }).catch(function () { if (F.legU === x.u) { F.legN = ''; F.legU = ''; var i = F.legs.indexOf(x), prox = F.legs.slice(i + 1).filter(function (y) { return y.l === x.l; })[0]; if (i >= 0 && prox && (F.quebradas = (F.quebradas || 0) + 1) < 6) usarLegenda(prox); else if (F.legAuto && F.sozinha) { F.legRuim[x.l] = 1; F.sozinha(); } } });
 }
 function segundos(t) { var m = t.replace(',', '.').split(':').map(parseFloat); return m.length === 3 ? m[0] * 3600 + m[1] * 60 + m[2] : m[0] * 60 + m[1]; }
 function lerLegenda(t) {
   var r = []; t.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split(/\n{2,}/).forEach(function (b) { var m = b.match(/(\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}\s*-->\s*(\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}/); if (!m) return; var q = m[0].split(/\s*-->\s*/), tx = b.slice(b.indexOf(m[0]) + m[0].length).replace(/^[^\n]*\n/, '').replace(/\{\\[^}]*\}/g, '').replace(/<(?!\/?i>)[^>]*>/gi, '').trim(); if (tx) r.push([segundos(q[0]), segundos(q[1]), esc(tx).replace(/&(?:lt|#60|#x3c);(\/?)i(?:&(?:gt|#62|#x3e);|>)/gi, '<$1i>').replace(/\n/g, '<br>')]); });
   return r.sort(function (a, b) { return a[0] - b[0]; });
 }
-function legendar(t) { var c = $('.legendac', el), h = ''; if (F.cues) { t -= F.atraso || 0; for (var i = 0; i < F.cues.length; i++) { if (F.cues[i][0] > t) break; if (F.cues[i][1] >= t) h += (h ? '<br>' : '') + F.cues[i][2]; } } if (c._h !== h) { c._h = h; c.innerHTML = h ? '<span>' + h + '</span>' : ''; } }
+/* F.sinc = { k: velocidade, a: atraso geral, p: [[segundo do filme, atraso]] }, medido ouvindo o filme; F.atraso = o que a pessoa mexeu por cima */
+function desvioA(t) { var s = F.sinc, p = s && s.p, i; if (!s) return 0; if (!p || !p.length) return s.a; if (t <= p[0][0]) return p[0][1]; for (i = 1; i < p.length; i++) if (t <= p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return p[p.length - 1][1]; }
+function desvioLeg(t) { var s = F.sinc; return (s ? t - (t - desvioA(t)) / s.k : 0) + (F.atraso || 0); }
+function legendar(t) {
+  var c = $('.legendac', el), h = ''; if (F.cues) { t -= desvioLeg(t); var l = F.cues, a = 0, b = l.length, m, i; while (a < b) { m = (a + b) >> 1; if (l[m][0] <= t) a = m + 1; else b = m; } for (i = Math.max(0, a - 12); i < a; i++) if (l[i][1] >= t) h += (h ? '<br>' : '') + l[i][2]; }
+  if (c._h !== h) { c._h = h; c.innerHTML = h ? '<span>' + h + '</span>' : ''; }
+}
+var quadroLeg = 0;
+function correrLeg() { cancelAnimationFrame(quadroLeg); (function vai() { if (!F.aberto || !F.cues || vd.paused) return; legendar(vd.currentTime); quadroLeg = requestAnimationFrame(vai); })(); }
+/* o ajuste fica guardado por vídeo e por legenda; só volta se o vídeo tiver a mesma duração, porque outra versão tem outro tempo */
+function guardarSinc() { var o = F.o, m = S.sinc = S.sinc || {}; if (!o || !F.legU || !isFinite(vd.duration)) return; if (!F.sinc && !F.atraso) delete m[o.v]; else m[o.v] = { u: F.legU, d: Math.round(vd.duration * 10) / 10, s: F.sinc && { k: F.sinc.k, a: F.sinc.a, p: F.sinc.p, auto: F.sinc.auto }, m: F.atraso || 0, q: Date.now() }; var ks = Object.keys(m); if (ks.length > 60) { ks.sort(function (a, b) { return m[a].q - m[b].q; }); delete m[ks[0]]; } salvar(); }
+function lembrarSinc() {
+  if (!F.o || !F.cues || !isFinite(vd.duration) || F.lembrei === F.legU + vd.duration) return; F.lembrei = F.legU + vd.duration; var g = (S.sinc || {})[F.o.v]; F.sinc = null; F.atraso = 0; if (g && g.u === F.legU && Math.abs(g.d - vd.duration) < 1.5) { F.sinc = g.s || null; F.atraso = g.m || 0; } legendar(vd.currentTime);
+  if ((F.sinc && F.sinc.auto) || (S.sincAuto && !F.atraso)) { var cu = F.cues; setTimeout(function () { if (F.aberto && F.cues === cu) Z.biblioteca('sinc.js').then(function () { if (F.aberto && F.cues === cu) window.Sinc.entrou(paraSinc()); }).catch(nada); }, 6000); }
+}
+function paraSinc() { return { F: F, S: S, el: el, vd: vd, ico: ico, tempo: tempo, salvar: salvar, guardar: guardarSinc, legendar: legendar, desvio: desvioLeg, desvioA: desvioA, pular: pular, mostrar: mostrar, ehLista: ehLista }; }
+function abrirSinc() { if (!F.cues) return Z.recado('Escolha uma legenda primeiro'); Z.biblioteca('sinc.js').then(function () { window.Sinc.abrir(paraSinc()); }, function () { Z.recado('Não abriu. Confira a internet'); }); }
 function menuLegenda() {
   var n = {}, ord = []; F.legs.forEach(function (x) { if (!n[x.l]) { n[x.l] = 0; ord.push(x.l); } n[x.l]++; }); ord.sort(function (a, b) { var p = ['Português (Brasil)', 'Português', 'Inglês', 'Espanhol'], x = p.indexOf(a), y = p.indexOf(b); return (x < 0 ? 9 : x) - (y < 0 ? 9 : y) || a.localeCompare(b); });
   if (!ord.length) return Z.recado('Nenhuma legenda para este vídeo');
-  Z.escolher('Legendas', [['', 'Desligada']].concat(F.cues ? [['-', 'Legenda atrasada: adiantar meio segundo'], ['+', 'Legenda adiantada: atrasar meio segundo']] : []).concat(F.cues && n[F.legN] > 1 ? [['outra', 'Trocar por outra versão em ' + F.legN]] : []).concat(ord.slice(0, 40).map(function (l) { return ['l' + l, l, n[l]]; })), F.legN ? 'l' + F.legN : '', function (k) {
-    if (k === '-' || k === '+') { F.atraso = Math.round(((F.atraso || 0) + (k === '-' ? -.5 : .5)) * 10) / 10; Z.recado('Legenda ' + (F.atraso ? Math.abs(F.atraso).toLocaleString('pt-BR') + ' s ' + (F.atraso < 0 ? 'adiantada' : 'atrasada') : 'no tempo original')); return menuLegenda(); }
+  Z.escolher('Legendas', [['', 'Desligada']].concat(F.cues ? [['sinc', 'Sincronizar esta legenda']] : []).concat(F.cues && n[F.legN] > 1 ? [['outra', 'Trocar por outra versão em ' + F.legN]] : []).concat(ord.slice(0, 40).map(function (l) { return ['l' + l, l, n[l]]; })), F.legN ? 'l' + F.legN : '', function (k) {
+    if (k === 'sinc') return abrirSinc();
     if (k === 'outra') { var l = F.legs.filter(function (x) { return x.l === F.legN; }), i = 0; l.forEach(function (x, j) { if (x.u === F.legU) i = j; }); F.legAuto = false; return usarLegenda(l[(i + 1) % l.length]).then(function () { Z.recado('Versão ' + ((i + 1) % l.length + 1) + ' de ' + l.length); }); }
-    if (!k) { F.cues = null; F.legN = F.legU = ''; S.leg = ''; salvar(); $('[data-f=legenda]', el).classList.remove('sim'); return legendar(0); } k = k.slice(1); S.leg = /^Portugu/.test(k) ? 'pob' : k; salvar(); F.quebradas = 0; F.legAuto = false; usarLegenda(F.legs.filter(function (x) { return x.l === k; })[0]);
+    if (!k) { if (window.Sinc) window.Sinc.sair(); F.sinc = null; $('[data-f=sinc]', el).hidden = true; F.cues = null; F.legN = F.legU = ''; S.leg = ''; salvar(); $('[data-f=legenda]', el).classList.remove('sim'); return legendar(0); } k = k.slice(1); S.leg = /^Portugu/.test(k) ? 'pob' : k; salvar(); F.quebradas = 0; F.legAuto = false; usarLegenda(F.legs.filter(function (x) { return x.l === k; })[0]);
   });
 }
 function telaCheia() {
@@ -1302,14 +1322,17 @@ var FF = {
   pip: function () { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (vd.requestPictureInPicture) vd.requestPictureInPicture().catch(nada); else if (vd.webkitSetPresentationMode) vd.webkitSetPresentationMode('picture-in-picture'); }, airplay: function () { vd.webkitShowPlaybackTargetPicker(); },
   abrefora: function () { var u = F.r.fora || F.r.u; if (Z.iphone) return Z.escolher('Abrir em outro app', [['vlc', 'VLC'], ['inf', 'Infuse'], ['c', 'Copiar o link']], null, function (o) { abrirFora(o, u); }); abrirFora(/Android/i.test(navigator.userAgent) ? 'and' : 'c', u); }
 };
+FF.sinc = abrirSinc;
 var ultimoToque = [0, 0];
 function clique(e) {
+  if (window.Sinc && window.Sinc.aberto()) { e.stopPropagation(); return FF.toca(); }
   e.stopPropagation(); var b = e.target.closest('button'); if (b && b.dataset.f) { FF[b.dataset.f](); if (F.aberto) mostrar(); return; } if (e.target.closest('.tempof,.errof')) return mostrar(); if (el.classList.contains('noyt')) return mostrar();
   if ('ontouchstart' in window) { var r = el.getBoundingClientRect(), dt = el.classList.contains('deitado'), x = dt ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width, agora = Date.now(); if (agora - ultimoToque[0] < 320 && (x < .36 || x > .64)) { pular(x < .5 ? -10 : 10); ultimoToque = [agora, x]; return; } ultimoToque = [agora, x]; if (el.classList.contains('mostra') && !vd.paused) el.classList.remove('mostra'); else mostrar(); return; }
   if (e.target === vd || e.target === el || e.target.closest('.legendac,.painelf')) { FF.toca(); mostrar(); }
 }
 /* controle da TV e teclado dentro do player */
 function tecla(e, dir) {
+  if (F.aberto && window.Sinc && window.Sinc.aberto() && $('#escolha').hidden && window.Sinc.tecla(e, dir)) return true;
   if (!F.aberto || !$('#escolha').hidden) return false; var c = e.keyCode, k = e.key, a = document.activeElement, v = el.classList.contains('mostra'), faixa = a && a.type === 'range';
   if (c === 10009 || c === 461 || k === 'Escape' || k === 'Backspace') { e.preventDefault(); if (document.fullscreenElement && k === 'Escape') return true; if (v && !vd.paused && Z.naTV && !el.classList.contains('falhou')) { el.classList.remove('mostra'); a && a.blur(); return true; } history.back(); return true; }
   if (F.yt && !F.yt.caiu) {
@@ -1369,5 +1392,5 @@ if (Z.naTV) {
   CL.abrirserv = function (d) { if (window.TV && PELO_CEL.indexOf(d.k) >= 0) peloCel(d.k); else abrirSite(d); };
   CL.chave = function () { if (window.TV) peloCel('mdb'); else ir('servicos'); };
 }
-window.Cinema = { servicos: mudouServicos, proprios: function () { if (!juntarProprios()) return; pronto = null; salvarJa(); preparar().then(mudou); }, salvar: salvarJa, travar: function () { travado = true; }, familia: function () { if (juntarFamilia()) { mudou(); if (aqui === 'addons' && paginas.addons) telaAddons(paginas.addons); } }, abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
+window.Cinema = { servicos: mudouServicos, proprios: function () { if (!juntarProprios()) return; pronto = null; salvarJa(); preparar().then(mudou); }, salvar: salvarJa, travar: function () { travado = true; }, familia: function () { if (juntarFamilia()) { mudou(); if (aqui === 'addons' && paginas.addons) telaAddons(paginas.addons); } }, abrir: abrir, clique: function (f, d, b) { if (CL[f]) { if (paginas[aqui]) paginas[aqui]._foco = b; CL[f](d, b); } }, tecla: tecla, aberto: function () { return F.aberto; }, atualizar: function () { guardados = {}; ordemGuardados = []; return (S.conta ? puxarConta() : Promise.resolve()).then(function () { if (vista && aqui === 'inicio') telaInicio(paginas.inicio); }); }, _: { F: F, lerLegenda: lerLegenda, julgar: julgar, entrar: entrar, lerNotas: lerNotas, premios: premios, S: S, nomes: nomes } };
 })(window.Zapeia);
